@@ -1,6 +1,7 @@
 import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 import { AnimatedIcon } from '@/components/animated-icon';
 import { HintRow } from '@/components/hint-row';
@@ -35,24 +36,54 @@ export default function HomeScreen() {
         <ThemedView style={styles.heroSection}>
           <AnimatedIcon />
           <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+            EcoPillco App
+          </ThemedText>
+          <ThemedText type="small" style={styles.subtitle}>
+            Sistema Inteligente de Gestión de Residuos Sólidos
           </ThemedText>
         </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
         <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/login')}>
+            <ThemedText style={styles.navButtonText}>🔑 Iniciar Sesión (Login)</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/citizen-map')}>
+            <ThemedText style={styles.navButtonText}>🗺️ Mapa del Ciudadano & Reportes</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/collector-route')}>
+            <ThemedText style={styles.navButtonText}>🚛 Ruta del Recolector</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/admin-dashboard')}>
+            <ThemedText style={styles.navButtonText}>📊 Backoffice Municipal (Admin Dashboard)</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/field-registro')}>
+            <ThemedText style={styles.navButtonText}>📝 Registro Operativo de Campo</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/schedule')}>
+            <ThemedText style={styles.navButtonText}>📅 Cronograma Distrital Pillcomarca</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/news')}>
+            <ThemedText style={styles.navButtonText}>📢 Novedades y Obras</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/promotions')}>
+            <ThemedText style={styles.navButtonText}>🏷️ Promociones & Comercios Locales</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.navButton} onPress={() => router.push('/rating')}>
+            <ThemedText style={styles.navButtonText}>⭐ Califica el Servicio</ThemedText>
+          </TouchableOpacity>
+        </ThemedView>
+
+        <ThemedView type="backgroundElement" style={[styles.stepContainer, { marginTop: Spacing.two }]}>
+          <HintRow title="Supabase" hint={<ThemedText type="code">Conectado (.env)</ThemedText>} />
           <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
         </ThemedView>
 
         {Platform.OS === 'web' && <WebBadge />}
@@ -71,28 +102,41 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
   },
   heroSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
     paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: Spacing.one,
+    marginTop: Spacing.three,
   },
   title: {
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  subtitle: {
+    textAlign: 'center',
+    opacity: 0.7,
   },
   stepContainer: {
-    gap: Spacing.three,
+    gap: Spacing.two,
     alignSelf: 'stretch',
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
+    paddingVertical: Spacing.three,
     borderRadius: Spacing.four,
+  },
+  navButton: {
+    backgroundColor: '#2e7d32',
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  navButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
 });
