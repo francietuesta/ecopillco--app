@@ -1,5 +1,0 @@
-[phases.setup]
-nixPkgs = ["nodejs_22", "python3"]
-
-[start]
-cmd = "npx serve -s dist -l 3000"
