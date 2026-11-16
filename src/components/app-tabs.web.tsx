@@ -7,11 +7,10 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, useColorScheme, View, StyleSheet } from 'react-native';
+import { Pressable, useColorScheme, View, StyleSheet, Platform } from 'react-native';
+import { router } from 'expo-router';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
-
-import { ExternalLink } from './external-link';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -21,11 +20,20 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="home" href="/" asChild>
-            <TabButton>Home</TabButton>
+          <TabTrigger name="index" href="/" asChild>
+            <TabButton>Inicio</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+          <TabTrigger name="news" href="/news" asChild>
+            <TabButton>Noticias</TabButton>
+          </TabTrigger>
+          <TabTrigger name="works" href="/works" asChild>
+            <TabButton>Obras</TabButton>
+          </TabTrigger>
+          <TabTrigger name="promotions" href="/promotions" asChild>
+            <TabButton>Promos</TabButton>
+          </TabTrigger>
+          <TabTrigger name="rating" href="/rating" asChild>
+            <TabButton>Calificación</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -55,21 +63,14 @@ export function CustomTabList(props: TabListProps) {
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
         <ThemedText type="smallBold" style={styles.brandText}>
-          Expo Starter
+          EcoPillco
         </ThemedText>
 
         {props.children}
 
-        <ExternalLink href="https://docs.expo.dev" asChild>
-          <Pressable style={styles.externalPressable}>
-            <ThemedText type="link">Docs</ThemedText>
-            <SymbolView
-              tintColor={colors.text}
-              name={{ ios: 'arrow.up.right.square', web: 'link' }}
-              size={12}
-            />
-          </Pressable>
-        </ExternalLink>
+        <Pressable style={styles.reportPressable} onPress={() => router.push('/citizen-map')}>
+          <ThemedText type="link" style={{ color: '#2e7d32', fontWeight: 'bold' }}>Reportes</ThemedText>
+        </Pressable>
       </ThemedView>
     </View>
   );
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
   },
   innerContainer: {
     paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
+    paddingHorizontal: Spacing.four,
     borderRadius: Spacing.five,
     flexDirection: 'row',
     alignItems: 'center',
@@ -96,20 +97,24 @@ const styles = StyleSheet.create({
   },
   brandText: {
     marginRight: 'auto',
+    color: '#2e7d32',
   },
   pressed: {
     opacity: 0.7,
   },
   tabButtonView: {
     paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
     borderRadius: Spacing.three,
   },
-  externalPressable: {
+  reportPressable: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: Spacing.one,
-    marginLeft: Spacing.three,
+    marginLeft: Spacing.two,
+    backgroundColor: '#e8f5e9',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
 });
