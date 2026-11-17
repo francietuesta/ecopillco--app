@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -9,7 +10,9 @@ import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 
 type AuthMode = 'login' | 'register';
 
-function registrationError(error: { code?: string; status?: number }): string {
+function registrationError(error: { code?: string; status?: number; message?: string }): string {
+  const detail = (error.message || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+  const suffix = detail ? ` Detalle técnico: ${detail}` : '';
   switch (error.code) {
     case 'user_already_exists':
     case 'email_exists':
@@ -31,10 +34,10 @@ function registrationError(error: { code?: string; status?: number }): string {
     case 'over_request_rate_limit':
       return 'Se alcanzó el límite de intentos. Espera unos minutos antes de volver a registrarte.';
     case 'unexpected_failure':
-      return 'Supabase no pudo completar el registro. La administración debe revisar los logs de Auth, el guardado del perfil en usuarios y el servicio de correo. (unexpected_failure)';
+      return `Supabase no pudo completar el registro. La administración debe revisar los logs de Auth, el guardado del perfil en usuarios y el servicio de correo. (unexpected_failure)${suffix}`;
     default:
       if (error.status === 429) return 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
-      if (error.status && error.status >= 500) return `El servidor no pudo completar el registro (HTTP ${error.status}). La administración debe revisar los logs de Auth y el servicio de correo.`;
+      if (error.status && error.status >= 500) return `El servidor no pudo completar el registro (HTTP ${error.status}).${suffix} La administración debe revisar los logs de Auth (GoTrue), el trigger handle_new_user y el servicio SMTP.`;
       const reference = error.code && /^[a-z0-9_]+$/i.test(error.code) ? error.code : error.status ? `HTTP ${error.status}` : 'AUTH_UNKNOWN';
       return `Supabase no pudo completar el registro. Contacta a la administración indicando esta referencia: ${reference}.`;
   }

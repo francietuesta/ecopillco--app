@@ -10,6 +10,15 @@
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
 - El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Los tres camiones, rutas, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
 
+## Tipificación de residuos (Conductor / Cuadrilla)
+
+- `src/app/waste-typing.tsx` es la vista del módulo y `src/components/waste-typing-form.tsx` el formulario reutilizable. Se abre desde «Mi recorrido» y desde «Registro Operativo».
+- Una misma parada puede clasificar Plástico (PET/Duro), Papel, Cartón, Vidrio, Metales (Latas/Chatarra) y Otros Aprovechables. Cada categoría seleccionada registra su peso estimado en kg y un estado: Limpio/Seco, Mezclado o Contaminado.
+- Antes de confirmar se muestra el desglose por material, el total estimado y el número de categorías. La tipificación se guarda en `registros_residuos` con una fila detallada por material, agrupadas por `tipificacion_id`.
+- Si la tabla o la conexión no están disponibles, las filas quedan en una cola local del dispositivo y se reintentan automáticamente, igual que el Módulo 2.
+- La migración `202611170007_waste_typing.sql` crea la tabla, índices y políticas RLS. Debe aplicarse después del Módulo 2 porque reutiliza `ecopillco_is_field_operator()`.
+
+
 ## Módulo 1: georreferenciación y pruebas por rol
 
 - `src/lib/georeferencing.ts`: tres trazados aproximados sobre ejes de Pillcomarca (Universitaria, Juan Velasco y Túpac Amaru), puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.
@@ -36,6 +45,11 @@ Ejecuta en el SQL Editor, en orden:
 
 1. `supabase/migrations/202611170001_public_signup_profile.sql`
 2. `supabase/migrations/202611170002_module_one_access.sql`
+3. `supabase/migrations/202611170003_field_records.sql`
+4. `supabase/migrations/202611170004_evidence_bucket.sql`
+5. `supabase/migrations/202611170005_fix_signup_trigger.sql`
+6. `supabase/migrations/202611170006_normalize_user_roles.sql`
+7. `supabase/migrations/202611170007_waste_typing.sql`
 
 La primera migración crea o actualiza el trigger `handle_new_user` sobre `auth.users`, agrega la columna `email` a instalaciones antiguas de `usuarios` y sincroniza con `INSERT ... ON CONFLICT (id) DO NOTHING` las cuentas de Auth que aún no tienen perfil. Es idempotente: se puede volver a ejecutar para reparar cuentas existentes.
 
@@ -59,6 +73,27 @@ from auth.users u
 left join public.usuarios p on p.id = u.id
 where p.id is null;
 ```
+
+Si **Crear Cuenta** devuelve HTTP 500, revisa primero las columnas obligatorias de `usuarios` y el INSERT que ejecuta el trigger:
+
+```sql
+-- Columnas obligatorias sin valor por defecto.
+select column_name, data_type, udt_name, is_nullable, column_default
+from information_schema.columns
+where table_schema = 'public' and table_name = 'usuarios'
+order by ordinal_position;
+
+-- Prueba del INSERT del trigger. Debe fallar solo por la clave foránea (id no
+-- existe en auth.users). Un error NOT NULL identifica la columna que bloquea.
+begin;
+insert into public.usuarios (id, nombre, email, rol)
+values (gen_random_uuid(), 'Prueba', 'prueba@example.com', 'conductor');
+rollback;
+```
+
+Un error `null value in column ... violates not-null constraint` se corrige ejecutando `202611170005_fix_signup_trigger.sql`, que asigna valores por defecto a `distrito`/`created_at` y evita que un fallo del perfil bloquee el alta. Si el INSERT solo falla por la clave foránea, las columnas están bien y el HTTP 500 proviene del servicio de correo (SMTP) de GoTrue; revisa los logs de Auth (`Database error saving new user` vs. `Error sending confirmation email`).
+
+Un error `violates check constraint "usuarios_rol_check"` significa que la tabla heredada solo acepta roles con otra grafía (por ejemplo `Ciudadano`/`Conductor`), mientras la app, el trigger y las políticas RLS usan `ciudadano`, `conductor` y `administrativo` en minúsculas. Ejecuta `202611170006_normalize_user_roles.sql`: reemplaza la restricción por una comparación sin distinción de mayúsculas, conserva los valores ya guardados y actualiza las funciones RLS para que también ignoren mayúsculas. No reescribe filas ni asume el tipo de la columna `rol`.
 
 En instalaciones existentes, las columnas de `usuarios` deben seguir el contrato `id uuid` vinculado a Auth, `nombre`, `email` y `rol` (valores usados por la app). Revisa las políticas personalizadas existentes antes de aplicar migraciones. Las migraciones están versionadas en el repositorio; no se ejecutan automáticamente al compilar ni fueron aplicadas por el agente al servidor.
 

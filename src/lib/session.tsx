@@ -40,9 +40,10 @@ function signInError(error: { code?: string; status?: number; message?: string; 
 }
 
 function normalizeRole(value: string): Role | null {
-  if (value === 'ciudadano') return 'ciudadano';
-  if (value === 'conductor' || value === 'recolector') return 'conductor';
-  if (['admin', 'administrador', 'administrativo'].includes(value)) return 'administrativo';
+  const role = value.trim().toLowerCase();
+  if (role === 'ciudadano') return 'ciudadano';
+  if (role === 'conductor' || role === 'recolector') return 'conductor';
+  if (['admin', 'administrador', 'administrativo'].includes(role)) return 'administrativo';
   return null;
 }
 

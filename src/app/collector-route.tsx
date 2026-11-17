@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
+import { WeighingControl } from '@/components/weighing-control';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
@@ -17,6 +19,7 @@ import {
   fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
   syncPendingFieldRecords, type FieldRecord,
 } from '@/lib/field-records';
+import { MATERIAL_TYPES } from '@/lib/waste-typing';
 
 export default function CollectorRouteScreen() {
   const { profile } = useSession();
@@ -70,6 +73,8 @@ export default function CollectorRouteScreen() {
       <Text type="small" themeColor="textSecondary">El movimiento avanza cada segundo a velocidad de prueba ×5. Finalizar detiene el camión. La asignación es local y simulada.</Text>
     </Card>
 
+    <WeighingControl />
+
     <Card style={{ backgroundColor: UI.tint }}>
       <Badge tone="green">Módulo 2 · Registro operativo</Badge>
       <Text type="subtitle">Registro Operativo en Campo</Text>
@@ -83,6 +88,18 @@ export default function CollectorRouteScreen() {
       {fieldError ? <Notice error>No pudimos leer los registros remotos. Los nuevos se guardarán en este dispositivo hasta aplicar la migración del Módulo 2.</Notice> : null}
       {pending.length ? <Notice>{pending.length} registro(s) pendiente(s) de sincronizar con Supabase.</Notice> : null}
       <AppButton title="Abrir Registro Operativo en Campo  →" onPress={() => setShowFieldModal(true)} />
+    </Card>
+
+    <Card>
+      <Badge tone="green">Tipificación · Cuadrilla</Badge>
+      <Text type="subtitle">Tipificación de Residuos</Text>
+      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. Registra el peso estimado y el estado de cada uno antes de guardar.</Text>
+      <View style={styles.materialPreview}>
+        {MATERIAL_TYPES.map((type) => <View key={type.id} style={styles.materialChip} accessibilityLabel={type.label}>
+          <Text style={{ color: type.color, fontSize: 21, lineHeight: 26 }}>{type.icon}</Text>
+        </View>)}
+      </View>
+      <AppButton title="Abrir Tipificación de Residuos  →" onPress={() => router.push('/waste-typing')} />
     </Card>
 
     <SectionTitle>Reportes ciudadanos</SectionTitle>
@@ -105,6 +122,8 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', gap: 10 },
   summaryItem: { flex: 1, backgroundColor: UI.surface, borderRadius: 12, padding: 10, gap: 2 },
   summaryNumber: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: UI.ink },
+  materialPreview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  materialChip: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
   modalScreen: { flex: 1, backgroundColor: UI.background },
   modalContent: { padding: 16, paddingBottom: 32, gap: 16 },
 });

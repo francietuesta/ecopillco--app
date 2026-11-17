@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -34,6 +35,8 @@ export default function AdminDashboardScreen() {
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
+  const dimensions = useWindowDimensions();
+  const isDesktop = dimensions.width >= 768;
   const dispatch = async (report: Report) => {
     setBusy(report.id); setError('');
     try {

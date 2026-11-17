@@ -29,6 +29,6 @@ function Navigator() {
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor'}><Stack.Screen name="collector-route" /></Stack.Protected>
     <Stack.Protected guard={profile?.role === 'administrativo'}><Stack.Screen name="admin-dashboard" /></Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}><Stack.Screen name="field-registro" /></Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}><Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" /></Stack.Protected>
   </Stack>;
 }

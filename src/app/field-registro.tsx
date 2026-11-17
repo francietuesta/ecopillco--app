@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
 import { AppButton, AppScreen, Badge, Card, Notice, SectionTitle } from '@/components/ui/app-ui';
@@ -58,6 +59,8 @@ export default function FieldRegistrationScreen() {
 
   return <AppScreen title="Registro Operativo" subtitle="Módulo 2 · Conductores">
     <FieldRecordForm onSaved={() => void refreshLocal()} />
+
+    <AppButton secondary title="Tipificación detallada por categoría  →" onPress={() => router.push('/waste-typing')} />
 
     <SectionTitle>Resumen de la jornada</SectionTitle>
     <View style={styles.metrics}>
