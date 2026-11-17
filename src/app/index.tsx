@@ -1,20 +1,15 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, CitizenNav, Notice, SectionTitle } from '@/components/ui/app-ui';
-import { CollectionMap } from '@/components/collection-map';
+import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, SectionTitle } from '@/components/ui/app-ui';
+import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { useSession } from '@/lib/session';
-import { supabase } from '@/lib/supabase';
-import { type Route, routeStatus } from '@/lib/models';
+import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
-import { useRemoteData } from '@/hooks/use-remote-data';
-
-async function fetchRoutes(): Promise<Route[]> {
-  const { data, error } = await supabase.from('rutas').select('*');
-  if (error) throw error;
-  return data || [];
-}
+import { DEMO_ROUTES, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useSimulation } from '@/lib/simulation';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Horarios', detail: 'Planifica tu día', icon: '◷', href: '/schedule' },
@@ -32,20 +27,26 @@ export default function EntryScreen() {
 
 function HomeScreen() {
   const { profile } = useSession();
-  const { data: routes, loading, error, refresh: load } = useRemoteData(fetchRoutes, []);
-  const active = routes.find((r) => r.estado === 'en_curso');
+  const { fleet, resetDemo } = useSimulation();
+  const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
+  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
+  const truck = fleet.find((v) => v.routeId === routeId)!;
+  const arrival = stopArrival(truck);
+  const position = vehiclePosition(truck);
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false} action={<SessionAction />} footer={<CitizenNav active="Inicio" />}>
     <View style={{ gap: 6 }}><Text themeColor="textSecondary" type="small">Hola, {profile?.name.split(' ')[0]} 👋</Text>
       <Text type="title">Tu ciudad limpia,{ '\n' }tu día más simple.</Text>
     </View>
-    <CollectionMap points={Array.isArray(active?.puntos) ? active.puntos : []} />
+    <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name} onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
+    <FleetMap routeId={routeId} />
     <Card>
-      <Badge tone={active ? 'green' : 'gray'}>{active ? '● Recolección en curso' : 'Servicio de recolección'}</Badge>
-      {loading ? <ActivityIndicator color={UI.primary} /> : error ? <><Notice error>No pudimos cargar las rutas. Inténtalo nuevamente.</Notice><AppButton title="Volver a cargar" secondary onPress={load} /></> : <>
-        <Text type="subtitle">{active?.nombre || 'Organiza tu próxima recolección'}</Text>
-        <Text type="small" themeColor="textSecondary">{active ? `Estado: ${routeStatus(active.estado)}. Consulta los horarios de tu zona. La ubicación del camión no está disponible en tiempo real.` : 'Consulta los días de recojo y prepara tus residuos separados.'}</Text>
-        <AppButton title="Consultar horarios  →" onPress={() => router.push('/schedule')} />
-      </>}
+      <Badge>{route.truck} · {routeStatus(truck.status)} · Simulado</Badge>
+      <Text type="subtitle">{truck.status === 'completada' ? 'Recorrido de prueba finalizado' : arrival.passed ? 'El camión ya pasó por la parada' : vehicleOutside(truck) ? 'Camión fuera del sector' : `Camión acercándose · ${arrival.minutes} min aprox.`}</Text>
+      <Text type="small" themeColor="textSecondary">{route.sector}. Horario simulado: {route.schedule}.</Text>
+      <Text type="small" themeColor="textSecondary">{arrival.meters} m hasta la parada de referencia de la ruta. Tiempo estimado de prueba, no de tu domicilio.</Text>
+      <Text type="small" themeColor="textSecondary">GPS simulado: {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+      <AppButton title="⚑  Reportar un punto crítico" onPress={() => router.push('/citizen-map')} />
+      {truck.status === 'completada' && <AppButton title="Reiniciar simulación" secondary onPress={resetDemo} />}
     </Card>
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>{shortcuts.map((item) => <Pressable key={item.title} accessibilityRole="button" onPress={() => router.push(item.href)} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.7 }]}>
@@ -56,6 +57,6 @@ function HomeScreen() {
 }
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  shortcut: { flexGrow: 1, flexBasis: '44%', backgroundColor: UI.surface, padding: 16, borderRadius: 20, gap: 6 },
+  shortcut: { flexGrow: 1, flexBasis: '44%', backgroundColor: UI.surface, padding: 16, borderRadius: 16, gap: 6 },
   icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
 });

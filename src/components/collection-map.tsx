@@ -1,35 +1,36 @@
-import { Platform, StyleSheet, View } from 'react-native';
-import SafeMap, { Marker, Polyline } from '@/components/safe-map';
-import { ThemedText as Text } from '@/components/themed-text';
-import { UI } from '@/constants/theme';
+import { useEffect, useRef, useState } from 'react';
+import { WebView } from 'react-native-webview';
+import { MapFrame } from '@/components/map-frame';
+import { MAP_DOCUMENT } from '@/lib/map-document';
+import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
+export { PILLCO, type Coordinate } from '@/lib/georeferencing';
 
-export type Coordinate = { latitude: number; longitude: number };
-export const PILLCO = { latitude: -9.9306, longitude: -76.2422 };
-export function CollectionMap({ points = [], markers = [], onLongPress }: {
-  points?: Coordinate[]; markers?: { id: string; coordinate: Coordinate; title: string }[];
-  onLongPress?: (coordinate: Coordinate) => void;
-}) {
-  const fallback = <View style={styles.sketch} accessibilityLabel="Ilustración de calles de Pillcomarca, no es un mapa en vivo">
-    {[20, 70, 120, 170, 220].map((top) => <View key={top} style={[styles.street, { top }]} />)}
-    {[35, 115, 195, 275, 355].map((left) => <View key={left} style={[styles.verticalStreet, { left }]} />)}
-    <View style={styles.park}><Text style={{ color: UI.primary, fontSize: 12 }}>Área verde</Text></View>
-    <View style={styles.pin}><Text style={{ color: '#FFFFFF', fontSize: 25 }}>⌂</Text></View>
-    <View style={styles.legend}><Text type="smallBold">Pillcomarca</Text><Text type="small" themeColor="textSecondary">Vista ilustrativa · mapa GPS en la app móvil</Text></View>
-  </View>;
-  return <View style={styles.container}>{Platform.OS === 'web' ? fallback :
-    <SafeMap style={{ flex: 1 }} initialRegion={{ ...PILLCO, latitudeDelta: 0.025, longitudeDelta: 0.025 }}
-      fallback={fallback} onLongPress={onLongPress ? (e: { nativeEvent: { coordinate: Coordinate } }) => onLongPress(e.nativeEvent.coordinate) : undefined}>
-      {points.length > 1 && <Polyline coordinates={points} strokeColor={UI.primary} strokeWidth={5} />}
-      {markers.map((m) => <Marker key={m.id} coordinate={m.coordinate} title={m.title} pinColor={UI.primary} />)}
-    </SafeMap>}
-  </View>;
+const SOURCE = { html: MAP_DOCUMENT, baseUrl: 'https://ecopillco.com' };
+export function CollectionMap(props: CollectionMapProps) {
+  // Explicit generic avoids WebViewProps & undefined becoming never in TS 6.
+  const web = useRef<WebView<object>>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const scene = JSON.stringify(mapScene(props)).replace(/</g, '\\u003c');
+  useEffect(() => { if (ready) web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${scene}); true;`); }, [scene, ready]);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
+    return () => clearTimeout(timer);
+  }, [attempt, ready]);
+  return <MapFrame height={props.height} ready={ready} error={error}
+    retry={() => { setReady(false); setError(''); setAttempt((n) => n + 1); }}
+    recenter={() => web.current?.injectJavaScript('window.ecopillcoRecenter && window.ecopillcoRecenter(); true;')}>
+    <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E8EEEB' }}
+      originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
+      onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}
+      onError={() => setError('No se pudo cargar el mapa. Inténtalo de nuevo.')}
+      onMessage={({ nativeEvent }) => {
+        const message = readMapMessage(nativeEvent.data);
+        if (message?.type === 'ready') { setReady(true); setError(''); }
+        if (message?.type === 'error') setError('No se pudo descargar el mapa. Comprueba tu conexión.');
+        if (message?.type === 'select' && message.coordinate) (props.onSelect || props.onLongPress)?.(message.coordinate);
+      }} />
+  </MapFrame>;
 }
-const styles = StyleSheet.create({
-  container: { height: 260, borderRadius: 20, overflow: 'hidden', backgroundColor: '#E7EDE9' },
-  sketch: { flex: 1, overflow: 'hidden', backgroundColor: '#E7EDE9' },
-  street: { position: 'absolute', left: -50, right: -50, height: 14, backgroundColor: '#FFFFFF', transform: [{ rotate: '-14deg' }] },
-  verticalStreet: { position: 'absolute', top: -50, bottom: -50, width: 12, backgroundColor: '#FFFFFF', transform: [{ rotate: '-14deg' }] },
-  park: { position: 'absolute', top: 35, left: 40, width: 100, height: 65, borderRadius: 18, backgroundColor: '#BBE5CE', justifyContent: 'center', alignItems: 'center', transform: [{ rotate: '-14deg' }] },
-  pin: { position: 'absolute', left: '56%', top: 65, width: 48, height: 48, borderRadius: 24, borderBottomLeftRadius: 4, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center' },
-  legend: { position: 'absolute', bottom: 12, left: 12, right: 12, padding: 12, backgroundColor: '#FFFFFF', borderRadius: 14 },
-});

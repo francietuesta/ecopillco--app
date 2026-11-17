@@ -66,7 +66,7 @@ export const MaxContentWidth = 480;
 
 export const UI = {
   background: '#F4F6F8', surface: '#FFFFFF', ink: '#111827', muted: '#6B7280',
-  primary: '#059669', accent: '#10B981', tint: '#ECFDF5', border: '#E5E7EB',
+  primary: '#10B981', accent: '#10B981', tint: '#ECFDF5', border: '#E5E7EB',
   danger: '#B91C1C', dangerTint: '#FEF2F2', blue: '#0284C7', amber: '#B45309',
 } as const;
 

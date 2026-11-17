@@ -74,14 +74,18 @@ export default function LoginScreen() {
     setLoading(true);
     let accountCreated = false;
     try {
-      if (!registering) { await signIn(email, password, role); return; }
+      if (!registering) { await signIn(email, password); return; }
       await assertRegistrationAvailable();
       const normalizedEmail = email.trim().toLowerCase();
       const { data, error: signupError } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         // The database trigger also uses these fields when email confirmation is enabled.
-        options: { data: { nombre: name.trim(), rol: role } },
+        options: {
+          data: { nombre: name.trim(), rol: role },
+          ...(Platform.OS === 'web' && typeof window !== 'undefined'
+            ? { emailRedirectTo: `${window.location.origin}/login` } : {}),
+        },
       });
       if (signupError) throw new Error(registrationError(signupError));
       if (!data.user || data.user.identities?.length === 0) {
@@ -95,18 +99,9 @@ export default function LoginScreen() {
         setMode('login'); setPassword(''); setVisible(false);
         return;
       }
-      const { data: existingProfile, error: profileReadError } = await supabase
-        .from('usuarios').select('id').eq('id', data.user.id).maybeSingle();
-      if (profileReadError) throw new Error('Tu cuenta fue creada, pero no pudimos verificar tu perfil. Contacta a la municipalidad para revisar el acceso a la tabla usuarios.');
-      if (!existingProfile) {
-        const { error: profileError } = await supabase.from('usuarios').insert({
-          id: data.user.id, nombre: name.trim(), email: normalizedEmail, rol: role,
-        }).select('id').single();
-        if (profileError) throw new Error('Tu cuenta fue creada, pero no se pudo guardar tu perfil. Contacta a la municipalidad para completar el registro; no necesitas crear otra cuenta.');
-      }
       setSuccess('¡Cuenta creada correctamente! Estamos abriendo tu inicio.');
-      // Reuse the session provider to validate usuarios.rol and let the protected
-      // navigator open the citizen or driver dashboard, just like regular login.
+      // The session provider reads usuarios.rol and creates the default profile
+      // if the signup trigger did not run, then opens the matching dashboard.
       await signIn(normalizedEmail, password, role);
     } catch (e) {
       if (accountCreated) {
@@ -136,20 +131,20 @@ export default function LoginScreen() {
                 <Text type="smallBold" style={{ color: mode === tab.id ? UI.primary : UI.muted, textAlign: 'center' }}>{tab.title}</Text>
               </Pressable>)}
           </View>
-          <View><Text type="subtitle">{registering ? 'Sé parte de EcoPillco' : 'Bienvenido a EcoPillco'}</Text><Text type="small" themeColor="textSecondary">{registering ? 'Crea tu cuenta y empieza a cuidar tu ciudad.' : 'Elige tu perfil e inicia sesión para continuar.'}</Text></View>
+          <View><Text type="subtitle">{registering ? 'Sé parte de EcoPillco' : 'Bienvenido a EcoPillco'}</Text><Text type="small" themeColor="textSecondary">{registering ? 'Crea tu cuenta y empieza a cuidar tu ciudad.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}</Text></View>
           {success ? <Notice>{success}</Notice> : null}
           {registering && <Field label="Nombre completo" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
             autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
           {registering && <Text type="smallBold">¿Cómo usarás EcoPillco?</Text>}
-          <View accessibilityRole="radiogroup" style={styles.roles}>
-            {roles.filter((r) => !registering || r.id !== 'administrativo').map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
+          {registering && <View accessibilityRole="radiogroup" style={styles.roles}>
+            {roles.filter((r) => r.id !== 'administrativo').map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
               accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id} onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
               style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.8 }]}>
               <View style={[styles.icon, role === r.id && { backgroundColor: '#D1FAE5' }]}><Text style={{ fontSize: 25, color: role === r.id ? UI.primary : UI.muted }}>{r.icon}</Text></View>
               <View style={styles.flex}><Text type="smallBold">{r.title}</Text><Text style={styles.roleDetail}>{r.detail}</Text></View>
               <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
             </Pressable>)}
-          </View>
+          </View>}
           <Field label="Correo electrónico" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
             autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
           <View style={{ gap: 8 }}><Field label="Contraseña" placeholder="Ingresa tu contraseña" value={password}
@@ -178,7 +173,7 @@ const styles = StyleSheet.create({
   wordmark: { fontSize: 25, lineHeight: 32, fontWeight: '800', letterSpacing: -1 },
   intro: { gap: 12 }, eyebrow: { color: UI.primary, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
   heading: { fontSize: 31, lineHeight: 39, fontWeight: '800', letterSpacing: -1.1 },
-  form: { backgroundColor: UI.surface, padding: 20, borderRadius: 20, gap: 18, ...cardShadow },
+  form: { backgroundColor: UI.surface, padding: 20, borderRadius: 16, gap: 18, ...cardShadow },
   tabs: { flexDirection: 'row', backgroundColor: UI.background, borderRadius: 14, padding: 4, gap: 4 },
   tab: { flex: 1, minHeight: 46, padding: 10, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   tabSelected: { backgroundColor: UI.surface, ...cardShadow },

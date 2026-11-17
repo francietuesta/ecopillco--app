@@ -1,23 +1,37 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
-import { type Report, type Route } from '@/lib/models';
+import { type Report, routeStatus } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
+import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useSimulation } from '@/lib/simulation';
+import { fetchReports } from '@/lib/reports';
+import {
+  fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
+  summarizeFieldRecords, wasteLabel,
+} from '@/lib/field-records';
 
 type User = { id: string; nombre: string; rol: string };
-async function fetchDashboard(): Promise<{ users: User[]; reports: Report[]; routes: Route[] }> {
-  const [u, p, r] = await Promise.all([supabase.from('usuarios').select('id, nombre, rol'), supabase.from('reportes').select('*'), supabase.from('rutas').select('*')]);
-  if (u.error || p.error || r.error) throw u.error || p.error || r.error;
-  return { users: u.data || [], reports: p.data || [], routes: r.data || [] };
+async function fetchUsers(): Promise<User[]> {
+  const { data, error } = await supabase.from('usuarios').select('id, nombre, rol');
+  if (error) throw error;
+  return data || [];
 }
 export default function AdminDashboardScreen() {
-  const [tab, setTab] = useState('Resumen');
-  const { data: { users, reports, routes }, setData, loading, error: loadError, refresh: load } = useRemoteData(fetchDashboard, { users: [], reports: [], routes: [] });
+  const [tab, setTab] = useState('Monitoreo');
+  const team = useRemoteData(fetchUsers, []);
+  const reportData = useRemoteData(fetchReports, []);
+  const fieldData = useRemoteData(fetchFieldRecords, []);
+  const fieldSummary = summarizeFieldRecords(fieldData.data);
+  const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
+  const { data: reports, setData: setReports } = reportData;
+  const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
   const dispatch = async (report: Report) => {
@@ -25,37 +39,126 @@ export default function AdminDashboardScreen() {
     try {
       const { data, error } = await supabase.from('reportes').update({ estado: 'asignado' }).eq('id', report.id).select('*').single();
       if (error) throw error;
-      setData((all) => ({ ...all, reports: all.reports.map((r) => r.id === report.id ? data : r) }));
-    } catch { setError('No se pudo cambiar el estado del reporte. Verifica los permisos y estados admitidos en Supabase.'); }
+      setReports((all) => all.map((r) => r.id === report.id ? data : r));
+    } catch { setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.'); }
     finally { setBusy(null); }
   };
-  const metrics = [
-    { label: 'Rutas en curso', value: routes.filter((r) => r.estado === 'en_curso').length, icon: '↗' },
-    { label: 'Rutas completadas', value: routes.filter((r) => r.estado === 'completada').length, icon: '✓' },
-    { label: 'Reportes pendientes', value: reports.filter((p) => p.estado === 'pendiente').length, icon: '⚑' },
-    { label: 'Usuarios visibles', value: users.length, icon: '◎' },
-  ];
-  return <AppScreen title="Panel municipal" subtitle="EcoPillco · Administración" back={false} action={<SessionAction />}>
-    <View style={{ gap: 8 }}><Badge>Gestión de operaciones</Badge><Text type="title">Una visión clara{ '\n' }de tu distrito.</Text><Text type="small" themeColor="textSecondary">Rutas, equipo e incidencias en un solo lugar.</Text></View>
-    <Chips values={['Resumen', 'Equipo', 'Incidencias']} value={tab} onChange={setTab} />
+  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} action={<SessionAction />}>
+    <View style={{ gap: 8 }}><Text type="title">Tu distrito,{ '\n' }en un solo mapa.</Text><Text type="small" themeColor="textSecondary">Monitorea las rutas de prueba y atiende reportes reales de la comunidad.</Text></View>
+    <Chips values={['Monitoreo', 'Reportes', 'Registros', 'Equipo']} value={tab} onChange={setTab} />
     {error ? <Notice error>{error}</Notice> : null}
-    {loading ? <ActivityIndicator color={UI.primary} /> : loadError ? <><Notice error>No pudimos cargar el panel. Revisa tu conexión y los permisos de tu cuenta.</Notice><AppButton title="Volver a cargar" onPress={load} /></> : <>
-      {tab === 'Resumen' && <><View style={styles.grid}>{metrics.map((m) => <Card key={m.label} style={styles.metric}>
-        <Text style={{ color: UI.primary, fontSize: 24 }}>{m.icon}</Text><Text style={styles.number}>{m.value}</Text><Text type="small" themeColor="textSecondary">{m.label}</Text></Card>)}</View>
-        <Notice>Indicadores calculados con los registros de Supabase disponibles para tu cuenta.</Notice>
-        <SectionTitle>Herramientas operativas</SectionTitle><Card><Text type="subtitle">Registro de campo</Text><Text type="small" themeColor="textSecondary">Prepara los registros de pesaje y clasificación de residuos.</Text><AppButton secondary title="Abrir registro  →" onPress={() => router.push('/field-registro')} /></Card>
-      </>}
-      {tab === 'Equipo' && (users.length ? users.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primary }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios que puedas consultar aparecerán aquí." />)}
-      {tab === 'Incidencias' && (reports.length ? reports.map((r) => <Card key={r.id}><Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'}>{r.estado.replace(/_/g, ' ')}</Badge><Text type="subtitle">{r.descripcion}</Text><Text type="small" themeColor="textSecondary">Reporte #{String(r.id).slice(0, 8)}</Text>
-        {r.estado === 'pendiente' && <AppButton title="Marcar como asignado" loading={busy === r.id} disabled={busy !== null} onPress={() => void dispatch(r)} />}</Card>) : <EmptyState title="Todo al día" description="No hay incidencias disponibles para tu cuenta." />)}
-      <AppButton secondary title="Actualizar datos" onPress={() => void load()} />
+    {tab === 'Monitoreo' && <>
+      <FleetMap reports={reports} />
+      <View style={styles.grid}>
+        <Card style={styles.metric}><Text style={styles.number}>{fleet.filter((v) => v.status === 'en_curso').length}</Text><Text type="small" themeColor="textSecondary">Camiones activos · demo</Text></Card>
+        <Card style={styles.metric}><Text style={styles.number}>{fleet.filter(vehicleOutside).length}</Text><Text type="small" themeColor="textSecondary">Fuera de geocerca · demo</Text></Card>
+      </View>
+      <SectionTitle>Estado de la flota simulada</SectionTitle>
+      {fleet.map((vehicle) => {
+        const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
+        const position = vehiclePosition(vehicle);
+        return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}><Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'}>{routeStatus(vehicle.status)}</Badge>
+          <Text type="subtitle">{route.truck} · {route.name}</Text><Text type="small" themeColor="textSecondary">{route.sector}</Text>
+          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+        </Card>;
+      })}
+      <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
+      <AppButton secondary title={fleet[0].deviating ? 'Restaurar geocerca de EP-01' : 'Probar desvío de EP-01'} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+      <Notice>Las tres rutas y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
+      <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
+    </>}
+    {tab === 'Equipo' && <>
+      {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
+        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: '#047857' }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
+        <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
+      <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
+    </>}
+    {tab === 'Reportes' && <>
+      <Notice>Estos reportes provienen de Supabase. Los puntos rojos y verdes del mapa son datos de prueba; los reportes ciudadanos se muestran en naranja.</Notice>
+      {reportData.loading ? <ActivityIndicator color={UI.primary} /> : reportData.error ? <Notice error>No pudimos cargar reportes. Comprueba que exista la tabla y las políticas del Módulo 1.</Notice> : reports.length ?
+        reports.map((r) => <Card key={r.id}><Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'}>{r.estado.replace(/_/g, ' ')}</Badge><Text type="subtitle">{r.descripcion}</Text><Text type="small" themeColor="textSecondary">Reporte #{String(r.id).slice(0, 8)}</Text>
+          {r.estado === 'pendiente' && <AppButton title="Marcar como asignado" loading={busy === r.id} disabled={busy !== null} onPress={() => void dispatch(r)} />}</Card>) :
+        <EmptyState title="Todo al día" description="No hay reportes ciudadanos disponibles." />}
+      <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
+    </>}
+    {tab === 'Registros' && <>
+      <Notice>Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo. Los datos provienen de Supabase (tabla <Text type="smallBold">registros_campo</Text>).</Notice>
+      {fieldData.loading ? <ActivityIndicator color={UI.primary} /> : null}
+      {fieldData.error ? <Notice error>No pudimos consultar los registros de campo. Aplica la migración del Módulo 2 y revisa las políticas RLS para administradores.</Notice> : null}
+      {!fieldData.loading && !fieldData.error && !fieldSummary.count
+        ? <EmptyState title="Sin registros de campo" description="Cuando los conductores guarden su primer pesaje del Módulo 2 aparecerá aquí." />
+        : <>
+          <View style={styles.grid}>
+            <Card style={styles.metric}><Text style={styles.number}>{formatKg(fieldSummary.totalKg)}</Text><Text type="small" themeColor="textSecondary">kg recolectados</Text></Card>
+            <Card style={styles.metric}><Text style={styles.number}>{fieldSummary.count}</Text><Text type="small" themeColor="textSecondary">registros operativos</Text></Card>
+            <Card style={styles.metric}><Text style={styles.number}>{fieldSummary.incidents}</Text><Text type="small" themeColor="textSecondary">incidencias reportadas</Text></Card>
+          </View>
+
+          <SectionTitle>Kilogramos por tipo de material</SectionTitle>
+          <Card>
+            {fieldSummary.byWaste.map((item) => <View key={item.id} style={styles.barRow}>
+              <View style={styles.barHead}>
+                <Text type="smallBold">{item.label}</Text>
+                <Text type="small" themeColor="textSecondary">{formatKg(item.kg)} kg · {item.count}</Text>
+              </View>
+              <View style={styles.barTrack}>
+                <View style={[styles.barFill, { width: `${Math.round(item.kg / maxWasteKg * 100)}%`, backgroundColor: UI.primary }]} />
+              </View>
+            </View>)}
+          </Card>
+
+          <SectionTitle>Incidencias de la jornada</SectionTitle>
+          <Card>
+            {fieldSummary.byIncidence.map((item) => <View key={item.id} style={styles.incidenceRow}>
+              <Badge tone={incidenceTone(item.id)}>{incidenceLabel(item.id)}</Badge>
+              <Text type="small" themeColor="textSecondary" style={styles.incidenceCount}>{item.count} registro(s)</Text>
+            </View>)}
+          </Card>
+
+          <SectionTitle>Resumen por conductor</SectionTitle>
+          {fieldSummary.byConductor.length ? fieldSummary.byConductor.map((driver) => <Card key={driver.id}>
+            <View style={styles.person}>
+              <View style={styles.avatar}><Text type="subtitle" style={{ color: '#047857' }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text type="smallBold">{driver.name || 'Conductor'}</Text>
+                <Text type="small" themeColor="textSecondary">{formatKg(driver.kg)} kg · {driver.count} registro(s)</Text>
+              </View>
+              <Badge tone={driver.incidents ? 'amber' : 'green'}>{driver.incidents ? `${driver.incidents} incidencia(s)` : 'Sin incidencias'}</Badge>
+            </View>
+          </Card>) : <Notice>Aún no hay pesajes asociados a un conductor.</Notice>}
+
+          <SectionTitle>Historial reciente</SectionTitle>
+          {fieldData.data.slice(0, 10).map((record) => <Card key={record.id}>
+            <View style={styles.recordHeader}>
+              <Badge tone={incidenceTone(record.incidencia)}>{incidenceLabel(record.incidencia)}</Badge>
+              <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
+            </View>
+            <View style={styles.recordBody}>
+              {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia fotográfica del registro" /> : null}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text type="subtitle">{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
+                <Text type="small" themeColor="textSecondary">{record.conductor_nombre || 'Conductor'} · {record.sector}</Text>
+                {record.observacion ? <Text type="small" themeColor="textSecondary">{record.observacion}</Text> : null}
+              </View>
+            </View>
+          </Card>)}
+        </>}
+      <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
     </>}
   </AppScreen>;
 }
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  metric: { flexBasis: '44%', flexGrow: 1, gap: 8, padding: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, metric: { flexBasis: '44%', flexGrow: 1, padding: 16 },
   number: { fontSize: 34, lineHeight: 42, fontWeight: '800', letterSpacing: -1 },
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  barRow: { gap: 6 },
+  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  barTrack: { height: 8, borderRadius: 4, backgroundColor: UI.border, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4 },
+  incidenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  incidenceCount: { textAlign: 'right' },
+  recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  thumbnail: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#E5E7EB' },
 });

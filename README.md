@@ -8,24 +8,80 @@
 - Se requiere una cuenta en **Supabase Auth** y un registro en **usuarios**, con `usuarios.id = auth.users.id`, `nombre` y `rol`. Roles admitidos: `ciudadano`, `conductor`/`recolector`, `administrativo`/`administrador`/`admin`.
 - Se usan las variables `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La autorización de datos debe estar configurada con políticas RLS en Supabase; las protecciones de navegación son del cliente.
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
-- El mapa web es ilustrativo. El mapa nativo muestra las coordenadas disponibles; no se simulan tiempos de llegada ni posiciones de camiones en vivo.
+- El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Los tres camiones, rutas, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
+
+## Módulo 1: georreferenciación y pruebas por rol
+
+- `src/lib/georeferencing.ts`: tres trazados aproximados sobre ejes de Pillcomarca (Universitaria, Juan Velasco y Túpac Amaru), puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.
+- `src/lib/simulation.tsx`: una flota compartida por las pantallas de cada sesión, actualizada cada segundo. La prueba acelera el tiempo ×5 a partir de una velocidad de referencia de 20 km/h. El recorrido se detiene al finalizar y los temporizadores se limpian al cerrar sesión.
+- **Ciudadano:** selecciona una ruta, ve su camión y la estimación hasta una parada fija de referencia; puede abrir el formulario y tocar el mapa para guardar un punto en `reportes`.
+- **Conductor:** tiene una asignación de prueba estable por ID de usuario. Iniciar/Finalizar controla su camión. Probar salida de geocerca desplaza el marcador fuera del polígono y muestra una alerta; volver a ruta la elimina.
+- **Administrador:** ve las tres rutas y camiones simultáneamente, puede probar una alerta de EP-01, consultar usuarios y asignar reportes ciudadanos.
+- Cada sesión tiene su propia simulación, que se reinicia al recargar o cambiar de cuenta. No se publican coordenadas falsas ni estados simulados en Supabase ni se sincroniza la flota entre dispositivos.
+- Las rutas no dependen de registros previos en `rutas`; funcionan desde fixtures. Los reportes y usuarios requieren conexión real a Supabase y tienen estados de carga/error independientes del mapa.
+
+### Cartografía web y Android
+
+El renderizador HTML compartido (`src/lib/map-document.ts`) usa Leaflet fijado a la versión 1.9.4 con verificación de integridad. La cartografía base se resuelve en `src/lib/georeferencing.ts` → `mapTiles()`, viaja dentro de la escena (`src/lib/map-scene.ts`) y se aplica en el documento. En web se monta en un iframe aislado; en Android/iOS, en `react-native-webview` (versión compatible instalada con `expo install`). Se actualizan posiciones sin recargar el documento ni recentrar el mapa en cada tick. Tocar selecciona coordenadas en ambas plataformas.
+
+La clave de Google Maps se guarda solo en `.env` (ignorado por git) como `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; nunca se escribe en el código. `EXPO_PUBLIC_MAP_TILES_PROVIDER` elige el proveedor: `google` (por defecto cuando hay clave) usa la **Map Tiles API** oficial creando una sesión con la clave, u `osm` fuerza OpenStreetMap. Si la sesión o las teselas de Google fallan, el mapa conserva OpenStreetMap, así que nunca queda en blanco. Para usar Google hay que habilitar la facturación y la *Map Tiles API* en Google Cloud, y restringir la clave por referrer HTTP y por aplicación Android/iOS: las variables `EXPO_PUBLIC_*` se incorporan al bundle.
+
+El mapa requiere internet para cargar Leaflet desde unpkg y las teselas del proveedor elegido. Si falla la cartografía se muestra un aviso y se puede reintentar; no se sustituye por una imagen ficticia. Para mayor tráfico usa un proveedor de teselas apropiado según su política de uso.
+
+Expo Go incluye WebView. Los APK/dev builds anteriores necesitan recompilarse para incorporar este módulo nativo; `npm run build` solo genera la web. No se modifican manualmente carpetas nativas.
+
+### Base de datos y roles
+
+Ejecuta en el SQL Editor, en orden:
+
+1. `supabase/migrations/202611170001_public_signup_profile.sql`
+2. `supabase/migrations/202611170002_module_one_access.sql`
+
+La primera migración crea o actualiza el trigger `handle_new_user` sobre `auth.users`, agrega la columna `email` a instalaciones antiguas de `usuarios` y sincroniza con `INSERT ... ON CONFLICT (id) DO NOTHING` las cuentas de Auth que aún no tienen perfil. Es idempotente: se puede volver a ejecutar para reparar cuentas existentes.
+
+La segunda migración crea `reportes` si falta, agrega autor y fecha a tablas existentes, habilita RLS, permite leer el perfil propio (`id = auth.uid()`), permite crear únicamente el perfil propio con rol `ciudadano` o `conductor`, y conserva el acceso administrativo. Solo administradores consultan todos los perfiles y cambian el estado de reportes. El registro público admite Ciudadano/Conductor; los roles administrativos se asignan mediante un operador de confianza en la base de datos. La app nunca usa `SERVICE_ROLE_KEY`.
+
+El RPC `ecopillco_ensure_public_profile` y el propio cliente pueden recuperar la fila de un usuario autenticado que tenga cuenta en Auth pero no en `usuarios`. El cliente usa primero el RPC y, si todavía no existe la fila, inserta su perfil por defecto; RLS impide que cree filas de otros usuarios o roles administrativos. Si el inicio de sesión muestra el aviso «No pudimos consultar ni crear tu perfil», vuelve a ejecutar ambas migraciones en orden y revisa que el trigger exista:
+
+```sql
+-- Debe devolver el trigger handle_new_user.
+select tgname from pg_trigger
+where tgrelid = 'auth.users'::regclass and not tgisinternal;
+
+-- Debe listar id, nombre, rol, distrito, created_at y email.
+select column_name from information_schema.columns
+where table_schema = 'public' and table_name = 'usuarios'
+order by ordinal_position;
+
+-- Cuentas de Auth sin perfil público.
+select u.id, u.email
+from auth.users u
+left join public.usuarios p on p.id = u.id
+where p.id is null;
+```
+
+En instalaciones existentes, las columnas de `usuarios` deben seguir el contrato `id uuid` vinculado a Auth, `nombre`, `email` y `rol` (valores usados por la app). Revisa las políticas personalizadas existentes antes de aplicar migraciones. Las migraciones están versionadas en el repositorio; no se ejecutan automáticamente al compilar ni fueron aplicadas por el agente al servidor.
 
 ### Registro público
 
 La pestaña **Crear Cuenta** registra Ciudadanos y Conductores con Supabase Auth.
 Antes de habilitarla en producción, ejecuta
 `supabase/migrations/202611170001_public_signup_profile.sql` en el **SQL Editor**
-del proyecto Supabase. El trigger guarda `nombre`, `email` y `rol` en la tabla
-existente `public.usuarios` con el ID de Auth, incluso si se exige confirmar el
-correo. No acepta roles administrativos desde los metadatos del registro.
-Conserva las políticas RLS del proyecto y comprueba que cada usuario autenticado
-pueda leer su propio perfil. El archivo no modifica esas políticas.
+del proyecto Supabase. El trigger `handle_new_user` guarda `nombre`, `email` y
+`rol` en la tabla existente `public.usuarios` con el ID de Auth, incluso si se
+exige confirmar el correo. No acepta roles administrativos desde los metadatos
+del registro. Conserva las políticas RLS del proyecto y comprueba que cada
+usuario autenticado pueda leer su propio perfil. El archivo no modifica esas
+políticas; la migración 002 sí crea la política de lectura propia.
 
 Si Supabase entrega una sesión al registrarse, la app valida el perfil y abre
 automáticamente el panel del rol. Si exige confirmar el correo, muestra las
 instrucciones y vuelve a **Iniciar Sesión**; el usuario debe confirmar su correo
-antes de acceder. La configuración actual usa acceso con contraseña y no
-consume automáticamente sesiones del enlace de confirmación.
+antes de acceder. La configuración actual usa acceso con contraseña y también
+consume sesiones de confirmación en web cuando el enlace vuelve al login. En
+Dokploy configura `SITE_URL=https://ecopillco.com` y permite
+`https://ecopillco.com/login` en `ADDITIONAL_REDIRECT_URLS`, para evitar enlaces
+que redirijan a localhost. SMTP debe estar operativo para confirmar cuentas.
 
 #### Si falla Crear Cuenta
 
@@ -50,6 +106,7 @@ rechazada, registro deshabilitado, límites de solicitudes y fallos del servidor
 ```sh
 npm run lint
 npx tsc --noEmit
+npm run test:geo
 npm run build
 ```
 

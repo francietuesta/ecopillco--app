@@ -3,19 +3,15 @@ import { ActivityIndicator, View } from 'react-native';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Field, Notice, SectionTitle } from '@/components/ui/app-ui';
-import { CollectionMap, type Coordinate } from '@/components/collection-map';
-import { supabase } from '@/lib/supabase';
-import { type Report } from '@/lib/models';
+import { FleetMap } from '@/components/fleet-map';
+import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
+import { createReport, fetchReports } from '@/lib/reports';
+import { useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 
-async function fetchReports(): Promise<Report[]> {
-  const { data, error } = await supabase.from('reportes').select('*');
-  if (error) throw error;
-  return data || [];
-}
-
 export default function CitizenMapScreen() {
+  const { profile } = useSession();
   const { data: reports, loading, error: loadError, refresh: load } = useRemoteData(fetchReports, []);
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
@@ -24,6 +20,7 @@ export default function CitizenMapScreen() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const selected = lat.trim() && lng.trim() ? { latitude: Number(lat.replace(',', '.')), longitude: Number(lng.replace(',', '.')) } : null;
   const select = (coord: Coordinate) => { setLat(coord.latitude.toFixed(6)); setLng(coord.longitude.toFixed(6)); setSuccess(false); };
   const locate = async () => {
     setLocating(true); setError('');
@@ -42,18 +39,18 @@ export default function CitizenMapScreen() {
     if (description.trim().length < 10) { setError('Describe el problema con al menos 10 caracteres.'); return; }
     setBusy(true); setError('');
     try {
-      const { error } = await supabase.from('reportes').insert({ descripcion: description.trim(), lat: latitude, lng: longitude, estado: 'pendiente' });
-      if (error) throw error;
+      if (!profile) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión para enviar el reporte.');
+      await createReport(description, { latitude, longitude }, profile.id);
       setSuccess(true); setDescription(''); void load();
-    } catch { setError('No se pudo enviar el reporte. Conservamos los datos para que vuelvas a intentarlo.'); }
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.'); }
     finally { setBusy(false); }
   };
   return <AppScreen title="Reportes vecinales" subtitle="Una mejor ciudad empieza contigo">
-    <CollectionMap onLongPress={select} markers={reports.filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng)).map((r) => ({ id: String(r.id), title: r.descripcion, coordinate: { latitude: r.lat, longitude: r.lng } }))} />
-    <Card><Badge>Nuevo reporte</Badge><Text type="subtitle">¿Algo necesita atención?</Text><Text type="small" themeColor="textSecondary">Ubica el problema y cuéntanos qué sucede. En el mapa móvil puedes mantener presionado para elegir un punto.</Text>
+    <FleetMap reports={reports} selected={isCoordinate(selected) ? selected : null} onSelect={select} />
+    <Card><Badge>Nuevo reporte · envío real</Badge><Text type="subtitle">¿Algo necesita atención?</Text><Text type="small" themeColor="textSecondary">Toca el mapa para ubicar el problema y cuéntanos qué sucede. La selección funciona en web y Android. Este reporte se guardará en Supabase; las rutas y camiones son simulados.</Text>
       <AppButton title="⌖  Usar mi ubicación" secondary loading={locating} disabled={busy} onPress={() => void locate()} />
-      <View style={{ gap: 12 }}><Field label="Latitud" placeholder="Ej. -9.9306" value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" editable={!busy} />
-        <Field label="Longitud" placeholder="Ej. -76.2422" value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation" editable={!busy} /></View>
+      <View style={{ gap: 12 }}><Field label="Latitud" placeholder="Ej. -9.9615" value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" editable={!busy} />
+        <Field label="Longitud" placeholder="Ej. -76.2442" value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation" editable={!busy} /></View>
       <Field label="Descripción del problema" multiline placeholder="Indica qué ocurre y una referencia del lugar…" maxLength={600} value={description} onChangeText={setDescription} editable={!busy} />
       {error ? <Notice error>{error}</Notice> : null}{success && <Notice>✓ Tu reporte fue enviado. Gracias por cuidar tu comunidad.</Notice>}
       <AppButton title="Enviar reporte  →" loading={busy} disabled={locating} onPress={() => void submit()} />

@@ -1,75 +1,110 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import { router } from 'expo-router';
-import * as Location from 'expo-location';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
+import { FieldRecordForm } from '@/components/field-record-form';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
-import { CollectionMap, type Coordinate } from '@/components/collection-map';
+import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
-import { type Report, type Route, routeStatus } from '@/lib/models';
-import { supabase } from '@/lib/supabase';
+import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
-
-async function fetchJourney(): Promise<{ routes: Route[]; reports: Report[] }> {
-  const [r, p] = await Promise.all([supabase.from('rutas').select('*'), supabase.from('reportes').select('*').eq('estado', 'pendiente')]);
-  if (r.error || p.error) throw r.error || p.error;
-  return { routes: r.data || [], reports: p.data || [] };
-}
+import { DEMO_ROUTES, routeLength, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useSimulation } from '@/lib/simulation';
+import { fetchReports } from '@/lib/reports';
+import { useSession } from '@/lib/session';
+import {
+  fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
+  syncPendingFieldRecords, type FieldRecord,
+} from '@/lib/field-records';
 
 export default function CollectorRouteScreen() {
-  const { data: { routes, reports }, setData, loading, error: loadError, refresh: load } = useRemoteData(fetchJourney, { routes: [], reports: [] });
-  const [selectedId, setSelectedId] = useState<string | number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [tracking, setTracking] = useState(false);
-  const [position, setPosition] = useState<Coordinate | null>(null);
-  const selected = routes.find((r) => r.id === selectedId) || routes[0];
+  const { profile } = useSession();
+  const { fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation } = useSimulation();
+  const { data: reports, loading, error, refresh } = useRemoteData(fetchReports, []);
+  const loadFieldRecords = useCallback(() => fetchFieldRecords(profile?.id), [profile?.id]);
+  const { data: fieldRecords, loading: fieldLoading, error: fieldError, refresh: refreshFieldRecords } = useRemoteData(loadFieldRecords, []);
+  const [pending, setPending] = useState<FieldRecord[]>([]);
+  const [showFieldModal, setShowFieldModal] = useState(false);
+  const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
+  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
+  const running = vehicle.status === 'en_curso';
+  const position = vehiclePosition(vehicle);
+  const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
+
   useEffect(() => {
-    if (!tracking) return;
-    let active = true; let subscription: Location.LocationSubscription | undefined;
+    let active = true;
     void (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const synced = await syncPendingFieldRecords();
       if (!active) return;
-      if (status !== 'granted') throw new Error('Activa el permiso de ubicación para visualizar tu posición.');
-      const next = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 10000, distanceInterval: 10 },
-        (loc) => { if (active) setPosition(loc.coords); },
-        () => { if (active) { setError('Se interrumpió el GPS. Puedes volver a activarlo.'); setTracking(false); } });
-      if (active) subscription = next; else next.remove();
-    })().catch((e) => { if (active) { setError(e instanceof Error ? e.message : 'No se pudo activar el GPS.'); setTracking(false); } });
-    return () => { active = false; subscription?.remove(); };
-  }, [tracking]);
-  const update = async (status: string) => {
-    if (!selected) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const { data, error } = await supabase.from('rutas').update({ estado: status }).eq('id', selected.id).select('*').single();
-      if (error) throw error;
-      setData((all) => ({ ...all, routes: all.routes.map((r) => r.id === selected.id ? data : r) })); setNotice(`Ruta actualizada: ${routeStatus(status)}.`);
-    } catch { setError('No se pudo actualizar la ruta. Inténtalo nuevamente.'); }
-    finally { setBusy(false); }
-  };
-  return <AppScreen title="Mi jornada" subtitle="EcoPillco · Conductor" back={false} action={<SessionAction />}>
-    <Card style={{ backgroundColor: UI.tint }}><Badge>Panel operativo</Badge><Text type="title">Cada ruta cuenta.</Text><Text type="small" themeColor="textSecondary">Consulta tu recorrido y mantén actualizado el estado de la recolección.</Text></Card>
-    {error ? <Notice error>{error}</Notice> : null}{notice ? <Notice>{notice}</Notice> : null}
-    {loadError && <><Notice error>No pudimos cargar la jornada. Revisa tu conexión e inténtalo de nuevo.</Notice><AppButton title="Reintentar" onPress={load} /></>}
-    {loading ? <ActivityIndicator color={UI.primary} /> : <>
-      <SectionTitle>Rutas disponibles</SectionTitle>
-      {routes.length ? routes.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityState={{ selected: r.id === selected?.id }} disabled={busy} onPress={() => { setSelectedId(r.id); setNotice(''); }}>
-        <Card style={{ borderWidth: 1.5, borderColor: selected?.id === r.id ? UI.accent : 'transparent' }}><Badge tone={r.estado === 'en_curso' ? 'green' : 'gray'}>{routeStatus(r.estado)}</Badge><Text type="smallBold">{r.nombre || 'Ruta sin nombre'}</Text></Card>
-      </Pressable>) : <EmptyState title="No hay rutas disponibles" description="Las rutas habilitadas para tu cuenta aparecerán aquí." />}
-      <AppButton secondary title="Actualizar jornada" onPress={() => void load()} />
-      <CollectionMap points={Array.isArray(selected?.puntos) ? selected.puntos : []} markers={position ? [{ id: 'me', title: 'Tu posición GPS', coordinate: position }] : []} />
-      <AppButton secondary title={tracking ? 'Desactivar GPS' : '⌖  Activar mi ubicación GPS'} onPress={() => setTracking(!tracking)} />
-      {tracking && <Text type="small" themeColor="textSecondary">{position ? 'GPS activo en esta pantalla. La ubicación no se está enviando al servidor.' : 'Buscando tu ubicación…'}</Text>}
-      {selected && <Card><Text type="subtitle">{selected.nombre || 'Control de ruta'}</Text><Badge>{routeStatus(selected.estado)}</Badge>
-        <AppButton title="Iniciar recorrido" disabled={busy || selected.estado === 'en_curso' || selected.estado === 'completada'} loading={busy} onPress={() => void update('en_curso')} />
-        <AppButton secondary title="Marcar como completada" disabled={busy || selected.estado !== 'en_curso'} onPress={() => void update('completada')} />
-      </Card>}
-      <SectionTitle>Puntos de atención · {reports.length}</SectionTitle>
-      {reports.length ? reports.map((p) => <Card key={p.id}><Badge tone="amber">Pendiente</Badge><Text type="smallBold">{p.descripcion}</Text></Card>) : <Text type="small" themeColor="textSecondary">No hay reportes pendientes disponibles.</Text>}
-      <View><AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} /></View>
-    </>}
+      setPending(await pendingFieldRecords());
+      if (synced > 0) refreshFieldRecords();
+    })();
+    return () => { active = false; };
+  }, [refreshFieldRecords]);
+
+  const refreshFieldData = useCallback(async () => {
+    setPending(await pendingFieldRecords());
+    refreshFieldRecords();
+  }, [refreshFieldRecords]);
+
+  const mergedFieldRecords = [...pending, ...fieldRecords.filter((record) => !pending.some((queued) => queued.id === record.id))];
+  const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
+
+  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false} action={<SessionAction />}>
+    <Card><Badge>Asignación de prueba · {route.truck}</Badge><Text type="title">{route.name}</Text>
+      <Text type="small" themeColor="textSecondary">{route.streets}</Text><Text type="smallBold">{route.schedule} · {route.days}</Text>
+    </Card>
+    <FleetMap routeId={route.id} reports={reports} />
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <Badge tone={running ? 'green' : 'gray'}>{routeStatus(vehicle.status)}</Badge><Badge tone={vehicleOutside(vehicle) ? 'amber' : 'green'}>{vehicleOutside(vehicle) ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
+      </View>
+      <Text type="subtitle">Avance del recorrido · {percent}%</Text>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={{ height: 8, backgroundColor: UI.border, borderRadius: 4, overflow: 'hidden' }}>
+        <View style={{ height: 8, width: `${percent}%`, backgroundColor: route.color }} />
+      </View>
+      <Text type="small" themeColor="textSecondary">GPS simulado: {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+      <AppButton title={running ? 'Finalizar recorrido' : vehicle.status === 'completada' ? 'Iniciar nuevo recorrido' : 'Iniciar recorrido'} onPress={running ? finishAssigned : startAssigned} />
+      <AppButton title={vehicle.deviating ? 'Volver a la ruta asignada' : 'Probar salida de geocerca'} secondary disabled={!running} onPress={toggleDeviation} />
+      <Text type="small" themeColor="textSecondary">El movimiento avanza cada segundo a velocidad de prueba ×5. Finalizar detiene el camión. La asignación es local y simulada.</Text>
+    </Card>
+
+    <Card style={{ backgroundColor: UI.tint }}>
+      <Badge tone="green">Módulo 2 · Registro operativo</Badge>
+      <Text type="subtitle">Registro Operativo en Campo</Text>
+      <Text type="small" themeColor="textSecondary">Tipificación del material, pesaje en kg, incidencias y evidencia fotográfica de tu jornada.</Text>
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryItem}><Text style={styles.summaryNumber}>{formatKg(fieldSummary.totalKg)}</Text><Text type="small" style={{ color: UI.muted }}>kg registrados</Text></View>
+        <View style={styles.summaryItem}><Text style={styles.summaryNumber}>{fieldSummary.count}</Text><Text type="small" style={{ color: UI.muted }}>registros</Text></View>
+        <View style={styles.summaryItem}><Text style={styles.summaryNumber}>{fieldSummary.incidents}</Text><Text type="small" style={{ color: UI.muted }}>incidencias</Text></View>
+      </View>
+      {fieldLoading ? <ActivityIndicator color={UI.primary} /> : null}
+      {fieldError ? <Notice error>No pudimos leer los registros remotos. Los nuevos se guardarán en este dispositivo hasta aplicar la migración del Módulo 2.</Notice> : null}
+      {pending.length ? <Notice>{pending.length} registro(s) pendiente(s) de sincronizar con Supabase.</Notice> : null}
+      <AppButton title="Abrir Registro Operativo en Campo  →" onPress={() => setShowFieldModal(true)} />
+    </Card>
+
+    <SectionTitle>Reportes ciudadanos</SectionTitle>
+    {loading ? <ActivityIndicator color={UI.primary} /> : error ? <Notice error>No pudimos consultar los reportes de Supabase. Puedes usar la simulación y volver a intentar la consulta.</Notice> : reports.filter((r) => r.estado === 'pendiente').length ?
+      reports.filter((r) => r.estado === 'pendiente').map((r) => <Card key={r.id}><Badge tone="amber">Pendiente</Badge><Text type="smallBold">{r.descripcion}</Text></Card>) :
+      <EmptyState title="Sin pendientes" description="Los reportes disponibles para tu cuenta aparecerán aquí." />}
+    <AppButton secondary title="Actualizar reportes" disabled={loading} onPress={refresh} />
+
+    <Modal visible={showFieldModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowFieldModal(false)}>
+      <SafeAreaView style={styles.modalScreen} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <FieldRecordForm onCancel={() => setShowFieldModal(false)} onSaved={() => { void refreshFieldData(); }} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
   </AppScreen>;
 }
+
+const styles = StyleSheet.create({
+  summaryRow: { flexDirection: 'row', gap: 10 },
+  summaryItem: { flex: 1, backgroundColor: UI.surface, borderRadius: 12, padding: 10, gap: 2 },
+  summaryNumber: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: UI.ink },
+  modalScreen: { flex: 1, backgroundColor: UI.background },
+  modalContent: { padding: 16, paddingBottom: 32, gap: 16 },
+});

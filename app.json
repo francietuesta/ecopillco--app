@@ -27,6 +27,14 @@
     "plugins": [
       "expo-router",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "EcoPillco usa tus fotos para adjuntar evidencia del registro operativo en campo.",
+          "cameraPermission": "EcoPillco usa la cámara para capturar evidencia del registro operativo en campo.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",

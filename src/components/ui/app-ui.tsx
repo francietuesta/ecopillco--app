@@ -33,7 +33,7 @@ export function AppScreen({ title, subtitle, children, action, back = true, scro
 export function Card({ style, ...props }: ViewProps) { return <View style={[s.card, style]} {...props} />; }
 export function SectionTitle({ children }: PropsWithChildren) { return <Text type="subtitle" style={s.section}>{children}</Text>; }
 export function Badge({ children, tone = 'green' }: PropsWithChildren<{ tone?: 'green' | 'blue' | 'amber' | 'gray' }>) {
-  const colors = { green: [UI.tint, UI.primary], blue: ['#EFF6FF', UI.blue], amber: ['#FFFBEB', UI.amber], gray: ['#F3F4F6', UI.muted] }[tone];
+  const colors = { green: [UI.tint, '#047857'], blue: ['#EFF6FF', UI.blue], amber: ['#FFFBEB', UI.amber], gray: ['#F3F4F6', UI.muted] }[tone];
   return <View style={[s.badge, { backgroundColor: colors[0] }]}><Text type="smallBold" style={{ color: colors[1], fontSize: 12 }}>{children}</Text></View>;
 }
 export function AppButton({ title, onPress, loading, disabled, secondary = false }: {
@@ -42,8 +42,8 @@ export function AppButton({ title, onPress, loading, disabled, secondary = false
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || loading, busy: loading }}
     aria-disabled={disabled || loading} aria-busy={loading} disabled={disabled || loading} onPress={onPress}
     style={({ pressed }) => [s.button, secondary && s.secondary, (loading || disabled) && s.disabled, pressed && s.pressed]}>
-    {loading ? <ActivityIndicator color={secondary ? UI.primary : '#FFFFFF'} /> :
-      <Text style={[s.buttonText, secondary && { color: UI.primary }]}>{title}</Text>}
+    {loading ? <ActivityIndicator color={UI.ink} /> :
+      <Text style={[s.buttonText, secondary && { color: '#047857' }]}>{title}</Text>}
   </Pressable>;
 }
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
@@ -52,7 +52,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
 }
 export function Notice({ children, error = false }: PropsWithChildren<{ error?: boolean }>) {
   return <View accessibilityLiveRegion="polite" style={[s.notice, error && { backgroundColor: UI.dangerTint }]}>
-    <Text type="small" style={{ color: error ? UI.danger : UI.primary }}>{children}</Text></View>;
+    <Text type="small" style={{ color: error ? UI.danger : '#047857' }}>{children}</Text></View>;
 }
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return <Card style={s.empty}><Text style={s.emptyIcon}>◎</Text><Text type="subtitle">{title}</Text><Text themeColor="textSecondary" type="small" style={s.center}>{description}</Text></Card>;
@@ -60,7 +60,7 @@ export function EmptyState({ title, description }: { title: string; description:
 export function Chips({ values, value, onChange }: { values: string[]; value: string; onChange: (v: string) => void }) {
   return <View style={s.chips}>{values.map((v) => <Pressable key={v} accessibilityRole="button"
     accessibilityState={{ selected: v === value }} aria-pressed={v === value} onPress={() => onChange(v)} style={[s.chip, v === value && s.chipActive]}>
-    <Text type="smallBold" style={{ color: v === value ? '#FFFFFF' : UI.muted }}>{v}</Text></Pressable>)}</View>;
+    <Text type="smallBold" style={{ color: v === value ? UI.ink : UI.muted }}>{v}</Text></Pressable>)}</View>;
 }
 const tabs: { label: string; icon: string; href: Href }[] = [
   { label: 'Inicio', icon: '⌂', href: '/' }, { label: 'Novedades', icon: '▤', href: '/news' },
@@ -80,11 +80,11 @@ export const s = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border },
   arrow: { fontSize: 32, lineHeight: 36, color: UI.ink },
   content: { padding: 20, paddingTop: 4, paddingBottom: 32, gap: 20 },
-  card: { backgroundColor: UI.surface, borderRadius: 20, padding: 20, gap: 12, ...cardShadow },
+  card: { backgroundColor: UI.surface, borderRadius: 16, padding: 20, gap: 12, ...cardShadow },
   section: { marginTop: 4 }, row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
   button: { minHeight: 54, borderRadius: 16, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center', padding: 14 },
-  secondary: { backgroundColor: UI.tint }, buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
+  secondary: { backgroundColor: UI.tint }, buttonText: { color: UI.ink, fontWeight: '700', fontSize: 16 },
   disabled: { opacity: 0.5 }, pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   field: { gap: 8 }, input: { minHeight: 52, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 14, color: UI.ink, backgroundColor: '#F9FAFB', fontSize: 15 },
   multiline: { minHeight: 120, textAlignVertical: 'top' },

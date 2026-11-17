@@ -1,0 +1,179 @@
+/** All routes and service points here are approximate TEST data, not official routes. */
+export type Coordinate = { latitude: number; longitude: number };
+export const PILLCO: Coordinate = { latitude: -9.9615, longitude: -76.2442 };
+const point = (latitude: number, longitude: number): Coordinate => ({ latitude, longitude });
+
+/* ---------------------------------------------------------------------------
+ * Base cartography configuration.
+ * The Google key is read only from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY (.env);
+ * it must never be written in source code. EXPO_PUBLIC_* values are inlined
+ * into the bundle at build time, so restrict the key in Google Cloud Console
+ * (HTTP referrers + Android/iOS app restrictions) instead of relying on secrecy.
+ * ------------------------------------------------------------------------- */
+export const GOOGLE_MAPS_API_KEY = (process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim();
+/** Google API keys are 39 characters starting with "AIza"; anything else is ignored. */
+export const HAS_GOOGLE_MAPS_KEY = /^AIza[0-9A-Za-z_-]{35}$/.test(GOOGLE_MAPS_API_KEY);
+export const OSM_TILES_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+/** Official Google Map Tiles API: a session token is created with the key, then used for every tile. */
+export const GOOGLE_TILES_URL = 'https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}';
+export const GOOGLE_TILES_SESSION_URL = 'https://tile.googleapis.com/v1/createSession';
+export type MapTiles = {
+  provider: 'osm' | 'google';
+  url: string;
+  attribution: string;
+  apiKey?: string;
+  sessionUrl?: string;
+};
+const MAP_TILES_PROVIDER = (process.env.EXPO_PUBLIC_MAP_TILES_PROVIDER || 'google').trim().toLowerCase();
+
+/** Google tiles are used only when a key exists; otherwise (or on any tile failure) the map falls back to OSM. */
+export function mapTiles(): MapTiles {
+  if (MAP_TILES_PROVIDER !== 'osm' && HAS_GOOGLE_MAPS_KEY) {
+    return {
+      provider: 'google', url: GOOGLE_TILES_URL, sessionUrl: GOOGLE_TILES_SESSION_URL,
+      attribution: '&copy; <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google</a>',
+      apiKey: GOOGLE_MAPS_API_KEY,
+    };
+  }
+  return { provider: 'osm', url: OSM_TILES_URL, attribution: OSM_ATTRIBUTION };
+}
+
+export type DemoRoute = {
+  id: string; name: string; sector: string; color: string; truck: string;
+  streets: string; schedule: string; days: string; points: Coordinate[];
+  geofence: Coordinate[]; referenceStop: Coordinate;
+};
+
+export const DEMO_ROUTES: DemoRoute[] = [
+  {
+    id: 'ruta-verde', name: 'Ruta Verde', sector: 'Cayhuayna · eje Universitaria',
+    color: '#059669', truck: 'EP-01', streets: 'Av. Universitaria y vías del sector Cayhuayna',
+    schedule: '07:00–09:00', days: 'Lunes · Miércoles · Viernes',
+    points: [point(-9.9561, -76.2489), point(-9.9581, -76.2480), point(-9.9603, -76.2471), point(-9.9624, -76.2462), point(-9.9644, -76.2453), point(-9.9661, -76.2446)],
+    geofence: [point(-9.9548, -76.2505), point(-9.9548, -76.2427), point(-9.9674, -76.2427), point(-9.9674, -76.2505)],
+    referenceStop: point(-9.9624, -76.2462),
+  },
+  {
+    id: 'ruta-azul', name: 'Ruta Azul', sector: 'Cayhuayna · eje Juan Velasco',
+    color: '#0284C7', truck: 'EP-02', streets: 'Av. Juan Velasco Alvarado y calles cercanas',
+    schedule: '09:00–11:00', days: 'Martes · Jueves · Sábado',
+    points: [point(-9.9618, -76.2502), point(-9.9613, -76.2484), point(-9.9608, -76.2466), point(-9.9602, -76.2448), point(-9.9596, -76.2430), point(-9.9590, -76.2412)],
+    geofence: [point(-9.9577, -76.2515), point(-9.9577, -76.2398), point(-9.9632, -76.2398), point(-9.9632, -76.2515)],
+    referenceStop: point(-9.9602, -76.2448),
+  },
+  {
+    id: 'ruta-violeta', name: 'Ruta Violeta', sector: 'Pillcomarca · eje Túpac Amaru',
+    color: '#7C3AED', truck: 'EP-03', streets: 'Av. Túpac Amaru y conexiones de Pillcomarca',
+    schedule: '14:00–16:00', days: 'Lunes · Jueves · Sábado',
+    points: [point(-9.9582, -76.2430), point(-9.9600, -76.2422), point(-9.9618, -76.2414), point(-9.9637, -76.2406), point(-9.9656, -76.2398)],
+    geofence: [point(-9.9568, -76.2440), point(-9.9568, -76.2383), point(-9.9670, -76.2383), point(-9.9670, -76.2440)],
+    referenceStop: point(-9.9637, -76.2406),
+  },
+];
+
+export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind: 'critical' | 'recycling' | 'report' | 'selected' };
+export const DEMO_POINTS: MapPoint[] = [
+  { id: 'critico-1', kind: 'critical', title: 'Punto crítico de prueba · Cayhuayna', coordinate: point(-9.9617, -76.2470) },
+  { id: 'critico-2', kind: 'critical', title: 'Punto crítico de prueba · sector este', coordinate: point(-9.9630, -76.2410) },
+  { id: 'reciclaje-1', kind: 'recycling', title: 'Punto de reciclaje simulado · Universitaria', coordinate: point(-9.9599, -76.2475) },
+  { id: 'reciclaje-2', kind: 'recycling', title: 'Punto de reciclaje simulado · Juan Velasco', coordinate: point(-9.9600, -76.2440) },
+];
+
+export function isCoordinate(value: unknown): value is Coordinate {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Coordinate;
+  return Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
+}
+
+export function distanceMeters(a: Coordinate, b: Coordinate): number {
+  const rad = Math.PI / 180;
+  const s = Math.sin((b.latitude - a.latitude) * rad / 2) ** 2
+    + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin((b.longitude - a.longitude) * rad / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, s))));
+}
+
+export function routeLength(points: Coordinate[]): number {
+  return points.slice(1).reduce((sum, p, i) => sum + distanceMeters(points[i], p), 0);
+}
+
+export function positionAlongRoute(points: Coordinate[], meters: number): Coordinate {
+  if (!points.length) return { ...PILLCO };
+  let remaining = Math.max(0, meters);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const length = distanceMeters(a, b);
+    if (length === 0) continue;
+    if (remaining <= length) {
+      const t = remaining / length;
+      return point(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t);
+    }
+    remaining -= length;
+  }
+  return { ...points[points.length - 1] };
+}
+
+/** Ray casting, treating the polygon boundary as inside (avoids edge flicker). */
+export function isInsideGeofence(p: Coordinate, polygon: Coordinate[]): boolean {
+  if (!isCoordinate(p) || polygon.length < 3 || polygon.some((v) => !isCoordinate(v))) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[j], b = polygon[i];
+    const cross = (p.longitude - a.longitude) * (b.latitude - a.latitude) - (p.latitude - a.latitude) * (b.longitude - a.longitude);
+    if (Math.abs(cross) < 1e-12 && p.longitude >= Math.min(a.longitude, b.longitude) - 1e-10 && p.longitude <= Math.max(a.longitude, b.longitude) + 1e-10
+      && p.latitude >= Math.min(a.latitude, b.latitude) - 1e-10 && p.latitude <= Math.max(a.latitude, b.latitude) + 1e-10) return true;
+    if ((a.latitude > p.latitude) !== (b.latitude > p.latitude)
+      && p.longitude < (b.longitude - a.longitude) * (p.latitude - a.latitude) / (b.latitude - a.latitude) + a.longitude) inside = !inside;
+  }
+  return inside;
+}
+
+export type VehicleStatus = 'pendiente' | 'en_curso' | 'completada';
+export type SimulatedVehicle = { routeId: string; meters: number; status: VehicleStatus; deviating: boolean };
+export const SIMULATION_TIME_SCALE = 5;
+export const TRUCK_SPEED_MPS = 20 / 3.6;
+
+/** A stable TEST assignment per account; no claim of a municipal dispatch. */
+export function assignedDemoRoute(userId: string): DemoRoute {
+  const hash = Array.from(userId).reduce((n, ch) => (n + ch.charCodeAt(0)) % DEMO_ROUTES.length, 0);
+  return DEMO_ROUTES[hash];
+}
+
+export function initialFleet(driverRouteId?: string): SimulatedVehicle[] {
+  return DEMO_ROUTES.map((route, i) => ({
+    routeId: route.id, meters: driverRouteId === route.id ? 0 : routeLength(route.points) * i * 0.1,
+    status: driverRouteId === route.id ? 'pendiente' : 'en_curso', deviating: false,
+  }));
+}
+
+export function advanceFleet(fleet: SimulatedVehicle[], realSeconds: number): SimulatedVehicle[] {
+  if (!Number.isFinite(realSeconds) || realSeconds <= 0) return fleet;
+  return fleet.map((vehicle) => {
+    const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId);
+    if (vehicle.status !== 'en_curso' || !route) return vehicle;
+    const total = routeLength(route.points);
+    const meters = Math.min(total, vehicle.meters + realSeconds * SIMULATION_TIME_SCALE * TRUCK_SPEED_MPS);
+    return { ...vehicle, meters, status: meters >= total ? 'completada' : 'en_curso', deviating: meters >= total ? false : vehicle.deviating };
+  });
+}
+
+export function vehiclePosition(vehicle: SimulatedVehicle): Coordinate {
+  const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId) || DEMO_ROUTES[0];
+  if (vehicle.deviating && vehicle.status === 'en_curso') {
+    return point(route.referenceStop.latitude, Math.max(...route.geofence.map((p) => p.longitude)) + 0.0015);
+  }
+  return positionAlongRoute(route.points, vehicle.meters);
+}
+
+export function vehicleOutside(vehicle: SimulatedVehicle): boolean {
+  const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId);
+  return !!route && vehicle.status === 'en_curso' && !isInsideGeofence(vehiclePosition(vehicle), route.geofence);
+}
+
+export function stopArrival(vehicle: SimulatedVehicle): { passed: boolean; meters: number; minutes: number } {
+  const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId) || DEMO_ROUTES[0];
+  const index = route.points.findIndex((p) => distanceMeters(p, route.referenceStop) < 1);
+  const targetMeters = routeLength(route.points.slice(0, Math.max(0, index) + 1));
+  const remaining = targetMeters - vehicle.meters;
+  return { passed: remaining < -20, meters: Math.max(0, Math.round(remaining)), minutes: Math.max(1, Math.ceil(Math.max(0, remaining) / TRUCK_SPEED_MPS / 60)) };
+}

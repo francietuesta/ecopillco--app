@@ -1,13 +1,43 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 export type Role = 'ciudadano' | 'conductor' | 'administrativo';
-type Profile = { role: Role; name: string };
+type Profile = { id: string; role: Role; name: string };
 const SessionContext = createContext<{
   profile: Profile | null; ready: boolean;
-  signIn: (email: string, password: string, selectedRole: Role) => Promise<void>;
+  signIn: (email: string, password: string, selectedRole?: Role) => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
+
+function signInError(error: { code?: string; status?: number; message?: string; name?: string }): string {
+  // Some self-hosted gateways do not expose the API-version header, so Auth
+  // may omit `code`. Recognize known messages without displaying raw errors.
+  const message = error.message || '';
+  if (error.code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+    return 'Tu correo todavía no está confirmado. Abre el mensaje de EcoPillco en tu correo y pulsa el enlace de confirmación. Revisa también la carpeta de spam; después vuelve a iniciar sesión.';
+  }
+  if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
+    return 'El correo o la contraseña no son correctos. Usa los datos con los que creaste tu cuenta de EcoPillco.';
+  }
+  if (error.code === 'email_provider_disabled') {
+    return 'El acceso por correo está deshabilitado en Supabase. Contacta a la administración.';
+  }
+  if (error.status === 429 || error.code === 'over_request_rate_limit') {
+    return 'Se alcanzó el límite de intentos. Espera unos minutos antes de volver a iniciar sesión.';
+  }
+  if (/invalid api key|invalid authentication credentials/i.test(message) || error.code === 'bad_jwt') {
+    return 'El servidor rechazó la configuración de acceso de la app. La administración debe revisar la clave pública de Supabase. (AUTH_CONFIG)';
+  }
+  if (error.status && error.status >= 500) {
+    return `El servidor no pudo iniciar la sesión (HTTP ${error.status}). Contacta a la administración para revisar los registros de Auth.`;
+  }
+  if (error.name === 'AuthRetryableFetchError' || /failed to fetch|network request failed|fetch failed/i.test(message)) {
+    return 'No pudimos comunicarnos con el servidor de cuentas. Revisa tu conexión y vuelve a intentarlo. (AUTH_NETWORK)';
+  }
+  const reference = error.code && /^[a-z0-9_]+$/i.test(error.code) ? error.code : error.status ? `HTTP ${error.status}` : 'AUTH_UNKNOWN';
+  return `No pudimos iniciar sesión. Contacta a la administración indicando esta referencia: ${reference}.`;
+}
 
 function normalizeRole(value: string): Role | null {
   if (value === 'ciudadano') return 'ciudadano';
@@ -16,12 +46,70 @@ function normalizeRole(value: string): Role | null {
   return null;
 }
 
-async function loadProfile(id: string): Promise<Profile> {
-  const { data, error } = await supabase.from('usuarios').select('rol, nombre').eq('id', id).single();
-  if (error || !data) throw new Error('No pudimos consultar tu perfil. Verifica que tu cuenta tenga un registro en usuarios vinculado a tu ID de autenticación.');
+const PROFILE_ERROR = 'No pudimos consultar ni crear tu perfil. Verifica que tu cuenta tenga un registro en usuarios vinculado a tu ID de autenticación.';
+
+function metadataText(user: User, keys: string[]): string {
+  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+  for (const key of keys) {
+    const value = metadata[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+function defaultRole(user: User, selectedRole?: Role): Role {
+  // Administrative roles are never created from client input or metadata.
+  if (selectedRole === 'conductor') return 'conductor';
+  if (selectedRole === 'ciudadano') return 'ciudadano';
+  return normalizeRole(metadataText(user, ['rol', 'role']).toLowerCase()) === 'conductor' ? 'conductor' : 'ciudadano';
+}
+
+function readProfile(id: string) {
+  return supabase.from('usuarios').select('rol, nombre').eq('id', id).maybeSingle();
+}
+
+async function createProfile(user: User, selectedRole?: Role): Promise<void> {
+  const profile: Record<string, unknown> = {
+    id: user.id,
+    nombre: metadataText(user, ['nombre', 'full_name', 'name']) || 'Vecino',
+    rol: defaultRole(user, selectedRole),
+    email: user.email?.trim() || null,
+  };
+  let { error } = await supabase.from('usuarios').insert(profile);
+  // Before the email column migration is applied, retry with the base contract.
+  if (error && profile.email && (error.code === 'PGRST204' || error.code === '42703') && /email/i.test(error.message)) {
+    const withoutEmail = { ...profile };
+    delete withoutEmail.email;
+    ({ error } = await supabase.from('usuarios').insert(withoutEmail));
+  }
+  // A duplicate-key error (23505) only means the signup trigger created the
+  // row concurrently, which is the expected result.
+  if (error && error.code !== '23505') throw error;
+}
+
+async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
+  let { data, error } = await readProfile(user.id);
+  if (!data) {
+    // Repair a missing public profile through a server-side function that only
+    // permits public signup roles, including accounts created before the trigger.
+    const repair = await supabase.rpc('ecopillco_ensure_public_profile');
+    if (!repair.error) ({ data, error } = await readProfile(user.id));
+  }
+  if (!data) {
+    // The trigger may not be installed for a legacy account. Create the default
+    // profile from the authenticated session; RLS only accepts id = auth.uid()
+    // and public roles, so this cannot grant administrative access.
+    try {
+      await createProfile(user, selectedRole);
+    } catch {
+      // A read below reports the friendly error if RLS or the table is missing.
+    }
+    ({ data, error } = await readProfile(user.id));
+  }
+  if (error || !data) throw new Error(PROFILE_ERROR);
   const role = normalizeRole(data.rol);
   if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la municipalidad.');
-  return { role, name: data.nombre || 'Vecino' };
+  return { id: user.id, role, name: data.nombre || 'Vecino' };
 }
 
 export function SessionProvider({ children }: PropsWithChildren) {
@@ -35,19 +123,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
     void supabase.auth.getSession().then(async ({ data, error }) => {
       if (error) throw error;
       if (data.session) {
-        const next = await loadProfile(data.session.user.id);
+        const next = await loadProfile(data.session.user);
         if (active) setProfile(next);
       }
     }).catch(() => { if (active) setProfile(null); }).finally(() => { if (active) setReady(true); });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  const signIn = async (email: string, password: string, selectedRole: Role) => {
+  const signIn = async (email: string, password: string, selectedRole?: Role) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (error) throw new Error('No pudimos iniciar sesión. Revisa tu correo y contraseña e inténtalo de nuevo.');
+    if (error) throw new Error(signInError(error));
     try {
-      const next = await loadProfile(data.user.id);
-      if (next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+      const next = await loadProfile(data.user, selectedRole);
+      if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
       setProfile(next);
     } catch (error) {
       await supabase.auth.signOut();
