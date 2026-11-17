@@ -3,7 +3,7 @@ import { StyleSheet, View, TouchableOpacity, Modal, Platform, Alert, ScrollView 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
+import SafeMap, { Marker, Polyline, PROVIDER_DEFAULT } from '@/components/safe-map';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -82,7 +82,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <MapView
+            <SafeMap
               style={styles.map}
               provider={PROVIDER_DEFAULT}
               showsUserLocation
@@ -92,7 +92,6 @@ export default function HomeScreen() {
                 latitudeDelta: 0.02,
                 longitudeDelta: 0.02,
               }}>
-              {/* Ruta verde simulada */}
               <Polyline
                 coordinates={[
                   { latitude: -9.9306, longitude: -76.2422 },
@@ -102,14 +101,13 @@ export default function HomeScreen() {
                 strokeColor="#2e7d32"
                 strokeWidth={5}
               />
-              {/* Marcador camión en movimiento */}
               <Marker
                 coordinate={{ latitude: -9.9320, longitude: -76.2440 }}
                 title="Camión Recolector #4"
                 description="A 500 metros (4 min aprox.)"
                 pinColor="green"
               />
-            </MapView>
+            </SafeMap>
           )}
 
           {/* Tarjeta inferior flotante */}

@@ -3,7 +3,7 @@ import { StyleSheet, View, Alert, TouchableOpacity, FlatList, Platform } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
+import SafeMap, { Marker, Polyline, PROVIDER_DEFAULT } from '@/components/safe-map';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -158,17 +158,25 @@ export default function CollectorRouteScreen() {
               </View>
             </View>
           ) : (
-            <MapView
-              style={styles.map}
-              provider={PROVIDER_DEFAULT}
-              showsUserLocation
-              showsMyLocationButton
-              initialRegion={{
-                latitude: location ? location.latitude : -9.9306,
-                longitude: location ? location.longitude : -76.2422,
-                latitudeDelta: 0.05,
-                longitudeDelta: 0.05,
-              }}>
+          <SafeMap
+            style={styles.map}
+            provider={PROVIDER_DEFAULT}
+            showsUserLocation
+            showsMyLocationButton
+            initialRegion={{
+              latitude: location ? location.latitude : -9.9306,
+              longitude: location ? location.longitude : -76.2422,
+              latitudeDelta: 0.05,
+              longitudeDelta: 0.05,
+            }}
+            fallback={
+              <View style={styles.webFallback}>
+                <ThemedText type="title">Vista de Recolector (Web)</ThemedText>
+                <ThemedText style={styles.webText}>
+                  Ruta seleccionada: {selectedRuta?.nombre || 'Ninguna'} - Estado: {selectedRuta?.estado || 'N/A'}
+                </ThemedText>
+              </View>
+            }>
               {/* Línea de la ruta seleccionada */}
               {selectedRuta?.puntos && Array.isArray(selectedRuta.puntos) && (
                 <Polyline
@@ -188,7 +196,7 @@ export default function CollectorRouteScreen() {
                   pinColor="orange"
                 />
               ))}
-            </MapView>
+            </SafeMap>
           )}
 
           {/* Panel de Control de Ruta */}

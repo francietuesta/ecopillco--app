@@ -3,7 +3,7 @@ import { StyleSheet, View, Alert, TouchableOpacity, Modal, TextInput, Platform }
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
+import SafeMap, { Marker, Polyline, PROVIDER_DEFAULT } from '@/components/safe-map';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -119,7 +119,7 @@ export default function CitizenMapScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          <MapView
+          <SafeMap
             style={styles.map}
             provider={PROVIDER_DEFAULT}
             showsUserLocation
@@ -130,7 +130,23 @@ export default function CitizenMapScreen() {
               latitudeDelta: 0.05,
               longitudeDelta: 0.05,
             }}
-            onLongPress={handleMapPress}>
+            onLongPress={handleMapPress}
+            fallback={
+              <View style={styles.webFallback}>
+                <ThemedText type="title">Mapa interactivo disponible en dispositivos móviles</ThemedText>
+                <ThemedText style={styles.webText}>
+                  En la versión web, puedes registrar reportes simulados y consultar las rutas desde las tablas de Supabase.
+                </ThemedText>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() => {
+                    setSelectedCoord({ latitude: -9.93, longitude: -76.24 });
+                    setModalVisible(true);
+                  }}>
+                  <ThemedText style={styles.actionBtnText}>Crear Reporte de Prueba</ThemedText>
+                </TouchableOpacity>
+              </View>
+            }>
             {/* Renderizar reportes */}
             {reportes.map((rep, index) => (
               <Marker
@@ -156,7 +172,7 @@ export default function CitizenMapScreen() {
               }
               return null;
             })}
-          </MapView>
+          </SafeMap>
         )}
 
         <View style={styles.footerInfo}>
