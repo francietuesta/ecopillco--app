@@ -5,7 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { cardShadow, UI } from '@/constants/theme';
 import { type Role, useSession } from '@/lib/session';
-import { supabase } from '@/lib/supabase';
+import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 
 type AuthMode = 'login' | 'register';
 
@@ -20,15 +20,23 @@ function registrationError(error: { code?: string; status?: number }): string {
       return 'Supabase no acepta este correo. Verifica que esté escrito correctamente.';
     case 'signup_disabled':
       return 'El registro de nuevas cuentas está deshabilitado. Contacta a la municipalidad.';
+    case 'email_provider_disabled':
+      return 'El registro por correo está deshabilitado en Supabase. Contacta a la municipalidad para que lo habilite.';
+    case 'email_address_not_authorized':
+      return 'El servidor de correo solo permite enviar mensajes a direcciones autorizadas. La administración debe configurar el servicio SMTP de Supabase para registrar a otros usuarios.';
+    case 'captcha_failed':
+    case 'captcha_verification_failed':
+      return 'Supabase está solicitando una verificación CAPTCHA que la app aún no puede completar. Contacta a la administración para revisar esa configuración.';
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit':
       return 'Se alcanzó el límite de intentos. Espera unos minutos antes de volver a registrarte.';
     case 'unexpected_failure':
-      return 'No pudimos crear tu perfil. Contacta a soporte para revisar la configuración de registros en Supabase.';
+      return 'Supabase no pudo completar el registro. La administración debe revisar los logs de Auth, el guardado del perfil en usuarios y el servicio de correo. (unexpected_failure)';
     default:
-      return error.status === 429
-        ? 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.'
-        : 'No pudimos crear tu cuenta. Revisa tu conexión y vuelve a intentarlo.';
+      if (error.status === 429) return 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+      if (error.status && error.status >= 500) return `El servidor no pudo completar el registro (HTTP ${error.status}). La administración debe revisar los logs de Auth y el servicio de correo.`;
+      const reference = error.code && /^[a-z0-9_]+$/i.test(error.code) ? error.code : error.status ? `HTTP ${error.status}` : 'AUTH_UNKNOWN';
+      return `Supabase no pudo completar el registro. Contacta a la administración indicando esta referencia: ${reference}.`;
   }
 }
 
@@ -67,6 +75,7 @@ export default function LoginScreen() {
     let accountCreated = false;
     try {
       if (!registering) { await signIn(email, password, role); return; }
+      await assertRegistrationAvailable();
       const normalizedEmail = email.trim().toLowerCase();
       const { data, error: signupError } = await supabase.auth.signUp({
         email: normalizedEmail,

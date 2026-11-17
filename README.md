@@ -27,6 +27,24 @@ instrucciones y vuelve a **Iniciar Sesión**; el usuario debe confirmar su corre
 antes de acceder. La configuración actual usa acceso con contraseña y no
 consume automáticamente sesiones del enlace de confirmación.
 
+#### Si falla Crear Cuenta
+
+La app comprueba `/auth/v1/settings` antes del registro. Un **HTTP 404** en esa
+ruta indica que la URL de `EXPO_PUBLIC_SUPABASE_URL` no está exponiendo la API
+de Supabase; cambiar los campos del formulario o volver a ejecutar el SQL no
+soluciona ese error.
+
+- **Supabase Cloud:** usa la **Project URL** del proyecto y su clave pública
+  correspondiente, disponibles en el panel de Supabase.
+- **Servidor propio:** el dominio de la API debe apuntar al gateway de Supabase;
+  el proxy inverso debe publicar las rutas `/auth/v1/*` y `/rest/v1/*`.
+- Corrige las variables tanto en `.env` como en el hosting y vuelve a compilar y
+  desplegar. Las variables `EXPO_PUBLIC_*` se incorporan al bundle durante el build.
+
+La comprobación solo consulta ajustes públicos: no crea cuentas de prueba ni
+muestra la clave de la API. Los mensajes distinguen URL incorrecta, clave
+rechazada, registro deshabilitado, límites de solicitudes y fallos del servidor.
+
 ### Verificar y compilar
 
 ```sh
