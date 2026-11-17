@@ -10,6 +10,23 @@
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
 - El mapa web es ilustrativo. El mapa nativo muestra las coordenadas disponibles; no se simulan tiempos de llegada ni posiciones de camiones en vivo.
 
+### Registro público
+
+La pestaña **Crear Cuenta** registra Ciudadanos y Conductores con Supabase Auth.
+Antes de habilitarla en producción, ejecuta
+`supabase/migrations/202611170001_public_signup_profile.sql` en el **SQL Editor**
+del proyecto Supabase. El trigger guarda `nombre`, `email` y `rol` en la tabla
+existente `public.usuarios` con el ID de Auth, incluso si se exige confirmar el
+correo. No acepta roles administrativos desde los metadatos del registro.
+Conserva las políticas RLS del proyecto y comprueba que cada usuario autenticado
+pueda leer su propio perfil. El archivo no modifica esas políticas.
+
+Si Supabase entrega una sesión al registrarse, la app valida el perfil y abre
+automáticamente el panel del rol. Si exige confirmar el correo, muestra las
+instrucciones y vuelve a **Iniciar Sesión**; el usuario debe confirmar su correo
+antes de acceder. La configuración actual usa acceso con contraseña y no
+consume automáticamente sesiones del enlace de confirmación.
+
 ### Verificar y compilar
 
 ```sh
