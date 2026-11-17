@@ -1,42 +1,20 @@
-import React from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { type PropsWithChildren } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { cardShadow, UI } from '@/constants/theme';
 
-export function MobileWrapper({ children }: { children: React.ReactNode }) {
-  if (Platform.OS === 'web') {
-    return (
-      <View style={styles.webOuterContainer}>
-        <View style={styles.mobileFrame}>
-          {children}
-        </View>
-      </View>
-    );
-  }
-  return <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>{children}</View>;
+export function MobileWrapper({ children }: PropsWithChildren) {
+  const { width } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width > 520;
+  return (
+    <View style={[styles.outer, desktop && styles.desktop]}>
+      <View style={[styles.frame, desktop && styles.desktopFrame]}>{children}</View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  webOuterContainer: {
-    flex: 1,
-    backgroundColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    minHeight: '100vh',
-    padding: 16,
-  },
-  mobileFrame: {
-    width: '100%',
-    maxWidth: 480,
-    height: '100%',
-    maxHeight: 900,
-    backgroundColor: '#F4F6F8',
-    borderRadius: 36,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.25,
-    shadowRadius: 32,
-    elevation: 16,
-    borderWidth: 10,
-    borderColor: '#1F2937',
-  },
+  outer: { flex: 1, backgroundColor: UI.background, alignItems: 'center' },
+  desktop: { backgroundColor: '#E9EEF0', paddingVertical: 24 },
+  frame: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: UI.background, overflow: 'hidden' },
+  desktopFrame: { borderRadius: 24, borderWidth: 1, borderColor: '#DEE5E8', ...cardShadow },
 });

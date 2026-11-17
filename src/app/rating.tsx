@@ -1,319 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, TouchableOpacity, TextInput, Alert, Modal } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ThemedText as Text } from '@/components/themed-text';
+import { AppButton, AppScreen, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { supabase } from '@/lib/supabase';
-import { Spacing } from '@/constants/theme';
+import { UI } from '@/constants/theme';
 
 export default function RatingScreen() {
-  const [rating, setRating] = useState(5);
-  const [comentario, setComentario] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [autoPopupVisible, setAutoPopupVisible] = useState(false);
-
-  useEffect(() => {
-    // Simular pop-up automático tras finalizar paso del camión al montar la pantalla (o mediante botón)
-    const timer = setTimeout(() => {
-      setAutoPopupVisible(true);
-    }, 600);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const handleSubmit = async () => {
-    if (comentario.length > 200) {
-      Alert.alert('Error', 'El comentario no puede superar los 200 caracteres.');
-      return;
-    }
-
-    setLoading(true);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+  const submit = async () => {
+    if (!rating) { setError('Selecciona de 1 a 5 estrellas para continuar.'); return; }
+    setBusy(true); setError('');
     try {
-      // Intentar insertar en Supabase (tabla calificaciones o reportes si calificaciones no existe)
-      const { error } = await supabase.from('calificaciones').insert([
-        {
-          estrellas: rating,
-          comentario: comentario.trim(),
-          created_at: new Date().toISOString(),
-        },
-      ]);
-
-      if (error) {
-        // Fallback si la tabla no existe o hay error de red, mostrar éxito simulado
-        console.warn('Supabase insert warning:', error.message);
-      }
-
-      Alert.alert('¡Gracias!', 'Tu calificación ha sido registrada con éxito por el municipio.');
-      setAutoPopupVisible(false);
-      setComentario('');
-      router.back();
-    } catch (error: any) {
-      Alert.alert('¡Gracias!', 'Tu calificación ha sido guardada correctamente.');
-      setAutoPopupVisible(false);
-      router.back();
-    } finally {
-      setLoading(false);
-    }
+      const { error } = await supabase.from('calificaciones').insert({ estrellas: rating, comentario: comment.trim(), created_at: new Date().toISOString() });
+      if (error) throw error;
+      setSuccess(true);
+    } catch { setError('No se pudo guardar tu calificación. Tu comentario sigue aquí para que puedas reintentar.'); }
+    finally { setBusy(false); }
   };
-
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ThemedText type="link">← Volver</ThemedText>
-          </TouchableOpacity>
-          <ThemedText type="subtitle">Calificación del Servicio</ThemedText>
-          <TouchableOpacity onPress={() => setAutoPopupVisible(true)} style={styles.testBtn}>
-            <ThemedText style={styles.testBtnText}>🔔 Simular Pop-up</ThemedText>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.content}>
-          <ThemedText type="title" style={styles.centerText}>¿Cómo fue el servicio de recolección?</ThemedText>
-          <ThemedText type="small" style={[styles.centerText, styles.opacity]}>
-            Tu opinión ayuda a mejorar la gestión ambiental en Pillcomarca.
-          </ThemedText>
-
-          <View style={styles.starsRow}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <TouchableOpacity key={star} onPress={() => setRating(star)}>
-                <ThemedText style={[styles.star, star <= rating && styles.starActive]}>
-                  {star <= rating ? '★' : '☆'}
-                </ThemedText>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <ThemedText style={styles.ratingLabel}>
-            {rating === 5 ? '⭐ Excelente' : rating === 4 ? '👍 Muy Bueno' : rating === 3 ? '👌 Bueno' : rating === 2 ? '⚠️ Regular' : '❌ Malo'}
-          </ThemedText>
-
-          <View style={styles.inputContainer}>
-            <TextInput
-              style={styles.input}
-              placeholder="Cuéntanos tu experiencia (opcional, máx. 200 caracteres)..."
-              placeholderTextColor="#888"
-              value={comentario}
-              onChangeText={(text) => {
-                if (text.length <= 200) setComentario(text);
-              }}
-              multiline
-            />
-            <ThemedText type="small" style={styles.counterText}>
-              {comentario.length}/200 caracteres
-            </ThemedText>
-          </View>
-
-          <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
-            <ThemedText style={styles.buttonText}>{loading ? 'Enviando...' : 'Enviar calificación'}</ThemedText>
-          </TouchableOpacity>
-        </View>
-
-        {/* Pop-up Automático / de Prueba */}
-        <Modal visible={autoPopupVisible} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <ThemedText type="title" style={styles.modalTitle}>¡Camión Finalizó su Ruta!</ThemedText>
-              <ThemedText style={styles.centerText}>
-                ¿Cómo fue el servicio de recolección de residuos en tu zona?
-              </ThemedText>
-
-              <View style={styles.starsRow}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity key={star} onPress={() => setRating(star)}>
-                    <ThemedText style={[styles.star, star <= rating && styles.starActive]}>
-                      {star <= rating ? '★' : '☆'}
-                    </ThemedText>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <TextInput
-                style={styles.inputModal}
-                placeholder="Comentario opcional (máx. 200 carac.)..."
-                placeholderTextColor="#888"
-                value={comentario}
-                onChangeText={(text) => {
-                  if (text.length <= 200) setComentario(text);
-                }}
-                multiline
-              />
-
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.cancelBtn]}
-                  onPress={() => setAutoPopupVisible(false)}>
-                  <ThemedText style={styles.cancelBtnText}>Después</ThemedText>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.submitBtn]}
-                  onPress={handleSubmit}
-                  disabled={loading}>
-                  <ThemedText style={styles.submitBtnText}>{loading ? 'Enviando...' : 'Enviar'}</ThemedText>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      </SafeAreaView>
-    </ThemedView>
-  );
+  return <AppScreen title="Tu opinión cuenta" subtitle="Mejoremos juntos la recolección">
+    {success ? <Card><Badge>✓ Calificación recibida</Badge><Text type="title">¡Gracias por participar!</Text><Text themeColor="textSecondary">Tu opinión nos ayuda a construir un mejor servicio.</Text><AppButton secondary title="Enviar otra opinión" onPress={() => { setSuccess(false); setRating(0); setComment(''); }} /></Card> : <>
+      <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={styles.symbol}>☆</Text><Text type="title" style={{ textAlign: 'center' }}>¿Cómo fue{ '\n' }la recolección?</Text><Text themeColor="textSecondary" type="small" style={{ textAlign: 'center' }}>Valora el servicio que recibiste en tu zona.</Text>
+        <View style={styles.stars}>{[1, 2, 3, 4, 5].map((n) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} accessibilityState={{ selected: n === rating }} disabled={busy} onPress={() => { setRating(n); setError(''); }} style={styles.starButton}>
+          <Text style={[styles.star, { color: n <= rating ? UI.primary : '#D1D5DB' }]}>{n <= rating ? '★' : '☆'}</Text></Pressable>)}</View>
+        <Badge tone={rating ? 'green' : 'gray'}>{['Selecciona tu valoración', 'Necesita mejorar', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'][rating]}</Badge>
+      </Card>
+      <Card><Field label="¿Quieres contarnos algo más?" placeholder="Tu comentario es opcional…" multiline maxLength={200} value={comment} onChangeText={setComment} editable={!busy} /><Text type="small" themeColor="textSecondary" style={{ textAlign: 'right' }}>{comment.length}/200</Text>
+        {error ? <Notice error>{error}</Notice> : null}<AppButton title="Enviar calificación" loading={busy} onPress={() => void submit()} />
+      </Card>
+    </>}
+  </AppScreen>;
 }
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f7f6',
-  },
-  safeArea: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  testBtn: {
-    backgroundColor: '#e8f5e9',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    borderRadius: 6,
-  },
-  testBtnText: {
-    fontSize: 12,
-    color: '#2e7d32',
-    fontWeight: '600',
-  },
-  content: {
-    flex: 1,
-    padding: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    maxWidth: 420,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  opacity: {
-    opacity: 0.7,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginVertical: Spacing.one,
-  },
-  star: {
-    fontSize: 42,
-    color: '#ccc',
-  },
-  starActive: {
-    color: '#2e7d32',
-  },
-  ratingLabel: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2e7d32',
-  },
-  inputContainer: {
-    width: '100%',
-    gap: 4,
-  },
-  input: {
-    width: '100%',
-    height: 110,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: Spacing.three,
-    textAlignVertical: 'top',
-    fontSize: 15,
-    backgroundColor: '#fff',
-    color: '#000',
-  },
-  counterText: {
-    alignSelf: 'flex-end',
-    color: '#666',
-  },
-  button: {
-    width: '100%',
-    height: 50,
-    backgroundColor: '#2e7d32',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 8,
-    marginTop: Spacing.two,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: Spacing.four,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  modalTitle: {
-    color: '#2e7d32',
-    textAlign: 'center',
-  },
-  inputModal: {
-    width: '100%',
-    height: 80,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: Spacing.two,
-    textAlignVertical: 'top',
-    fontSize: 14,
-    backgroundColor: '#f9f9f9',
-    color: '#000',
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    width: '100%',
-  },
-  modalBtn: {
-    flex: 1,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  cancelBtn: {
-    backgroundColor: '#eee',
-  },
-  cancelBtnText: {
-    color: '#333',
-    fontWeight: '600',
-  },
-  submitBtn: {
-    backgroundColor: '#2e7d32',
-  },
-  submitBtnText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
+  symbol: { fontSize: 52, lineHeight: 60, color: UI.primary },
+  stars: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
+  starButton: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  star: { fontSize: 36, lineHeight: 44 },
 });

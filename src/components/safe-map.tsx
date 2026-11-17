@@ -8,12 +8,14 @@ let PROVIDER_DEFAULT: any = null;
 
 if (Platform.OS !== 'web') {
   try {
+    // Native-only: importing this module on web would load unsupported native views.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Maps = require('react-native-maps');
     MapView = Maps.default;
     Marker = Maps.Marker;
     Polyline = Maps.Polyline;
     PROVIDER_DEFAULT = Maps.PROVIDER_DEFAULT;
-  } catch (e) {
+  } catch {
     // Fallback if native module not available
   }
 }

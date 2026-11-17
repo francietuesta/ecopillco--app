@@ -1,79 +1,22 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { View } from 'react-native';
+import { ThemedText as Text } from '@/components/themed-text';
+import { AppScreen, Badge, Card, Notice } from '@/components/ui/app-ui';
+import { UI } from '@/constants/theme';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
-
+const schedule = [
+  { zona: 'Pillcomarca Centro', dias: 'Lunes · Miércoles · Viernes', hora: '08:00 a. m. – 12:00 p. m.', tipo: 'Orgánicos e inorgánicos' },
+  { zona: 'Zona Norte', dias: 'Martes · Jueves · Sábado', hora: '09:00 a. m. – 01:00 p. m.', tipo: 'Reciclaje selectivo', detail: 'Kotosh / Paucarbamba' },
+  { zona: 'Zona Sur', dias: 'Lunes · Jueves', hora: '02:00 p. m. – 05:00 p. m.', tipo: 'Residuos generales', detail: 'Marabamba' },
+];
 export default function ScheduleScreen() {
-  const cronograma = [
-    { zona: 'Pillcomarca Centro', dias: 'Lunes, Miércoles, Viernes', hora: '08:00 AM - 12:00 PM', tipo: 'Orgánicos e Inorgánicos' },
-    { zona: 'Zona Norte (Kotosh / Paucarbamba)', dias: 'Martes, Jueves, Sábados', hora: '09:00 AM - 01:00 PM', tipo: 'Reciclaje Selectivo' },
-    { zona: 'Zona Sur (Marabamba)', dias: 'Lunes y Jueves', hora: '02:00 PM - 05:00 PM', tipo: 'Residuos Generales' },
-  ];
-
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ThemedText type="link">← Volver</ThemedText>
-          </TouchableOpacity>
-          <ThemedText type="subtitle">Cronograma Distrital Pillcomarca</ThemedText>
-          <View style={{ width: 40 }} />
-        </View>
-
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <ThemedText type="title">Horarios de Recojo</ThemedText>
-          <ThemedText type="small" style={styles.opacity}>
-            Consulte los días y horas de paso del servicio de recolección para cada zona específica.
-          </ThemedText>
-
-          {cronograma.map((item, index) => (
-            <ThemedView key={index} type="backgroundElement" style={styles.card}>
-              <ThemedText type="smallBold" style={styles.zone}>{item.zona}</ThemedText>
-              <ThemedText type="subtitle">📅 {item.dias}</ThemedText>
-              <ThemedText type="small">⏰ Horario: {item.hora}</ThemedText>
-              <ThemedText type="smallBold" style={{ color: '#2e7d32' }}>Tipo: {item.tipo}</ThemedText>
-            </ThemedView>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
-  );
+  return <AppScreen title="Horarios de recojo" subtitle="Encuentra el horario de tu zona">
+    <Notice>Separa tus residuos y sácalos poco antes del horario de recolección.</Notice>
+    {schedule.map((item, i) => <Card key={item.zona}>
+      <Badge>Zona {String(i + 1).padStart(2, '0')}</Badge><Text type="subtitle">{item.zona}</Text>
+      {item.detail && <Text type="small" themeColor="textSecondary">{item.detail}</Text>}
+      <View style={{ height: 1, backgroundColor: UI.border }} />
+      <Text type="smallBold">◷  {item.hora}</Text><Text type="small" themeColor="textSecondary">{item.dias}</Text><Badge tone="gray">{item.tipo}</Badge>
+    </Card>)}
+    <Text type="small" themeColor="textSecondary">Cronograma de referencia. Revisa los avisos municipales ante feriados o cambios del servicio.</Text>
+  </AppScreen>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  scrollContent: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-  },
-  opacity: {
-    opacity: 0.7,
-  },
-  card: {
-    padding: Spacing.four,
-    borderRadius: 12,
-    gap: Spacing.two,
-  },
-  zone: {
-    color: '#1976d2',
-  },
-});

@@ -1,38 +1,28 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
-
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
-
-SplashScreen.preventAutoHideAsync();
+import { SessionProvider, useSession } from '@/lib/session';
+import { UI } from '@/constants/theme';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <MobileWrapper>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'fade',
-          }}>
-          <Stack.Screen name="login" />
-          <Stack.Screen name="index" />
-          <Stack.Screen name="collector-route" />
-          <Stack.Screen name="admin-dashboard" />
-          <Stack.Screen name="news" />
-          <Stack.Screen name="works" />
-          <Stack.Screen name="schedule" />
-          <Stack.Screen name="rating" />
-          <Stack.Screen name="promotions" />
-          <Stack.Screen name="citizen-map" />
-          <Stack.Screen name="field-registro" />
-          <Stack.Screen name="explore" />
-        </Stack>
-      </MobileWrapper>
-    </ThemeProvider>
-  );
+  return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
+    <MobileWrapper><Navigator /></MobileWrapper>
+  </ThemeProvider></SessionProvider>;
+}
+
+function Navigator() {
+  const { profile, ready } = useSession();
+  if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" /></View>;
+  return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
+    <Stack.Screen name="index" />
+    <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'ciudadano'}>
+      <Stack.Screen name="news" /><Stack.Screen name="works" />
+      <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
+      <Stack.Screen name="citizen-map" /><Stack.Screen name="explore" />
+    </Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'conductor'}><Stack.Screen name="collector-route" /></Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'administrativo'}><Stack.Screen name="admin-dashboard" /></Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}><Stack.Screen name="field-registro" /></Stack.Protected>
+  </Stack>;
 }

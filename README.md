@@ -1,4 +1,24 @@
-# Welcome to your Expo app 👋
+# EcoPillco
+
+## Interfaz y acceso
+
+- Diseño compartido en `src/constants/theme.ts` y `src/components/ui/app-ui.tsx`: fondo `#F4F6F8`, superficies blancas y acentos esmeralda.
+- Contenedor adaptable con ancho máximo de 480 px en web; navegación ciudadana inferior y formularios desplazables en pantallas pequeñas.
+- La ruta `/` dirige al login sin sesión, o al panel correspondiente al rol autenticado. Seleccionar una tarjeta de rol no inicia sesión.
+- Se requiere una cuenta en **Supabase Auth** y un registro en **usuarios**, con `usuarios.id = auth.users.id`, `nombre` y `rol`. Roles admitidos: `ciudadano`, `conductor`/`recolector`, `administrativo`/`administrador`/`admin`.
+- Se usan las variables `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La autorización de datos debe estar configurada con políticas RLS en Supabase; las protecciones de navegación son del cliente.
+- Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
+- El mapa web es ilustrativo. El mapa nativo muestra las coordenadas disponibles; no se simulan tiempos de llegada ni posiciones de camiones en vivo.
+
+### Verificar y compilar
+
+```sh
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+`npm run build` genera la web en `dist/`. Para ver esta versión en el dominio público hay que desplegarla en el hosting. Esta compilación web no modifica el APK existente en `public/ecopillco.apk`; Android requiere una nueva compilación nativa o una actualización OTA compatible.
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 

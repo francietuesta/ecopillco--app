@@ -6,11 +6,10 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
-import { SymbolView } from 'expo-symbols';
-import { Pressable, useColorScheme, View, StyleSheet, Platform } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 
-import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -20,19 +19,19 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="index" href={"/" as any} asChild>
+          <TabTrigger name="index" href="/" asChild>
             <TabButton>Inicio</TabButton>
           </TabTrigger>
-          <TabTrigger name="news" href={"/news" as any} asChild>
+          <TabTrigger name="news" href="/news" asChild>
             <TabButton>Noticias</TabButton>
           </TabTrigger>
-          <TabTrigger name="works" href={"/works" as any} asChild>
+          <TabTrigger name="works" href="/works" asChild>
             <TabButton>Obras</TabButton>
           </TabTrigger>
-          <TabTrigger name="promotions" href={"/promotions" as any} asChild>
+          <TabTrigger name="promotions" href="/promotions" asChild>
             <TabButton>Promos</TabButton>
           </TabTrigger>
-          <TabTrigger name="rating" href={"/rating" as any} asChild>
+          <TabTrigger name="rating" href="/rating" asChild>
             <TabButton>Calificación</TabButton>
           </TabTrigger>
         </CustomTabList>
@@ -56,9 +55,6 @@ export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps
 }
 
 export function CustomTabList(props: TabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>

@@ -9,18 +9,18 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#111827',
+    background: '#F4F6F8',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#ECFDF5',
+    textSecondary: '#6B7280',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#111827',
+    background: '#F4F6F8',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#ECFDF5',
+    textSecondary: '#6B7280',
   },
 } as const;
 
@@ -62,4 +62,15 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const MaxContentWidth = 480;
+
+export const UI = {
+  background: '#F4F6F8', surface: '#FFFFFF', ink: '#111827', muted: '#6B7280',
+  primary: '#059669', accent: '#10B981', tint: '#ECFDF5', border: '#E5E7EB',
+  danger: '#B91C1C', dangerTint: '#FEF2F2', blue: '#0284C7', amber: '#B45309',
+} as const;
+
+export const cardShadow = {
+  shadowColor: '#111827', shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+};
