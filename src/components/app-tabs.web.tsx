@@ -20,19 +20,19 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="index" href="/" asChild>
+          <TabTrigger name="index" href={"/" as any} asChild>
             <TabButton>Inicio</TabButton>
           </TabTrigger>
-          <TabTrigger name="news" href="/news" asChild>
+          <TabTrigger name="news" href={"/news" as any} asChild>
             <TabButton>Noticias</TabButton>
           </TabTrigger>
-          <TabTrigger name="works" href="/works" asChild>
+          <TabTrigger name="works" href={"/works" as any} asChild>
             <TabButton>Obras</TabButton>
           </TabTrigger>
-          <TabTrigger name="promotions" href="/promotions" asChild>
+          <TabTrigger name="promotions" href={"/promotions" as any} asChild>
             <TabButton>Promos</TabButton>
           </TabTrigger>
-          <TabTrigger name="rating" href="/rating" asChild>
+          <TabTrigger name="rating" href={"/rating" as any} asChild>
             <TabButton>Calificación</TabButton>
           </TabTrigger>
         </CustomTabList>
