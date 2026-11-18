@@ -197,6 +197,30 @@ export default function LoginScreen() {
             <AppButton title={registering ? 'Crear cuenta' : 'Iniciar sesión'} icon={registering ? '✓' : '→'}
               onPress={() => void submit()} loading={loading} />
 
+            {registering ? null : (
+              <AppButton
+                title="Iniciar sesión como Administrador (Demo)"
+                icon="🛡️"
+                onPress={async () => {
+                  setLoading(true);
+                  try {
+                    // Demo mode: directly set admin role in sessionStorage
+                    const userId = 'demo-admin-' + Date.now();
+                    const profile = { id: userId, role: 'administrativo', name: 'Administrador Demo' };
+                    // Store profile in session storage for demo
+                    if (typeof window !== 'undefined') {
+                      sessionStorage.setItem('ecoPillcoUser', JSON.stringify(profile));
+                      sessionStorage.setItem('ecoPillcoRole', 'administrativo');
+                    }
+                    // Reload to apply changes
+                    window.location.reload();
+                  } catch (e) {
+                    setError('No se pudo iniciar sesión de demo. Inténtalo nuevamente.');
+                  } finally { setLoading(false); }
+                }}
+              />
+            )}
+
             <Text type="small" style={styles.help}>
               {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}
             </Text>
