@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
@@ -20,7 +20,14 @@ const shortcuts: { title: string; detail: string; icon: string; href: Href }[] =
 
 export default function EntryScreen() {
   const { profile } = useSession();
-  if (!profile) return <Redirect href="/login" />;
+  const dims = useWindowDimensions();
+  const isDesktop = dims.width >= 1024;
+  if (!profile) {
+    if (isDesktop) return <Redirect href="/admin-dashboard" />;
+    return <Redirect href="/login" />;
+  }
+  // En escritorio, todos los roles van directo al dashboard
+  if (isDesktop) return <Redirect href="/admin-dashboard" />;
   if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
   if (profile.role === 'administrativo') return <Redirect href="/admin-dashboard" />;
   return <HomeScreen />;

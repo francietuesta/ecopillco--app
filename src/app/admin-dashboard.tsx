@@ -35,7 +35,7 @@ export default function AdminDashboardScreen() {
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
-  const isDesktop = dimensions.width >= 768;
+  const isDesktop = dimensions.width >= 1024;
   const dispatch = async (report: Report) => {
     setBusy(report.id); setError('');
     try {
@@ -45,7 +45,7 @@ export default function AdminDashboardScreen() {
     } catch { setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.'); }
     finally { setBusy(null); }
   };
-  // Móvil (app nativa o navegador < 768px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
+  // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
     return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
       <View style={styles.restrictedView}>
@@ -59,7 +59,7 @@ export default function AdminDashboardScreen() {
     </AppScreen>;
   }
 
-  // Escritorio (>= 768px): dashboard completo con barra lateral fija
+  // Escritorio (>= 1024px): dashboard completo con barra lateral fija
   return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
     <View style={styles.desktopLayout}>
       <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>

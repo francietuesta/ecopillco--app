@@ -58,7 +58,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
-  const isDesktop = dims.width >= 768;
+  const isDesktop = dims.width >= 1024;
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('ciudadano');

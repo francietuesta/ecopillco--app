@@ -1,26 +1,40 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
 
 export default function RootLayout() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
+
   return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
     <StatusBar style="light" />
-    <MobileWrapper><SessionContent /></MobileWrapper>
+    <MobileWrapper><SessionContent isDesktop={isDesktop} /></MobileWrapper>
   </ThemeProvider></SessionProvider>;
 }
 
-function SessionContent() {
-  const { profile } = useSession();
-  return <SimulationProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}><Navigator /></SimulationProvider>;
+function SessionContent({ isDesktop }: { isDesktop: boolean }) {
+  const { profile, ready } = useSession();
+  return <SimulationProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}><Navigator isDesktop={isDesktop} /></SimulationProvider>;
 }
 
-function Navigator() {
+function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
   if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" /></View>;
+
+  // Si es escritorio (>= 1024px), redirigir cualquier ruta pública/vecino/conductor al dashboard administrativo
+  if (isDesktop) {
+    return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'administrativo'}><Stack.Screen name="admin-dashboard" /></Stack.Protected>
+    </Stack>;
+  }
+
+  // Vista móvil: routing normal con todas las rutas
   return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
