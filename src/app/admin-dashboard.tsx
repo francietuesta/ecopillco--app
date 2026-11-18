@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { useWindowDimensions } from 'react-native';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { type Report, routeStatus } from '@/lib/models';
 import { supabase } from '@/lib/supabase';
-import { UI } from '@/constants/theme';
+import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
@@ -46,9 +45,40 @@ export default function AdminDashboardScreen() {
     } catch { setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.'); }
     finally { setBusy(null); }
   };
-  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} action={<SessionAction />}>
+  // Móvil (app nativa o navegador < 768px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
+  if (!isDesktop) {
+    return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
+      <View style={styles.restrictedView}>
+        <View style={styles.restrictedCard}>
+          <Text type="title" style={styles.restrictedTitle}>Acceso Restringido</Text>
+          <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio</Text>
+          <AppButton title="Cerrar Sesión" onPress={() => void supabase.auth.signOut()} />
+        </View>
+      </View>
+    </AppScreen>;
+  }
+
+  // Escritorio (>= 768px): dashboard completo con barra lateral fija
+  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
+    <View style={styles.desktopLayout}>
+      <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.sidebarBrand}>
+          <View style={styles.sidebarLogo}><Text style={styles.sidebarLogoText}>♻</Text></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text type="smallBold">EcoPillco</Text>
+            <Text type="small" themeColor="textSecondary">Administración</Text>
+          </View>
+        </View>
+        <Text style={styles.sidebarTitle}>MENÚ</Text>
+        {['Monitoreo', 'Reportes', 'Registros', 'Equipo'].map((item) =>
+          <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: tab === item }}
+            onPress={() => setTab(item)}
+            style={({ pressed }) => [styles.navItem, tab === item && styles.navItemActive, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.navItemText, tab === item && styles.navItemTextActive]}>{item}</Text>
+          </Pressable>)}
+      </ScrollView>
+      <ScrollView style={styles.mainContent} contentContainerStyle={styles.mainContentInner} showsVerticalScrollIndicator={false}>
     <View style={{ gap: 8 }}><Text type="title">Tu distrito,{ '\n' }en un solo mapa.</Text><Text type="small" themeColor="textSecondary">Monitorea las rutas de prueba y atiende reportes reales de la comunidad.</Text></View>
-    <Chips values={['Monitoreo', 'Reportes', 'Registros', 'Equipo']} value={tab} onChange={setTab} />
     {error ? <Notice error>{error}</Notice> : null}
     {tab === 'Monitoreo' && <>
       <FleetMap reports={reports} />
@@ -148,9 +178,35 @@ export default function AdminDashboardScreen() {
         </>}
       <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
     </>}
+      </ScrollView>
+    </View>
   </AppScreen>;
 }
 const styles = StyleSheet.create({
+  // Bloqueo en móvil
+  restrictedView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  restrictedCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 20, padding: 32, width: '100%', maxWidth: 380,
+    alignItems: 'stretch', gap: 12, ...cardShadow,
+  },
+  restrictedTitle: { textAlign: 'center' },
+  restrictedSub: { textAlign: 'center', color: UI.muted, marginBottom: 8 },
+
+  // Layout de escritorio
+  desktopLayout: { flex: 1, flexDirection: 'row', minHeight: 0 },
+  sidebar: { width: 260, backgroundColor: UI.surface, borderRightWidth: 1, borderRightColor: UI.border },
+  sidebarContent: { padding: 20, gap: 10 },
+  sidebarBrand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: UI.border },
+  sidebarLogo: { width: 42, height: 42, borderRadius: 13, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  sidebarLogoText: { fontSize: 22, lineHeight: 28, color: '#047857' },
+  sidebarTitle: { color: UI.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginTop: 8, marginBottom: 2 },
+  navItem: { minHeight: 46, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  navItemActive: { backgroundColor: UI.primary },
+  navItemText: { fontSize: 15, fontWeight: '600', color: UI.ink },
+  navItemTextActive: { color: '#FFFFFF' },
+  mainContent: { flex: 1, minWidth: 0 },
+  mainContentInner: { padding: 24, paddingBottom: 40, gap: 20 },
+
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, metric: { flexBasis: '44%', flexGrow: 1, padding: 16 },
   number: { fontSize: 34, lineHeight: 42, fontWeight: '800', letterSpacing: -1 },
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },

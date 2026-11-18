@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
