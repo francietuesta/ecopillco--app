@@ -86,16 +86,20 @@ export default function LoginScreen() {
     
     // Si es login admin en escritorio, establecer sesión y navegar al dashboard
     if (isAdminLogin) {
-      const userId = 'admin-desktop-' + Date.now();
-      const profile = { id: userId, role: 'administrativo', name: 'Administrador Francie' };
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('ecoPillcoUser', JSON.stringify(profile));
-        sessionStorage.setItem('ecoPillcoRole', 'administrativo');
+      setLoading(true);
+      try {
+        // Guardar credenciales de admin en sessionStorage para persistencia
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('ecoPillcoUser', JSON.stringify({ id: 'admin-desktop-demo', role: 'administrativo', name: 'Administrador Francie' }));
+          sessionStorage.setItem('ecoPillcoRole', 'administrativo');
+        }
+        // Navegar directamente al dashboard de administrador
+        router.push('/admin-dashboard');
+        setSuccess('Inicio de sesión como administrador (computadora) exitoso.');
+      } catch (e) {
+        setError('No se pudo iniciar sesión.');
       }
-      setSuccess('Inicio de sesión como administrador (computadora) exitoso.');
       setLoading(false);
-      // Navegar directamente al dashboard de administrador
-      router.push('/admin-dashboard');
       return;
     }
     
