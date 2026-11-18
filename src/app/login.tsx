@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
@@ -54,6 +55,7 @@ const ADMIN_CREDENTIALS = {
 
 export default function LoginScreen() {
   const { signIn } = useSession();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 768;
@@ -82,7 +84,7 @@ export default function LoginScreen() {
       password === ADMIN_CREDENTIALS.password &&
       isDesktop;
     
-    // Si es login admin en escritorio, establecer sesión directamente
+    // Si es login admin en escritorio, establecer sesión y navegar al dashboard
     if (isAdminLogin) {
       const userId = 'admin-desktop-' + Date.now();
       const profile = { id: userId, role: 'administrativo', name: 'Administrador Francie' };
@@ -92,8 +94,8 @@ export default function LoginScreen() {
       }
       setSuccess('Inicio de sesión como administrador (computadora) exitoso.');
       setLoading(false);
-      // Forzar recarga para cambiar de pantalla
-      setTimeout(() => { window.location.reload(); }, 500);
+      // Navegar directamente al dashboard de administrador
+      router.push('/admin-dashboard');
       return;
     }
     
