@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, SearchBar, SectionTitle } from '@/components/ui/app-ui';
+import { PromoCarousel } from '@/components/ui/PromoCarousel';
 import { cardShadow, UI } from '@/constants/theme';
 
 const promotions = [
@@ -14,6 +15,21 @@ type Promotion = typeof promotions[number];
 
 const categoryIcon: Record<string, string> = { Comercios: '🛍️', Servicios: '🧼', Eventos: '🎪' };
 const categoryTint: Record<string, string> = { Comercios: '#E9F7EE', Servicios: '#EAF3FA', Eventos: '#FEF6E7' };
+
+const promoItems = [
+  {
+    id: 1,
+    title: 'Liquidación fin de año',
+    image: require('@/assets/images/liquidacion.png'),
+    href: '/promotions',
+  },
+  {
+    id: 2,
+    title: 'Club B – Gana puntos sin gastar dinero',
+    image: require('@/assets/images/clubb.png'),
+    href: '/club-b',
+  },
+];
 
 export default function PromotionsScreen() {
   const [district, setDistrict] = useState('Pillcomarca');
@@ -39,6 +55,8 @@ export default function PromotionsScreen() {
         <Text style={styles.heroPillText}>✦ {visible.length} beneficio(s) disponible(s)</Text>
       </View>
     </HeroCard>
+
+    <PromoCarousel items={promoItems} />
 
     <SearchBar value={search} onChangeText={setSearch} placeholder="Buscar productos o comercios" />
 

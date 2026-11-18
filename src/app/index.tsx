@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { ActionTile, AppButton, AppScreen, Badge, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { useSession } from '@/lib/session';
@@ -10,12 +10,35 @@ import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
+import { BenefitBanner } from '@/components/ui/BenefitBanner';
+import { PromoCarousel } from '@/components/ui/PromoCarousel';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Horarios', detail: 'Planifica tu día', icon: '🗓️', href: '/schedule' },
   { title: 'Reportar', detail: 'Cuidemos tu zona', icon: '📍', href: '/citizen-map' },
   { title: 'Obras', detail: 'Tu distrito avanza', icon: '🏗️', href: '/works' },
   { title: 'Calificar', detail: 'Tu opinión cuenta', icon: '⭐', href: '/rating' },
+];
+
+const promoBanners = [
+  {
+    id: 1,
+    title: 'Liquidación fin de año',
+    image: require('@/assets/images/liquidacion.png'),
+    href: '/promotions',
+  },
+  {
+    id: 2,
+    title: 'Club B – Gana puntos sin gastar dinero',
+    image: require('@/assets/images/clubb.png'),
+    href: '/club-b',
+  },
+  {
+    id: 3,
+    title: '10 % OFF en productos ecológicos',
+    image: require('@/assets/images/offer-eco.png'),
+    href: '/promotions',
+  },
 ];
 
 export default function EntryScreen() {
@@ -80,10 +103,15 @@ function HomeScreen() {
             <Text style={styles.liveLabel}>Distancia a la parada</Text>
           </View>
         </View>
-        <Text style={styles.liveHint}>{route.sector}</Text>
       </View>
     </View>}>
-
+    <BenefitBanner
+      title="Beneficio del día"
+      subtitle="10 % OFF en productos reciclables"
+      image={require('@/assets/images/beneficio-dia.png')}
+      onPress={() => router.push('/promotions')}
+    />
+    <PromoCarousel items={promoBanners} />
     <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
     <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
       onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />

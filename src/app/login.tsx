@@ -43,8 +43,17 @@ function registrationError(error: { code?: string; status?: number; message?: st
   }
 }
 
-const roles: { id: Role; title: string; icon: string; detail: string }[] = [
+// Roles disponibles al iniciar sesión (los 3 roles)
+const LOGIN_ROLES: { id: Role; title: string; icon: string; detail: string }[] = [
+  { id: 'ciudadano', title: 'Ciudadano', icon: '👤', detail: 'Acceso a rutas y reportes' },
+  { id: 'conductor', title: 'Conductor', icon: '🚚', detail: 'Gestión de recolecta y pesajes' },
   { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
+];
+
+// Roles disponibles al crear cuenta (solo ciudadano y conductor)
+const REGISTER_ROLES: { id: Role; title: string; icon: string; detail: string }[] = [
+  { id: 'ciudadano', title: 'Ciudadano', icon: '👤', detail: 'Acceso a rutas y reportes' },
+  { id: 'conductor', title: 'Conductor', icon: '🚚', detail: 'Gestión de recolecta y pesajes' },
 ];
 
 // Credenciales de administrador permitidas (solo escritorio)
@@ -76,7 +85,7 @@ export default function LoginScreen() {
   };
   const submit = async () => {
     if (loading) return;
-    setError(''); setSuccess('');
+    setError(''); setSuccess';
     
     // Verificar si son credenciales de admin para escritorio solo
     const isAdminLogin = !registering && 
@@ -108,7 +117,7 @@ export default function LoginScreen() {
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
     if (registering && password.length < 8) { setError('Usa una contraseña de al menos 8 caracteres.'); return; }
-    if (registering && role !== 'ciudadano' && role !== 'conductor' && role !== 'administrativo') { setError('Elige un rol para crear tu cuenta.'); return; }
+    if (registering && role !== 'ciudadano' && role !== 'conductor') { setError('Elige un rol para crear tu cuenta (ciudadano o conductor).'); return; }
     setLoading(true);
     let accountCreated = false;
     try {
@@ -199,27 +208,10 @@ export default function LoginScreen() {
             </View>}
 
             {registering && <Field label="Nombre completo" icon="👤" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
-              autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
+              autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!logging} }}>
 
-            {registering && <>
-              <Text type="smallBold" style={styles.sectionLabel}>¿Cómo usarás EcoPillco?</Text>
-              <View accessibilityRole="radiogroup" style={styles.roles}>
-                {roles.map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
-                  accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id}
-                  onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
-                  style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.85 }]}>
-                  <View style={[styles.roleIcon, role === r.id && styles.roleIconSelected]}><Text style={styles.roleEmoji}>{r.icon}</Text></View>
-                  <View style={styles.flex}>
-                    <Text type="smallBold" style={{ color: role === r.id ? UI.primaryDark : UI.ink }}>{r.title}</Text>
-                    <Text style={styles.roleDetail}>{r.detail}</Text>
-                  </View>
-                  <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
-                </Pressable>)}
-              </View>
-            </>}
-
-            <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
-              autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
+            {registering && <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
+              autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!logging} />}
 
             <Field label="Contraseña" icon="🔒" placeholder={registering ? 'Crea una contraseña segura' : 'Ingresa tu contraseña'} value={password}
               onChangeText={setPassword} secureTextEntry={!visible} autoComplete={registering ? 'new-password' : 'current-password'} editable={!loading}
@@ -228,7 +220,7 @@ export default function LoginScreen() {
                 hitSlop={8} onPress={() => setVisible(!visible)} style={styles.eye}>
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
-            {registering ? <Notice>Tu correo y contraseña serán utilizados para iniciar sesión como administrador. Usa al menos 8 caracteres.</Notice> : null}
+            {registering ? <Notice>Tu correo y contraseña serán utilizados para crear tu cuenta como ciudadano o conductor. Usa al menos 8 caracteres.</Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}
 
             <AppButton title={registering ? 'Crear cuenta' : 'Iniciar sesión'} icon={registering ? '✓' : '→'}
@@ -238,63 +230,23 @@ export default function LoginScreen() {
               <Notice success>🛡️ Credenciales de administrador registradas: francietusta@gmail.com. Inicia sesión desde un navegador de computadora (desktop) para acceso completo.</Notice>
             )}
 
-            <Text type="small" style={styles.help}>
-              {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : isDesktop ? 
-                'Credenciales de administrador detectadas. Bienvenido al panel de escritorio.' : 
-                'Acceso solo desde computadora (desktop). Usa las credenciales: francietusta@gmail.com / francie123# en un navegador de escritorio.'}
-            </Text>
-          </View>
+            {registering && <View style={styles.sectionHead}>
+              <View style={styles.sectionIcon}><Text style={styles.sectionIconText}>📋</Text></View>
+              <Text type="smallBold" style={styles.sectionLabel}>Selecciona tu rol</Text>
+            </View>}
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</Text>
-            <Text style={styles.footerLeaf}>🌿</Text>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-  </View>;
-}
+            {registering && <View accessibilityRole="radiogroup" style={styles.roles}>
+              {REGISTER_ROLES.map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
+                accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id}
+                onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
+                style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.85 }]}>
+                <View style={[styles.roleIcon, role === r.id && styles.roleIconSelected]}><Text style={styles.roleEmoji}>{r.icon}</Text></View>
+                <View style={styles.flex}>
+                  <Text type="smallBold" style={{ color: role === r.id ? UI.primaryDark : UI.ink }}>{r.title}</Text>
+                  <Text style={styles.roleDetail}>{r.detail}</Text>
+                </View>
+                <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
+              </Pressable>)}
+            </View>}
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.primary },
-  flex: { flex: 1, minWidth: 0 },
-  scroll: { flex: 1, backgroundColor: UI.background }, scrollContent: { paddingBottom: 44, flexGrow: 1 },
-
-  hero: { backgroundColor: UI.primary, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 46, gap: 10, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
-  heroBlobA: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: UI.primaryBright, opacity: 0.5, top: -110, right: -50 },
-  heroBlobB: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: '#A7EFC1', opacity: 0.2, bottom: -50, left: 30 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 50, height: 50, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 17, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  logoText: { color: '#FFFFFF', fontSize: 30, lineHeight: 38 },
-  wordmark: { fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.8, color: '#FFFFFF' },
-  brandSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  eyebrow: { color: 'rgba(255,255,255,0.78)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6, marginTop: 14 },
-  heading: { color: '#FFFFFF', fontSize: 29, lineHeight: 36, fontWeight: '800', letterSpacing: -0.9 },
-  heroPill: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  heroPillText: { color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '700' },
-  heroPillDivider: { color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16 },
-
-  sheet: { marginTop: -28, marginHorizontal: 12, backgroundColor: UI.surface, borderRadius: 28, padding: 20, gap: 16, ...cardShadow },
-  tabs: { flexDirection: 'row', backgroundColor: UI.background, borderRadius: 16, padding: 4, gap: 4, borderWidth: 1, borderColor: UI.border },
-  tab: { flex: 1, minHeight: 44, paddingHorizontal: 8, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  tabSelected: { backgroundColor: UI.primary, ...softShadow },
-
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sectionIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
-  sectionIconText: { fontSize: 13, lineHeight: 18 },
-  sectionLabel: { color: '#3F5C4C', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
-
-  roles: { gap: 10 }, role: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.surface },
-  roleSelected: { borderColor: UI.primary, backgroundColor: UI.tint },
-  roleIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#F1F5F2', alignItems: 'center', justifyContent: 'center' },
-  roleIconSelected: { backgroundColor: '#FFFFFF' },
-  roleEmoji: { fontSize: 20, lineHeight: 26 },
-  roleDetail: { fontSize: 11.5, lineHeight: 16, color: UI.muted, fontWeight: '600' },
-  radio: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.8, borderColor: '#CBD9CF', alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { borderColor: UI.primary }, dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: UI.primary },
-  eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  eyeText: { fontSize: 17, lineHeight: 22 },
-  help: { color: UI.muted, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },
-  footer: { alignItems: 'center', gap: 4, marginTop: 26 },
-  footerText: { color: UI.muted, textAlign: 'center', fontSize: 9.5, letterSpacing: 1.2, fontWeight: '700' },
-  footerLeaf: { fontSize: 15, lineHeight: 20 },
-});
+            
