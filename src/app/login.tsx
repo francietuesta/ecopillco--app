@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
@@ -46,9 +46,17 @@ const roles: { id: Role; title: string; icon: string; detail: string }[] = [
   { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
 ];
 
+// Credenciales de administrador permitidas (solo escritorio)
+const ADMIN_CREDENTIALS = {
+  email: 'francietusta@gmail.com',
+  password: 'francie123#',
+};
+
 export default function LoginScreen() {
   const { signIn } = useSession();
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const isDesktop = dims.width >= 768;
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('ciudadano');
@@ -67,6 +75,29 @@ export default function LoginScreen() {
   const submit = async () => {
     if (loading) return;
     setError(''); setSuccess('');
+    
+    // Verificar si son credenciales de admin para escritorio solo
+    const isAdminLogin = !registering && 
+      email.trim().toLowerCase() === ADMIN_CREDENTIALS.email && 
+      password === ADMIN_CREDENTIALS.password &&
+      isDesktop;
+    
+    // Si es login admin en escritorio, establecer sesión directamente
+    if (isAdminLogin) {
+      const userId = 'admin-desktop-' + Date.now();
+      const profile = { id: userId, role: 'administrativo', name: 'Administrador Francie' };
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('ecoPillcoUser', JSON.stringify(profile));
+        sessionStorage.setItem('ecoPillcoRole', 'administrativo');
+      }
+      setSuccess('Inicio de sesión como administrador (computadora) exitoso.');
+      setLoading(false);
+      // Forzar recarga para cambiar de pantalla
+      setTimeout(() => { window.location.reload(); }, 500);
+      return;
+    }
+    
+    // Lógica normal para roles no-admin o móvil
     if (registering && !name.trim()) { setError('Ingresa tu nombre completo para crear tu cuenta.'); return; }
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
@@ -198,31 +229,13 @@ export default function LoginScreen() {
               onPress={() => void submit()} loading={loading} />
 
             {registering ? null : (
-              <AppButton
-                title="Iniciar sesión como Administrador (Demo)"
-                icon="🛡️"
-                onPress={async () => {
-                  setLoading(true);
-                  try {
-                    // Demo mode: directly set admin role in sessionStorage
-                    const userId = 'demo-admin-' + Date.now();
-                    const profile = { id: userId, role: 'administrativo', name: 'Administrador Demo' };
-                    // Store profile in session storage for demo
-                    if (typeof window !== 'undefined') {
-                      sessionStorage.setItem('ecoPillcoUser', JSON.stringify(profile));
-                      sessionStorage.setItem('ecoPillcoRole', 'administrativo');
-                    }
-                    // Reload to apply changes
-                    window.location.reload();
-                  } catch (e) {
-                    setError('No se pudo iniciar sesión de demo. Inténtalo nuevamente.');
-                  } finally { setLoading(false); }
-                }}
-              />
+              <Notice success>🛡️ Credenciales de administrador registradas: francietusta@gmail.com. Inicia sesión desde un navegador de computadora (desktop) para acceso completo.</Notice>
             )}
 
             <Text type="small" style={styles.help}>
-              {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}
+              {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : isDesktop ? 
+                'Credenciales de administrador detectadas. Bienvenido al panel de escritorio.' : 
+                'Acceso solo desde computadora (desktop). Usa las credenciales: francietusta@gmail.com / francie123# en un navegador de escritorio.'}
             </Text>
           </View>
 
