@@ -85,7 +85,7 @@ export default function LoginScreen() {
   };
   const submit = async () => {
     if (loading) return;
-    setError(''); setSuccess';
+    setError(''); setSuccess('');
     
     // Verificar si son credenciales de admin para escritorio solo
     const isAdminLogin = !registering && 
