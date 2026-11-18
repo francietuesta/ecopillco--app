@@ -43,8 +43,6 @@ function registrationError(error: { code?: string; status?: number; message?: st
 }
 
 const roles: { id: Role; title: string; icon: string; detail: string }[] = [
-  { id: 'ciudadano', title: 'Ciudadano', icon: '🏠', detail: 'Recolección, reportes y comunidad' },
-  { id: 'conductor', title: 'Conductor', icon: '🚛', detail: 'Rutas y jornada de recolección' },
   { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
 ];
 
@@ -64,7 +62,7 @@ export default function LoginScreen() {
   const changeMode = (next: AuthMode) => {
     if (loading) return;
     setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false);
-    if (next === 'register' && role === 'administrativo') setRole('ciudadano');
+    if (next === 'register' && role === 'administrativo') setRole('administrativo');
   };
   const submit = async () => {
     if (loading) return;
@@ -73,7 +71,7 @@ export default function LoginScreen() {
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
     if (registering && password.length < 8) { setError('Usa una contraseña de al menos 8 caracteres.'); return; }
-    if (registering && role !== 'ciudadano' && role !== 'conductor') { setError('Elige Ciudadano o Conductor para crear tu cuenta.'); return; }
+    if (registering && role !== 'ciudadano' && role !== 'conductor' && role !== 'administrativo') { setError('Elige un rol para crear tu cuenta.'); return; }
     setLoading(true);
     let accountCreated = false;
     try {
@@ -169,7 +167,7 @@ export default function LoginScreen() {
             {registering && <>
               <Text type="smallBold" style={styles.sectionLabel}>¿Cómo usarás EcoPillco?</Text>
               <View accessibilityRole="radiogroup" style={styles.roles}>
-                {roles.filter((r) => r.id !== 'administrativo').map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
+                {roles.map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
                   accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id}
                   onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
                   style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.85 }]}>
@@ -193,14 +191,14 @@ export default function LoginScreen() {
                 hitSlop={8} onPress={() => setVisible(!visible)} style={styles.eye}>
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
-            {registering ? <Notice>Tu correo y contraseña serán utilizados para iniciar sesión en la aplicación. Usa al menos 8 caracteres.</Notice> : null}
+            {registering ? <Notice>Tu correo y contraseña serán utilizados para iniciar sesión como administrador. Usa al menos 8 caracteres.</Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}
 
             <AppButton title={registering ? 'Crear cuenta' : 'Iniciar sesión'} icon={registering ? '✓' : '→'}
               onPress={() => void submit()} loading={loading} />
 
             <Text type="small" style={styles.help}>
-              {registering ? 'Puedes crear una cuenta de Ciudadano o Conductor. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}
+              {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}
             </Text>
           </View>
 
