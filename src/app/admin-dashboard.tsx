@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { type Report, routeStatus } from '@/lib/models';
@@ -50,9 +50,10 @@ export default function AdminDashboardScreen() {
     return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
       <View style={styles.restrictedView}>
         <View style={styles.restrictedCard}>
-          <Text type="title" style={styles.restrictedTitle}>Acceso Restringido</Text>
-          <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio</Text>
-          <AppButton title="Cerrar Sesión" onPress={() => void supabase.auth.signOut()} />
+          <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
+          <Text type="title" style={styles.restrictedTitle}>Acceso restringido</Text>
+          <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
+          <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void supabase.auth.signOut()} />
         </View>
       </View>
     </AppScreen>;
@@ -70,29 +71,41 @@ export default function AdminDashboardScreen() {
           </View>
         </View>
         <Text style={styles.sidebarTitle}>MENÚ</Text>
-        {['Monitoreo', 'Reportes', 'Registros', 'Equipo'].map((item) =>
+        {([['Monitoreo', '◎'], ['Reportes', '⚑'], ['Registros', '▤'], ['Equipo', '◍']] as const).map(([item, icon]) =>
           <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: tab === item }}
             onPress={() => setTab(item)}
             style={({ pressed }) => [styles.navItem, tab === item && styles.navItemActive, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.navItemIcon, tab === item && styles.navItemTextActive]}>{icon}</Text>
             <Text style={[styles.navItemText, tab === item && styles.navItemTextActive]}>{item}</Text>
           </Pressable>)}
+        <View style={styles.sidebarFoot}>
+          <Text type="small" themeColor="textSecondary">Municipalidad Distrital de Pillcomarca</Text>
+          <Badge tone="green" dot>Panel en línea</Badge>
+        </View>
       </ScrollView>
       <ScrollView style={styles.mainContent} contentContainerStyle={styles.mainContentInner} showsVerticalScrollIndicator={false}>
-    <View style={{ gap: 8 }}><Text type="title">Tu distrito,{ '\n' }en un solo mapa.</Text><Text type="small" themeColor="textSecondary">Monitorea las rutas de prueba y atiende reportes reales de la comunidad.</Text></View>
+    <View style={{ gap: 8 }}><Badge tone="green" dot>Centro de operaciones</Badge><Text type="title">Tu distrito,{ '\n' }en un solo mapa.</Text><Text type="small" themeColor="textSecondary">Monitorea las rutas de prueba y atiende reportes reales de la comunidad.</Text></View>
     {error ? <Notice error>{error}</Notice> : null}
     {tab === 'Monitoreo' && <>
       <FleetMap reports={reports} />
       <View style={styles.grid}>
-        <Card style={styles.metric}><Text style={styles.number}>{fleet.filter((v) => v.status === 'en_curso').length}</Text><Text type="small" themeColor="textSecondary">Camiones activos · demo</Text></Card>
-        <Card style={styles.metric}><Text style={styles.number}>{fleet.filter(vehicleOutside).length}</Text><Text type="small" themeColor="textSecondary">Fuera de geocerca · demo</Text></Card>
+        <Stat value={fleet.filter((v) => v.status === 'en_curso').length} label="Camiones activos · demo" icon="🚛" />
+        <Stat value={fleet.filter(vehicleOutside).length} label="Fuera de geocerca · demo" icon="📍" />
       </View>
       <SectionTitle>Estado de la flota simulada</SectionTitle>
       {fleet.map((vehicle) => {
         const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
         const position = vehiclePosition(vehicle);
-        return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}><Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'}>{routeStatus(vehicle.status)}</Badge>
-          <Text type="subtitle">{route.truck} · {route.name}</Text><Text type="small" themeColor="textSecondary">{route.sector}</Text>
-          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+        return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
+          <View style={styles.vehicleHead}>
+            <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.truck} · {route.name}</Text>
+              <Text type="small" themeColor="textSecondary">{route.sector}</Text>
+            </View>
+            <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
+          </View>
+          <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
         </Card>;
       })}
       <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
@@ -102,7 +115,7 @@ export default function AdminDashboardScreen() {
     </>}
     {tab === 'Equipo' && <>
       {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
-        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: '#047857' }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
+        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: 'UI.primaryDark' }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
         <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
       <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
     </>}
@@ -122,9 +135,9 @@ export default function AdminDashboardScreen() {
         ? <EmptyState title="Sin registros de campo" description="Cuando los conductores guarden su primer pesaje del Módulo 2 aparecerá aquí." />
         : <>
           <View style={styles.grid}>
-            <Card style={styles.metric}><Text style={styles.number}>{formatKg(fieldSummary.totalKg)}</Text><Text type="small" themeColor="textSecondary">kg recolectados</Text></Card>
-            <Card style={styles.metric}><Text style={styles.number}>{fieldSummary.count}</Text><Text type="small" themeColor="textSecondary">registros operativos</Text></Card>
-            <Card style={styles.metric}><Text style={styles.number}>{fieldSummary.incidents}</Text><Text type="small" themeColor="textSecondary">incidencias reportadas</Text></Card>
+            <Stat value={formatKg(fieldSummary.totalKg)} label="kg recolectados" icon="⚖️" />
+            <Stat value={fieldSummary.count} label="registros operativos" icon="📝" />
+            <Stat value={fieldSummary.incidents} label="incidencias reportadas" icon="⚠️" />
           </View>
 
           <SectionTitle>Kilogramos por tipo de material</SectionTitle>
@@ -151,7 +164,7 @@ export default function AdminDashboardScreen() {
           <SectionTitle>Resumen por conductor</SectionTitle>
           {fieldSummary.byConductor.length ? fieldSummary.byConductor.map((driver) => <Card key={driver.id}>
             <View style={styles.person}>
-              <View style={styles.avatar}><Text type="subtitle" style={{ color: '#047857' }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
+              <View style={styles.avatar}><Text type="subtitle" style={{ color: 'UI.primaryDark' }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text type="smallBold">{driver.name || 'Conductor'}</Text>
                 <Text type="small" themeColor="textSecondary">{formatKg(driver.kg)} kg · {driver.count} registro(s)</Text>
@@ -186,29 +199,35 @@ const styles = StyleSheet.create({
   // Bloqueo en móvil
   restrictedView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   restrictedCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 20, padding: 32, width: '100%', maxWidth: 380,
-    alignItems: 'stretch', gap: 12, ...cardShadow,
+    backgroundColor: '#FFFFFF', borderRadius: 24, padding: 30, width: '100%', maxWidth: 380,
+    alignItems: 'stretch', gap: 14, borderWidth: 1, borderColor: UI.border, ...cardShadow,
   },
+  restrictedIcon: { width: 64, height: 64, borderRadius: 22, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  restrictedEmoji: { fontSize: 30, lineHeight: 38 },
   restrictedTitle: { textAlign: 'center' },
   restrictedSub: { textAlign: 'center', color: UI.muted, marginBottom: 8 },
 
   // Layout de escritorio
   desktopLayout: { flex: 1, flexDirection: 'row', minHeight: 0 },
   sidebar: { width: 260, backgroundColor: UI.surface, borderRightWidth: 1, borderRightColor: UI.border },
-  sidebarContent: { padding: 20, gap: 10 },
+  sidebarContent: { padding: 20, gap: 10, flexGrow: 1 },
   sidebarBrand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: UI.border },
-  sidebarLogo: { width: 42, height: 42, borderRadius: 13, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
-  sidebarLogoText: { fontSize: 22, lineHeight: 28, color: '#047857' },
-  sidebarTitle: { color: UI.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginTop: 8, marginBottom: 2 },
-  navItem: { minHeight: 46, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  sidebarLogo: { width: 42, height: 42, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  sidebarLogoText: { fontSize: 22, lineHeight: 28, color: UI.primaryDark },
+  sidebarTitle: { color: UI.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 10, marginBottom: 2 },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderRadius: 14, paddingHorizontal: 14 },
   navItemActive: { backgroundColor: UI.primary },
-  navItemText: { fontSize: 15, fontWeight: '600', color: UI.ink },
+  navItemIcon: { fontSize: 17, lineHeight: 22, color: UI.muted },
+  navItemText: { fontSize: 14.5, fontWeight: '700', color: UI.ink },
   navItemTextActive: { color: '#FFFFFF' },
+  sidebarFoot: { marginTop: 'auto', gap: 8, paddingTop: 16, borderTopWidth: 1, borderTopColor: UI.border },
   mainContent: { flex: 1, minWidth: 0 },
   mainContentInner: { padding: 24, paddingBottom: 40, gap: 20 },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, metric: { flexBasis: '44%', flexGrow: 1, padding: 16 },
-  number: { fontSize: 34, lineHeight: 42, fontWeight: '800', letterSpacing: -1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  vehicleIcon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  vehicleEmoji: { fontSize: 22, lineHeight: 28 },
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   barRow: { gap: 6 },

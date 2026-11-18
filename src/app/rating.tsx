@@ -5,6 +5,8 @@ import { AppButton, AppScreen, Badge, Card, Field, Notice } from '@/components/u
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/constants/theme';
 
+const ratingLabels = ['Selecciona tu valoración', 'Necesita mejorar', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'];
+
 export default function RatingScreen() {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -21,22 +23,66 @@ export default function RatingScreen() {
     } catch { setError('No se pudo guardar tu calificación. Tu comentario sigue aquí para que puedas reintentar.'); }
     finally { setBusy(false); }
   };
+
+  if (success) {
+    return <AppScreen title="Tu opinión cuenta" subtitle="Mejoremos juntos la recolección">
+      <Card style={styles.success}>
+        <View style={styles.successIcon}><Text style={styles.successEmoji}>🎉</Text></View>
+        <Badge tone="green" dot>Calificación recibida</Badge>
+        <Text type="title" style={styles.center}>¡Gracias por{'\n'}participar!</Text>
+        <Text themeColor="textSecondary" style={styles.center}>Tu opinión nos ayuda a construir un mejor servicio para todo el distrito.</Text>
+        <View style={styles.successStars}>{[1, 2, 3, 4, 5].map((n) => <Text key={n} style={[styles.successStar, { color: n <= rating ? '#E7B416' : '#DDE6DF' }]}>{n <= rating ? '★' : '☆'}</Text>)}</View>
+        <AppButton title="Enviar otra opinión" variant="secondary" onPress={() => { setSuccess(false); setRating(0); setComment(''); }} />
+      </Card>
+    </AppScreen>;
+  }
+
   return <AppScreen title="Tu opinión cuenta" subtitle="Mejoremos juntos la recolección">
-    {success ? <Card><Badge>✓ Calificación recibida</Badge><Text type="title">¡Gracias por participar!</Text><Text themeColor="textSecondary">Tu opinión nos ayuda a construir un mejor servicio.</Text><AppButton secondary title="Enviar otra opinión" onPress={() => { setSuccess(false); setRating(0); setComment(''); }} /></Card> : <>
-      <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={styles.symbol}>☆</Text><Text type="title" style={{ textAlign: 'center' }}>¿Cómo fue{ '\n' }la recolección?</Text><Text themeColor="textSecondary" type="small" style={{ textAlign: 'center' }}>Valora el servicio que recibiste en tu zona.</Text>
-        <View style={styles.stars}>{[1, 2, 3, 4, 5].map((n) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`} accessibilityState={{ selected: n === rating }} disabled={busy} onPress={() => { setRating(n); setError(''); }} style={styles.starButton}>
-          <Text style={[styles.star, { color: n <= rating ? UI.primary : '#D1D5DB' }]}>{n <= rating ? '★' : '☆'}</Text></Pressable>)}</View>
-        <Badge tone={rating ? 'green' : 'gray'}>{['Selecciona tu valoración', 'Necesita mejorar', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'][rating]}</Badge>
-      </Card>
-      <Card><Field label="¿Quieres contarnos algo más?" placeholder="Tu comentario es opcional…" multiline maxLength={200} value={comment} onChangeText={setComment} editable={!busy} /><Text type="small" themeColor="textSecondary" style={{ textAlign: 'right' }}>{comment.length}/200</Text>
-        {error ? <Notice error>{error}</Notice> : null}<AppButton title="Enviar calificación" loading={busy} onPress={() => void submit()} />
-      </Card>
-    </>}
+    <Card style={styles.ratingCard}>
+      <View style={styles.iconWrap}><Text style={styles.icon}>⭐</Text></View>
+      <Text type="title" style={styles.center}>¿Cómo fue{'\n'}la recolección?</Text>
+      <Text themeColor="textSecondary" type="small" style={styles.center}>Valora el servicio que recibiste en tu zona.</Text>
+      <View accessibilityRole="radiogroup" style={styles.stars}>
+        {[1, 2, 3, 4, 5].map((n) => <Pressable key={n} accessibilityRole="radio" accessibilityLabel={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`}
+          accessibilityState={{ checked: n === rating }} aria-checked={n === rating} disabled={busy}
+          onPress={() => { setRating(n); setError(''); }}
+          style={({ pressed }) => [styles.starButton, n <= rating && styles.starButtonActive, pressed && { opacity: 0.8 }]}>
+          <Text style={[styles.star, { color: n <= rating ? '#FFFFFF' : '#A9BCAF' }]}>{n <= rating ? '★' : '☆'}</Text>
+        </Pressable>)}
+      </View>
+      <Badge tone={rating ? 'green' : 'gray'} dot>{ratingLabels[rating]}</Badge>
+    </Card>
+
+    <Card>
+      <View style={styles.commentHead}>
+        <Text type="subtitle">Cuéntanos más</Text>
+        <Text style={styles.optional}>Opcional</Text>
+      </View>
+      <Text type="small" themeColor="textSecondary">Tu comentario ayuda a mejorar el servicio en tu barrio.</Text>
+      <Field label="Comentario" placeholder="Escribe aquí tu opinión…" multiline maxLength={200}
+        value={comment} onChangeText={setComment} editable={!busy} />
+      <Text type="small" themeColor="textSecondary" style={styles.counter}>{comment.length}/200 caracteres</Text>
+      {error ? <Notice error>{error}</Notice> : null}
+      <AppButton icon="→" title="Enviar calificación" loading={busy} onPress={() => void submit()} />
+    </Card>
   </AppScreen>;
 }
+
 const styles = StyleSheet.create({
-  symbol: { fontSize: 52, lineHeight: 60, color: UI.primary },
-  stars: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
-  starButton: { minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  star: { fontSize: 36, lineHeight: 44 },
+  ratingCard: { alignItems: 'center', paddingVertical: 26, gap: 10 },
+  iconWrap: { width: 66, height: 66, borderRadius: 22, backgroundColor: '#FEF6E7', alignItems: 'center', justifyContent: 'center' },
+  icon: { fontSize: 34, lineHeight: 42 },
+  center: { textAlign: 'center' },
+  stars: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  starButton: { width: 50, height: 54, borderRadius: 16, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.input, alignItems: 'center', justifyContent: 'center' },
+  starButtonActive: { backgroundColor: '#F2B705', borderColor: '#F2B705' },
+  star: { fontSize: 28, lineHeight: 36 },
+  commentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  optional: { color: UI.muted, fontSize: 11, fontWeight: '700', backgroundColor: UI.input, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  counter: { fontSize: 11, textAlign: 'right' },
+  success: { alignItems: 'center', paddingVertical: 28, gap: 12 },
+  successIcon: { width: 72, height: 72, borderRadius: 24, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  successEmoji: { fontSize: 36, lineHeight: 44 },
+  successStars: { flexDirection: 'row', gap: 4 },
+  successStar: { fontSize: 26, lineHeight: 32 },
 });

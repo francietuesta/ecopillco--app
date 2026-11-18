@@ -19,8 +19,8 @@ export function MobileWrapper({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   outer: { flex: 1, backgroundColor: UI.background, alignItems: 'center' },
   fullOuter: { alignItems: 'stretch' },
-  desktop: { backgroundColor: '#E9EEF0', paddingVertical: 24 },
+  desktop: { backgroundColor: '#E4EEE7', paddingVertical: 24 },
   frame: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: UI.background, overflow: 'hidden' },
   fullFrame: { maxWidth: '100%' },
-  desktopFrame: { borderRadius: 24, borderWidth: 1, borderColor: '#DEE5E8', ...cardShadow },
+  desktopFrame: { borderRadius: 26, borderWidth: 1, borderColor: '#D3E2D8', ...cardShadow },
 });

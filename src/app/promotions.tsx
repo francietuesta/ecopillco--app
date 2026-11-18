@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState } from '@/components/ui/app-ui';
-import { UI } from '@/constants/theme';
+import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, SearchBar, SectionTitle } from '@/components/ui/app-ui';
+import { cardShadow, UI } from '@/constants/theme';
 
 const promotions = [
   { id: 1, store: 'EcoMarket Los Pinos', district: 'Pillcomarca', category: 'Comercios', discount: '15% OFF', description: 'En productos ecológicos y biodegradables.', validity: 'Hasta el 31 de mayo de 2026', code: 'ECO-PINOS-15' },
@@ -11,36 +11,114 @@ const promotions = [
   { id: 4, store: 'Café Orgánico Pillco', district: 'Pillcomarca', category: 'Comercios', discount: '10% OFF', description: 'En bebidas calientes presentando tu constancia de reciclaje.', validity: 'Hasta el 30 de junio de 2026', code: 'CAFE-VERDE-10' },
 ];
 type Promotion = typeof promotions[number];
+
+const categoryIcon: Record<string, string> = { Comercios: '🛍️', Servicios: '🧼', Eventos: '🎪' };
+const categoryTint: Record<string, string> = { Comercios: '#E9F7EE', Servicios: '#EAF3FA', Eventos: '#FEF6E7' };
+
 export default function PromotionsScreen() {
   const [district, setDistrict] = useState('Pillcomarca');
   const [filter, setFilter] = useState('Todas');
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Promotion | null>(null);
-  const visible = promotions.filter((p) => p.district === district && (filter === 'Todas' || p.category === filter));
-  return <AppScreen title="Beneficios verdes" subtitle="Pequeñas acciones, grandes recompensas" back={false} footer={<CitizenNav active="Beneficios" />}>
-    <Card style={{ backgroundColor: UI.tint }}><Badge>Comunidad EcoPillco</Badge><Text type="title">Cuidar tu ciudad{ '\n' }vale mucho.</Text><Text type="small" themeColor="textSecondary">Conoce los comercios e iniciativas que apoyan el reciclaje.</Text></Card>
-    <Text type="smallBold">Explora por distrito</Text><Chips values={['Pillcomarca', 'Amarilis', 'Huánuco', 'Cayhuayna']} value={district} onChange={setDistrict} />
+  const query = search.trim().toLowerCase();
+  const visible = promotions.filter((p) => p.district === district
+    && (filter === 'Todas' || p.category === filter)
+    && (!query || `${p.store} ${p.description} ${p.discount}`.toLowerCase().includes(query)));
+
+  return <AppScreen title="Beneficios" subtitle="Canjea con tu comunidad" back={false} footer={<CitizenNav active="Beneficios" />}>
+    <HeroCard>
+      <View style={styles.heroRow}>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={styles.heroTag}>COMUNIDAD ECOPILLCO</Text>
+          <Text style={styles.heroTitle}>Cuidar tu ciudad{'\n'}vale mucho.</Text>
+          <Text style={styles.heroText}>Comercios e iniciativas que premian tus buenas acciones.</Text>
+        </View>
+        <Text style={styles.heroEmoji}>🎁</Text>
+      </View>
+      <View style={styles.heroPill}>
+        <Text style={styles.heroPillText}>✦ {visible.length} beneficio(s) disponible(s)</Text>
+      </View>
+    </HeroCard>
+
+    <SearchBar value={search} onChangeText={setSearch} placeholder="Buscar productos o comercios" />
+
+    <View style={{ gap: 10 }}>
+      <Text type="smallBold" style={styles.filterLabel}>Explora por distrito</Text>
+      <Chips values={['Pillcomarca', 'Amarilis', 'Huánuco', 'Cayhuayna']} value={district} onChange={setDistrict} />
+    </View>
     <Chips values={['Todas', 'Comercios', 'Servicios', 'Eventos']} value={filter} onChange={setFilter} />
-    <Badge tone="gray">Catálogo de referencia · consulta la vigencia</Badge>
-    {visible.length ? visible.map((promo) => <Card key={promo.id}>
-      <Badge>{promo.category}</Badge><Text style={styles.discount}>{promo.discount}</Text><Text type="subtitle">{promo.store}</Text>
-      <Text type="small" themeColor="textSecondary">{promo.description}</Text><Text type="small" themeColor="textSecondary">{promo.validity}</Text>
-      <AppButton title="Ver beneficio  →" secondary onPress={() => setSelected(promo)} />
-    </Card>) : <EmptyState title="Pronto habrá más beneficios" description="No hay resultados para este distrito y categoría. Explora otra selección." />}
+
+    <SectionTitle action={<Badge tone="gray" dot>Referencia</Badge>}>Todos los beneficios</SectionTitle>
+
+    {visible.length ? <View style={styles.grid}>{visible.map((promo) => <Card key={promo.id} style={styles.card}>
+      <View style={styles.cardTop}>
+        <View style={[styles.icon, { backgroundColor: categoryTint[promo.category] ?? UI.tint }]}>
+          <Text style={styles.iconText}>{categoryIcon[promo.category] ?? '🎁'}</Text>
+        </View>
+        <View style={styles.discountTag}><Text style={styles.discountTagText}>descuento</Text></View>
+      </View>
+      <Text style={styles.discount} numberOfLines={1}>{promo.discount}</Text>
+      <Text type="smallBold" numberOfLines={2} style={styles.store}>{promo.store}</Text>
+      <Text type="small" themeColor="textSecondary" numberOfLines={2} style={styles.description}>{promo.description}</Text>
+      <Text style={styles.validity} numberOfLines={1}>{promo.validity}</Text>
+      <AppButton compact variant="outline" title="Ver" onPress={() => setSelected(promo)} />
+    </Card>)}</View>
+      : <EmptyState title="Pronto habrá más beneficios" description="No hay resultados para este distrito y categoría. Explora otra selección." />}
+
+    <View style={styles.ecoNote}>
+      <Text style={styles.ecoNoteIcon}>♻️</Text>
+      <Text style={styles.ecoNoteText}>Cada beneficio que eliges apoya un planeta más limpio.</Text>
+      <Text style={styles.ecoNoteIcon}>🌿</Text>
+    </View>
+
     <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
       <View style={styles.overlay}><ScrollView contentContainerStyle={styles.modalScroll}>
-        <Card style={styles.modal}><Badge>Beneficio EcoPillco</Badge><Text style={styles.discount}>{selected?.discount}</Text>
-          <Text type="subtitle">{selected?.store}</Text><Text themeColor="textSecondary">{selected?.description}</Text>
-          <View style={styles.code}><Text type="small" themeColor="textSecondary">Código del beneficio</Text><Text selectable type="smallBold">{selected?.code}</Text></View>
+        <Card style={styles.modal}>
+          <View style={styles.modalIcon}><Text style={styles.modalIconText}>{categoryIcon[selected?.category ?? ''] ?? '🎁'}</Text></View>
+          <Badge>Beneficio EcoPillco</Badge>
+          <Text style={styles.modalDiscount}>{selected?.discount}</Text>
+          <Text type="subtitle">{selected?.store}</Text>
+          <Text themeColor="textSecondary">{selected?.description}</Text>
+          <View style={styles.code}><Text type="small" themeColor="textSecondary">Código del beneficio</Text><Text selectable type="smallBold" style={styles.codeValue}>{selected?.code}</Text></View>
           <Text type="small" themeColor="textSecondary">{selected?.validity}. Confirma las condiciones y vigencia con el comercio antes de usarlo.</Text>
           <AppButton title="Entendido" onPress={() => setSelected(null)} />
         </Card></ScrollView></View>
     </Modal>
   </AppScreen>;
 }
+
 const styles = StyleSheet.create({
-  discount: { fontSize: 32, lineHeight: 40, color: UI.primary, fontWeight: '800', letterSpacing: -1 },
-  overlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.4)' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroTag: { color: 'rgba(255,255,255,0.8)', fontSize: 10, lineHeight: 15, fontWeight: '800', letterSpacing: 1.2 },
+  heroTitle: { color: '#FFFFFF', fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.5 },
+  heroText: { color: 'rgba(255,255,255,0.88)', fontSize: 12.5, lineHeight: 18 },
+  heroEmoji: { fontSize: 44, lineHeight: 54 },
+  heroPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  heroPillText: { color: '#FFFFFF', fontSize: 11.5, lineHeight: 16, fontWeight: '700' },
+  filterLabel: { color: '#3F5C4C', fontSize: 13 },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  card: { flexGrow: 1, flexBasis: '45%', padding: 12, gap: 7 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 },
+  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconText: { fontSize: 24, lineHeight: 30 },
+  discountTag: { backgroundColor: UI.primary, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 },
+  discountTagText: { color: '#FFFFFF', fontSize: 9, lineHeight: 13, fontWeight: '800', letterSpacing: 0.2 },
+  discount: { fontSize: 21, lineHeight: 27, color: UI.primaryDark, fontWeight: '800', letterSpacing: -0.6 },
+  store: { fontSize: 13, lineHeight: 18, minHeight: 36 },
+  description: { fontSize: 11.5, lineHeight: 16, minHeight: 32 },
+  validity: { color: '#8C9F93', fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
+
+  ecoNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: UI.tint, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  ecoNoteIcon: { fontSize: 15, lineHeight: 20 },
+  ecoNoteText: { flex: 1, color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '700', textAlign: 'center' },
+
+  overlay: { flex: 1, backgroundColor: 'rgba(9,40,24,0.45)' },
   modalScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modal: { width: '100%', maxWidth: 440, gap: 20 },
-  code: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: UI.accent, backgroundColor: UI.tint, borderRadius: 16, gap: 8 },
+  modal: { width: '100%', maxWidth: 440, gap: 16, padding: 22, ...cardShadow },
+  modalIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  modalIconText: { fontSize: 30, lineHeight: 38 },
+  modalDiscount: { fontSize: 32, lineHeight: 40, color: UI.primaryDark, fontWeight: '800', letterSpacing: -1 },
+  code: { padding: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: UI.tintStrong, backgroundColor: UI.input, borderRadius: 16, gap: 6 },
+  codeValue: { fontSize: 16, letterSpacing: 1 },
 });

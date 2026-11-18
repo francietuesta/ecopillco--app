@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { WasteTypingForm } from '@/components/waste-typing-form';
-import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import {
@@ -64,29 +64,20 @@ export default function WasteTypingScreen() {
   const stops = groupWasteTyping(merged);
   const maxMaterialKg = Math.max(1, ...summary.byMaterial.map((item) => item.kg));
 
-  return <AppScreen title="Tipificación de Residuos" subtitle="EcoPillco · Conductor / Cuadrilla">
+  return <AppScreen title="Tipificación" subtitle="EcoPillco · Conductor / Cuadrilla">
     <WasteTypingForm onSaved={() => void refreshLocal()} />
 
     <SectionTitle>Resumen de la tipificación</SectionTitle>
     <View style={styles.metrics}>
-      <Card style={styles.metric}>
-        <Text style={styles.metricNumber}>{formatKg(summary.totalKg)}</Text>
-        <Text type="small" themeColor="textSecondary">kg tipificados</Text>
-      </Card>
-      <Card style={styles.metric}>
-        <Text style={styles.metricNumber}>{summary.stops}</Text>
-        <Text type="small" themeColor="textSecondary">paradas</Text>
-      </Card>
-      <Card style={styles.metric}>
-        <Text style={styles.metricNumber}>{summary.rows}</Text>
-        <Text type="small" themeColor="textSecondary">categorías</Text>
-      </Card>
+      <Stat value={formatKg(summary.totalKg)} label="kg tipificados" />
+      <Stat value={summary.stops} label="paradas" />
+      <Stat value={summary.rows} label="categorías" />
     </View>
 
-    {syncMessage ? <Notice>{syncMessage}</Notice> : null}
+    {syncMessage ? <Notice success>{syncMessage}</Notice> : null}
     {pending.length ? <Notice>{pending.length} fila(s) detallada(s) guardada(s) en este dispositivo, pendiente(s) de sincronizar con Supabase.</Notice> : null}
     {error ? <Notice error>No pudimos consultar las tipificaciones de Supabase. Las nuevas se guardarán localmente hasta aplicar la migración de registros_residuos o recuperar la conexión.</Notice> : null}
-    {pending.length || error ? <AppButton secondary title="Reintentar sincronización" loading={syncing} onPress={() => void retrySync()} /> : null}
+    {pending.length || error ? <AppButton variant="secondary" title="Reintentar sincronización" loading={syncing} onPress={() => void retrySync()} /> : null}
 
     <SectionTitle>Desglose por tipo de material</SectionTitle>
     <Card>
@@ -104,10 +95,10 @@ export default function WasteTypingScreen() {
       </View>) : <Text type="small" themeColor="textSecondary">Aún no hay materiales tipificados. Guarda la primera parada con el formulario de arriba.</Text>}
     </Card>
 
-    <SectionTitle>Últimas paradas tipificadas</SectionTitle>
+    <SectionTitle action={<Badge tone="gray" dot>{stops.length}</Badge>}>Últimas paradas tipificadas</SectionTitle>
     {loading && !merged.length ? <ActivityIndicator color={UI.primary} /> : stops.length ? stops.slice(0, 20).map((stop) => <Card key={stop.tipificacion_id}>
       <View style={styles.stopHead}>
-        <Badge tone="green">{stop.items.length} material(es)</Badge>
+        <Badge tone="green" dot>{stop.items.length} material(es)</Badge>
         {stop.pending ? <Badge tone="amber">Pendiente local</Badge> : null}
         <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(stop.created_at)}</Text>
       </View>
@@ -123,24 +114,22 @@ export default function WasteTypingScreen() {
         <Text type="smallBold" style={styles.itemKg}>{formatKg(item.kg)} kg</Text>
       </View>)}
       {stop.items[0]?.observacion ? <Text type="small" themeColor="textSecondary">{stop.items[0].observacion}</Text> : null}
-    </Card>) : <EmptyState title="Sin tipificaciones todavía" description="Selecciona los materiales de tu primera parada en el formulario de arriba." />}
+    </Card>) : <EmptyState title="Sin tipificaciones todavía" description="Selecciona los materiales de tu primera parada en el formulario de arriba." icon="♻️" />}
   </AppScreen>;
 }
 
 const styles = StyleSheet.create({
-  metrics: { flexDirection: 'row', gap: 10 },
-  metric: { flex: 1, padding: 14, gap: 2 },
-  metricNumber: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: UI.ink, letterSpacing: -0.5 },
+  metrics: { flexDirection: 'row', gap: 8 },
   barRow: { gap: 6 },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   barLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   barIcon: { fontSize: 18, lineHeight: 22 },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: UI.border, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4 },
+  barTrack: { height: 9, borderRadius: 999, backgroundColor: '#E4EEE7', overflow: 'hidden' },
+  barFill: { height: 9, borderRadius: 999 },
   stopHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   stopTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  stopKg: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: '#047857' },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
+  stopKg: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: UI.primaryDark },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32, borderTopWidth: 1, borderTopColor: UI.border, paddingTop: 6 },
   itemIcon: { fontSize: 18, lineHeight: 22, width: 22, textAlign: 'center' },
   itemKg: { minWidth: 58, textAlign: 'right' },
 });

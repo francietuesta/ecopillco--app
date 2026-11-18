@@ -1,4 +1,5 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -7,6 +8,7 @@ import { SimulationProvider } from '@/lib/simulation';
 
 export default function RootLayout() {
   return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
+    <StatusBar style="light" />
     <MobileWrapper><SessionContent /></MobileWrapper>
   </ThemeProvider></SessionProvider>;
 }

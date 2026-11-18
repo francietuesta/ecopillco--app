@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
-import { cardShadow, UI } from '@/constants/theme';
+import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { type Role, useSession } from '@/lib/session';
 import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 
@@ -43,13 +43,14 @@ function registrationError(error: { code?: string; status?: number; message?: st
 }
 
 const roles: { id: Role; title: string; icon: string; detail: string }[] = [
-  { id: 'ciudadano', title: 'Ciudadano', icon: '⌂', detail: 'Tu recolección, reportes y comunidad' },
-  { id: 'conductor', title: 'Conductor', icon: '↗', detail: 'Tus rutas y jornada de recolección' },
-  { id: 'administrativo', title: 'Administrador', icon: '▦', detail: 'Operaciones y gestión municipal' },
+  { id: 'ciudadano', title: 'Ciudadano', icon: '🏠', detail: 'Recolección, reportes y comunidad' },
+  { id: 'conductor', title: 'Conductor', icon: '🚛', detail: 'Rutas y jornada de recolección' },
+  { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
 ];
 
 export default function LoginScreen() {
   const { signIn } = useSession();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('ciudadano');
@@ -114,77 +115,145 @@ export default function LoginScreen() {
     }
     finally { setLoading(false); }
   };
-  return <SafeAreaView style={styles.screen}>
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.brand}><View style={styles.logo}><Text style={styles.logoText}>♻</Text></View>
-          <View><Text style={styles.wordmark}>EcoPillco<Text style={{ color: UI.accent }}>.</Text></Text><Text type="small" themeColor="textSecondary">Pillcomarca más limpia</Text></View>
-        </View>
-        <View style={styles.intro}><Text style={styles.eyebrow}>TU CIUDAD, MÁS CERCA</Text>
-          <Text style={styles.heading}>Un pequeño hábito.{ '\n' }Una ciudad mejor.</Text>
-          <Text themeColor="textSecondary">Todo lo que necesitas para cuidar Pillcomarca, en un solo lugar.</Text>
-        </View>
-        <View style={styles.form}>
-          <View accessibilityRole="tablist" style={styles.tabs}>
-            {([{ id: 'login', title: 'Iniciar Sesión' }, { id: 'register', title: 'Crear Cuenta' }] as const).map((tab) =>
-              <Pressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.id, disabled: loading }}
-                aria-selected={mode === tab.id} disabled={loading} onPress={() => changeMode(tab.id)}
-                style={[styles.tab, mode === tab.id && styles.tabSelected]}>
-                <Text type="smallBold" style={{ color: mode === tab.id ? UI.primary : UI.muted, textAlign: 'center' }}>{tab.title}</Text>
-              </Pressable>)}
+  return <View style={styles.screen}>
+    <KeyboardAvoidingView style={[styles.flex, { marginTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: 44 + insets.bottom }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.hero}>
+            <View pointerEvents="none" style={styles.heroBlobA} />
+            <View pointerEvents="none" style={styles.heroBlobB} />
+            <View style={styles.brand}>
+              <View style={styles.logo}><Text style={styles.logoText}>♻</Text></View>
+              <View>
+                <Text style={styles.wordmark}>EcoPillco<Text style={{ color: '#C3F3D3' }}>.</Text></Text>
+                <Text style={styles.brandSub}>Pillcomarca más limpia</Text>
+              </View>
+            </View>
+            <Text style={styles.eyebrow}>TU CIUDAD, MÁS CERCA</Text>
+            <Text style={styles.heading}>Un pequeño hábito.{'\n'}Una ciudad mejor.</Text>
+            <View style={styles.heroPill}>
+              <Text style={styles.heroPillText}>🗑️  Recolección</Text>
+              <Text style={styles.heroPillDivider}>·</Text>
+              <Text style={styles.heroPillText}>📍  Reportes</Text>
+              <Text style={styles.heroPillDivider}>·</Text>
+              <Text style={styles.heroPillText}>🎁  Beneficios</Text>
+            </View>
           </View>
-          <View><Text type="subtitle">{registering ? 'Sé parte de EcoPillco' : 'Bienvenido a EcoPillco'}</Text><Text type="small" themeColor="textSecondary">{registering ? 'Crea tu cuenta y empieza a cuidar tu ciudad.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}</Text></View>
-          {success ? <Notice>{success}</Notice> : null}
-          {registering && <Field label="Nombre completo" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
-            autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
-          {registering && <Text type="smallBold">¿Cómo usarás EcoPillco?</Text>}
-          {registering && <View accessibilityRole="radiogroup" style={styles.roles}>
-            {roles.filter((r) => r.id !== 'administrativo').map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
-              accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id} onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
-              style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.8 }]}>
-              <View style={[styles.icon, role === r.id && { backgroundColor: '#D1FAE5' }]}><Text style={{ fontSize: 25, color: role === r.id ? UI.primary : UI.muted }}>{r.icon}</Text></View>
-              <View style={styles.flex}><Text type="smallBold">{r.title}</Text><Text style={styles.roleDetail}>{r.detail}</Text></View>
-              <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
-            </Pressable>)}
-          </View>}
-          <Field label="Correo electrónico" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
-            autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
-          <View style={{ gap: 8 }}><Field label="Contraseña" placeholder="Ingresa tu contraseña" value={password}
-            onChangeText={setPassword} secureTextEntry={!visible} autoComplete={registering ? 'new-password' : 'current-password'} editable={!loading}
-            returnKeyType="go" onSubmitEditing={() => void submit()} />
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setVisible(!visible)} style={{ alignSelf: 'flex-end', minHeight: 32 }}>
-              <Text type="smallBold" style={{ color: UI.primary }}>{visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}</Text></Pressable>
+
+          <View style={styles.sheet}>
+            <View accessibilityRole="tablist" style={styles.tabs}>
+              {([{ id: 'login', title: 'Iniciar Sesión' }, { id: 'register', title: 'Crear Cuenta' }] as const).map((tab) =>
+                <Pressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.id, disabled: loading }}
+                  aria-selected={mode === tab.id} disabled={loading} onPress={() => changeMode(tab.id)}
+                  style={[styles.tab, mode === tab.id && styles.tabSelected]}>
+                  <Text type="smallBold" style={{ color: mode === tab.id ? '#FFFFFF' : UI.muted, textAlign: 'center', fontSize: 13 }}>{tab.title}</Text>
+                </Pressable>)}
+            </View>
+
+            <View style={{ gap: 5 }}>
+              <Text type="title">{registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
+              <Text type="small" themeColor="textSecondary">
+                {registering ? 'Únete a EcoPillco y ayuda a mantener Pillcomarca más limpia.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}
+              </Text>
+            </View>
+
+            {success ? <Notice success>{success}</Notice> : null}
+
+            {registering && <View style={styles.sectionHead}>
+              <View style={styles.sectionIcon}><Text style={styles.sectionIconText}>📋</Text></View>
+              <Text type="smallBold" style={styles.sectionLabel}>Datos obligatorios</Text>
+            </View>}
+
+            {registering && <Field label="Nombre completo" icon="👤" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
+              autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
+
+            {registering && <>
+              <Text type="smallBold" style={styles.sectionLabel}>¿Cómo usarás EcoPillco?</Text>
+              <View accessibilityRole="radiogroup" style={styles.roles}>
+                {roles.filter((r) => r.id !== 'administrativo').map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
+                  accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id}
+                  onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
+                  style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.85 }]}>
+                  <View style={[styles.roleIcon, role === r.id && styles.roleIconSelected]}><Text style={styles.roleEmoji}>{r.icon}</Text></View>
+                  <View style={styles.flex}>
+                    <Text type="smallBold" style={{ color: role === r.id ? UI.primaryDark : UI.ink }}>{r.title}</Text>
+                    <Text style={styles.roleDetail}>{r.detail}</Text>
+                  </View>
+                  <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
+                </Pressable>)}
+              </View>
+            </>}
+
+            <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
+              autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
+
+            <Field label="Contraseña" icon="🔒" placeholder={registering ? 'Crea una contraseña segura' : 'Ingresa tu contraseña'} value={password}
+              onChangeText={setPassword} secureTextEntry={!visible} autoComplete={registering ? 'new-password' : 'current-password'} editable={!loading}
+              returnKeyType="go" onSubmitEditing={() => void submit()}
+              right={<Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                hitSlop={8} onPress={() => setVisible(!visible)} style={styles.eye}>
+                <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
+
+            {registering ? <Notice>Tu correo y contraseña serán utilizados para iniciar sesión en la aplicación. Usa al menos 8 caracteres.</Notice> : null}
+            {error ? <Notice error>{error}</Notice> : null}
+
+            <AppButton title={registering ? 'Crear cuenta' : 'Iniciar sesión'} icon={registering ? '✓' : '→'}
+              onPress={() => void submit()} loading={loading} />
+
+            <Text type="small" style={styles.help}>
+              {registering ? 'Puedes crear una cuenta de Ciudadano o Conductor. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}
+            </Text>
           </View>
-          {registering && <Text type="small" style={styles.help}>Usa al menos 8 caracteres. Combina letras, números y símbolos para una contraseña más segura.</Text>}
-          {error ? <Notice error>{error}</Notice> : null}
-          <AppButton title={registering ? 'Registrarme' : 'Iniciar sesión  →'} onPress={() => void submit()} loading={loading} />
-          <Text type="small" style={styles.help}>{registering ? 'Puedes crear una cuenta de Ciudadano o Conductor. Las cuentas administrativas son asignadas por la municipalidad.' : 'Usa tu cuenta registrada. El acceso se valida con el rol asignado por la municipalidad.'}</Text>
-        </View>
-        <Text type="small" style={styles.footer}>MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  </SafeAreaView>;
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</Text>
+            <Text style={styles.footerLeaf}>🌿</Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.background }, flex: { flex: 1, minWidth: 0 },
-  content: { padding: 20, paddingTop: 32, paddingBottom: 28, gap: 28, flexGrow: 1 },
+  screen: { flex: 1, backgroundColor: UI.primary },
+  flex: { flex: 1, minWidth: 0 },
+  scroll: { flex: 1, backgroundColor: UI.background }, scrollContent: { paddingBottom: 44, flexGrow: 1 },
+
+  hero: { backgroundColor: UI.primary, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 46, gap: 10, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  heroBlobA: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: UI.primaryBright, opacity: 0.5, top: -110, right: -50 },
+  heroBlobB: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: '#A7EFC1', opacity: 0.2, bottom: -50, left: 30 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 54, height: 54, backgroundColor: UI.primary, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  logoText: { color: '#FFFFFF', fontSize: 34, lineHeight: 42 },
-  wordmark: { fontSize: 25, lineHeight: 32, fontWeight: '800', letterSpacing: -1 },
-  intro: { gap: 12 }, eyebrow: { color: UI.primary, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  heading: { fontSize: 31, lineHeight: 39, fontWeight: '800', letterSpacing: -1.1 },
-  form: { backgroundColor: UI.surface, padding: 20, borderRadius: 16, gap: 18, ...cardShadow },
-  tabs: { flexDirection: 'row', backgroundColor: UI.background, borderRadius: 14, padding: 4, gap: 4 },
-  tab: { flex: 1, minHeight: 46, padding: 10, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  tabSelected: { backgroundColor: UI.surface, ...cardShadow },
-  roles: { gap: 10 }, role: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: UI.border },
-  roleSelected: { borderColor: UI.accent, backgroundColor: UI.tint },
-  icon: { width: 40, height: 44, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-  roleDetail: { fontSize: 12, lineHeight: 18, color: UI.muted },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: '#D1D5DB', alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { borderColor: UI.primary }, dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: UI.primary },
-  help: { color: UI.muted, textAlign: 'center', fontSize: 12, lineHeight: 18 },
-  footer: { color: UI.muted, textAlign: 'center', fontSize: 10, letterSpacing: 1 },
+  logo: { width: 50, height: 50, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 17, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
+  logoText: { color: '#FFFFFF', fontSize: 30, lineHeight: 38 },
+  wordmark: { fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.8, color: '#FFFFFF' },
+  brandSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  eyebrow: { color: 'rgba(255,255,255,0.78)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6, marginTop: 14 },
+  heading: { color: '#FFFFFF', fontSize: 29, lineHeight: 36, fontWeight: '800', letterSpacing: -0.9 },
+  heroPill: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  heroPillText: { color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '700' },
+  heroPillDivider: { color: 'rgba(255,255,255,0.5)', fontSize: 11, lineHeight: 16 },
+
+  sheet: { marginTop: -28, marginHorizontal: 12, backgroundColor: UI.surface, borderRadius: 28, padding: 20, gap: 16, ...cardShadow },
+  tabs: { flexDirection: 'row', backgroundColor: UI.background, borderRadius: 16, padding: 4, gap: 4, borderWidth: 1, borderColor: UI.border },
+  tab: { flex: 1, minHeight: 44, paddingHorizontal: 8, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  tabSelected: { backgroundColor: UI.primary, ...softShadow },
+
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  sectionIconText: { fontSize: 13, lineHeight: 18 },
+  sectionLabel: { color: '#3F5C4C', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+
+  roles: { gap: 10 }, role: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.surface },
+  roleSelected: { borderColor: UI.primary, backgroundColor: UI.tint },
+  roleIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#F1F5F2', alignItems: 'center', justifyContent: 'center' },
+  roleIconSelected: { backgroundColor: '#FFFFFF' },
+  roleEmoji: { fontSize: 20, lineHeight: 26 },
+  roleDetail: { fontSize: 11.5, lineHeight: 16, color: UI.muted, fontWeight: '600' },
+  radio: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.8, borderColor: '#CBD9CF', alignItems: 'center', justifyContent: 'center' },
+  radioSelected: { borderColor: UI.primary }, dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: UI.primary },
+  eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  eyeText: { fontSize: 17, lineHeight: 22 },
+  help: { color: UI.muted, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },
+  footer: { alignItems: 'center', gap: 4, marginTop: 26 },
+  footerText: { color: UI.muted, textAlign: 'center', fontSize: 9.5, letterSpacing: 1.2, fontWeight: '700' },
+  footerLeaf: { fontSize: 15, lineHeight: 20 },
 });

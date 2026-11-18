@@ -31,15 +31,16 @@ const styles = StyleSheet.create({
     fontWeight: 400,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 700,
-    lineHeight: 36,
-    letterSpacing: -0.6,
+    fontSize: 29,
+    fontWeight: 800,
+    lineHeight: 37,
+    letterSpacing: -0.9,
   },
   subtitle: {
-    fontSize: 19,
-    lineHeight: 27,
-    fontWeight: 700,
+    fontSize: 18,
+    lineHeight: 25,
+    fontWeight: 800,
+    letterSpacing: -0.3,
   },
   link: {
     color: '#059669',

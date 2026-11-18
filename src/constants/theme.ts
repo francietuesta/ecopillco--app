@@ -1,6 +1,6 @@
 /**
  * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es), etc.
  */
 
 import '@/global.css';
@@ -9,18 +9,18 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#111827',
-    background: '#F4F6F8',
+    text: '#12281B',
+    background: '#F4F8F5',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#ECFDF5',
-    textSecondary: '#6B7280',
+    backgroundSelected: '#E7F6ED',
+    textSecondary: '#657C6D',
   },
   dark: {
-    text: '#111827',
-    background: '#F4F6F8',
+    text: '#12281B',
+    background: '#F4F8F5',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#ECFDF5',
-    textSecondary: '#6B7280',
+    backgroundSelected: '#E7F6ED',
+    textSecondary: '#657C6D',
   },
 } as const;
 
@@ -64,13 +64,24 @@ export const Spacing = {
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 480;
 
+/**
+ * Green-first palette inspired by the service's brand: deep green headers,
+ * soft mint surfaces and white cards with a light outline.
+ */
 export const UI = {
-  background: '#F4F6F8', surface: '#FFFFFF', ink: '#111827', muted: '#6B7280',
-  primary: '#10B981', accent: '#10B981', tint: '#ECFDF5', border: '#E5E7EB',
-  danger: '#B91C1C', dangerTint: '#FEF2F2', blue: '#0284C7', amber: '#B45309',
+  background: '#F4F8F5', surface: '#FFFFFF', ink: '#12281B', muted: '#657C6D',
+  primary: '#0C9B4F', primaryDark: '#077A3D', primaryDeep: '#055E2F', primaryBright: '#38C97D',
+  accent: '#0C9B4F', tint: '#E9F7EE', tintStrong: '#CFEFDC', border: '#E1EBE4',
+  danger: '#C0392B', dangerTint: '#FDECEA', blue: '#1273A6', amber: '#B45309',
+  input: '#F7FBF8', veil: 'rgba(255,255,255,0.18)',
 } as const;
 
 export const cardShadow = {
-  shadowColor: '#111827', shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+  shadowColor: '#0C3A23', shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.07, shadowRadius: 18, elevation: 3,
+};
+
+export const softShadow = {
+  shadowColor: '#0C3A23', shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.06, shadowRadius: 10, elevation: 2,
 };

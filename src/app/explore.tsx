@@ -1,21 +1,55 @@
-import { Pressable, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppScreen, Card, CitizenNav } from '@/components/ui/app-ui';
+import { ActionTile, AppScreen, Card, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 
 const services: { icon: string; title: string; desc: string; href: Href }[] = [
-  { icon: '◷', title: 'Horarios de recolección', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
-  { icon: '⚑', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/citizen-map' },
-  { icon: '▦', title: 'Obras municipales', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
-  { icon: '☆', title: 'Calificar el servicio', desc: 'Cuéntanos cómo podemos mejorar', href: '/rating' },
+  { icon: '🗓️', title: 'Horarios de recolección', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
+  { icon: '📍', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/citizen-map' },
+  { icon: '🏗️', title: 'Obras municipales', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
+  { icon: '⭐', title: 'Calificar el servicio', desc: 'Cuéntanos cómo podemos mejorar', href: '/rating' },
 ];
+
 export default function ServicesScreen() {
   return <AppScreen title="Servicios" subtitle="Tu municipalidad, a un toque" back={false} footer={<CitizenNav active="Servicios" />}>
-    <Card style={{ backgroundColor: UI.tint }}><Text type="title">Hagamos una{ '\n' }mejor ciudad.</Text><Text type="small" themeColor="textSecondary">Consulta, participa y contribuye al cuidado de tu comunidad.</Text></Card>
-    {services.map((item) => <Pressable key={item.title} accessibilityRole="button" onPress={() => router.push(item.href)}>
-      <Card style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ fontSize: 28, color: UI.primary }}>{item.icon}</Text>
-        <View style={{ flex: 1, gap: 4 }}><Text type="smallBold">{item.title}</Text><Text type="small" themeColor="textSecondary">{item.desc}</Text></View><Text style={{ color: UI.primary }}>→</Text>
-      </Card></Pressable>)}
+    <HeroCard>
+      <View style={styles.heroRow}>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={styles.heroTag}>PORTAL CIUDADANO</Text>
+          <Text style={styles.heroTitle}>Hagamos una{'\n'}mejor ciudad.</Text>
+          <Text style={styles.heroText}>Consulta, participa y contribuye al cuidado de tu comunidad.</Text>
+        </View>
+        <Text style={styles.heroEmoji}>🌎</Text>
+      </View>
+    </HeroCard>
+
+    <SectionTitle>¿Qué necesitas hacer?</SectionTitle>
+    <View style={styles.grid}>
+      {services.map((item) => <ActionTile key={item.title} icon={item.icon} title={item.title} detail={item.desc}
+        onPress={() => router.push(item.href)} />)}
+    </View>
+
+    <Card style={styles.note}>
+      <Text style={styles.noteIcon}>💡</Text>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text type="smallBold">Todo en un solo lugar</Text>
+        <Text type="small" themeColor="textSecondary">Consulta tus horarios, reporta un punto crítico y califica el servicio sin salir de la app.</Text>
+      </View>
+    </Card>
+
+    <Text type="small" style={styles.footer}>EcoPillco · Municipalidad Distrital de Pillcomarca</Text>
   </AppScreen>;
 }
+
+const styles = StyleSheet.create({
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroTag: { color: 'rgba(255,255,255,0.8)', fontSize: 9.5, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
+  heroTitle: { color: '#FFFFFF', fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.6 },
+  heroText: { color: 'rgba(255,255,255,0.88)', fontSize: 12.5, lineHeight: 18 },
+  heroEmoji: { fontSize: 44, lineHeight: 54 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.tint, borderColor: UI.tintStrong },
+  noteIcon: { fontSize: 24, lineHeight: 30 },
+  footer: { textAlign: 'center', color: '#8C9F93', fontSize: 10, letterSpacing: 0.4, marginTop: 2 },
+});

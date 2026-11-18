@@ -127,7 +127,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
               <Text style={[styles.materialIcon, { color: active ? type.color : UI.muted }]}>{type.icon}</Text>
             </View>
             <Text type="smallBold" style={{ textAlign: 'center', color: active ? UI.ink : UI.muted }}>{type.label}</Text>
-            <Text style={[styles.materialDetail, { color: active ? '#047857' : UI.muted }]}>{type.detail}</Text>
+            <Text style={[styles.materialDetail, { color: active ? 'UI.primaryDark' : UI.muted }]}>{type.detail}</Text>
           </Pressable>;
         })}
       </View>
@@ -225,7 +225,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
 }
 
 const stateColors: Record<MaterialState, { active: { borderColor: string; backgroundColor: string }; text: string }> = {
-  limpio_seco: { active: { borderColor: UI.primary, backgroundColor: UI.tint }, text: '#047857' },
+  limpio_seco: { active: { borderColor: UI.primary, backgroundColor: UI.tint }, text: 'UI.primaryDark' },
   mezclado: { active: { borderColor: UI.amber, backgroundColor: '#FFFBEB' }, text: UI.amber },
   contaminado: { active: { borderColor: UI.danger, backgroundColor: UI.dangerTint }, text: UI.danger },
 };
@@ -247,13 +247,13 @@ const styles = StyleSheet.create({
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   itemIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   stateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  state: { flexGrow: 1, flexBasis: '30%', minHeight: 44, borderRadius: 12, borderWidth: 1.2, borderColor: UI.border, backgroundColor: '#F9FAFB', paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  state: { flexGrow: 1, flexBasis: '30%', minHeight: 44, borderRadius: 12, borderWidth: 1.2, borderColor: UI.border, backgroundColor: 'UI.input', paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   stateText: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: UI.muted, textAlign: 'center' },
   summaryHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
   summaryIcon: { fontSize: 21, lineHeight: 26, width: 24, textAlign: 'center' },
   summaryKg: { minWidth: 62, textAlign: 'right' },
   totalRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: UI.border, paddingTop: 12, marginTop: 2 },
-  totalValue: { fontSize: 25, lineHeight: 32, fontWeight: '800', color: '#047857', letterSpacing: -0.5 },
+  totalValue: { fontSize: 25, lineHeight: 32, fontWeight: '800', color: 'UI.primaryDark', letterSpacing: -0.5 },
   help: { color: UI.muted, fontSize: 11, lineHeight: 16 },
 });

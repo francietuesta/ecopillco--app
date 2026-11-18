@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
-import { AppButton, AppScreen, Badge, Card, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import {
@@ -57,34 +57,35 @@ export default function FieldRegistrationScreen() {
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const summary = summarizeFieldRecords(merged);
 
-  return <AppScreen title="Registro Operativo" subtitle="Módulo 2 · Conductores">
+  return <AppScreen title="Registro operativo" subtitle="Módulo 2 · Conductores">
     <FieldRecordForm onSaved={() => void refreshLocal()} />
 
-    <AppButton secondary title="Tipificación detallada por categoría  →" onPress={() => router.push('/waste-typing')} />
+    <AppButton variant="secondary" icon="♻️" title="Tipificación detallada por categoría" onPress={() => router.push('/waste-typing')} />
 
     <SectionTitle>Resumen de la jornada</SectionTitle>
     <View style={styles.metrics}>
-      <Card style={styles.metric}><Text style={styles.metricNumber}>{formatKg(summary.totalKg)}</Text><Text type="small" themeColor="textSecondary">kg registrados</Text></Card>
-      <Card style={styles.metric}><Text style={styles.metricNumber}>{summary.count}</Text><Text type="small" themeColor="textSecondary">registros</Text></Card>
-      <Card style={styles.metric}><Text style={styles.metricNumber}>{summary.incidents}</Text><Text type="small" themeColor="textSecondary">incidencias</Text></Card>
+      <Stat value={formatKg(summary.totalKg)} label="kg registrados" />
+      <Stat value={summary.count} label="registros" />
+      <Stat value={summary.incidents} label="incidencias" />
     </View>
 
-    {syncMessage ? <Notice>{syncMessage}</Notice> : null}
+    {syncMessage ? <Notice success>{syncMessage}</Notice> : null}
     {pending.length ? <Notice>{pending.length} registro(s) guardado(s) en este dispositivo, pendiente(s) de sincronizar con Supabase.</Notice> : null}
     {error ? <Notice error>No pudimos consultar los registros de Supabase. Los nuevos registros se guardarán localmente hasta aplicar la migración del Módulo 2 o recuperar la conexión.</Notice> : null}
-    {pending.length || error ? <AppButton secondary title="Reintentar sincronización" loading={syncing} onPress={() => void retrySync()} /> : null}
+    {pending.length || error ? <AppButton variant="secondary" title="Reintentar sincronización" loading={syncing} onPress={() => void retrySync()} /> : null}
 
-    <SectionTitle>Últimos registros</SectionTitle>
+    <SectionTitle action={<Badge tone="gray" dot>{merged.length}</Badge>}>Últimos registros</SectionTitle>
     {loading && !merged.length ? <ActivityIndicator color={UI.primary} /> : merged.length ? merged.slice(0, 20).map((record) => <Card key={record.id}>
       <View style={styles.recordHeader}>
-        <Badge tone={incidenceTone(record.incidencia)}>{incidenceLabel(record.incidencia)}</Badge>
+        <Badge tone={incidenceTone(record.incidencia)} dot>{incidenceLabel(record.incidencia)}</Badge>
         {record.pending ? <Badge tone="amber">Pendiente local</Badge> : null}
         <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
       </View>
       <View style={styles.recordBody}>
-        {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia del registro" /> : null}
+        {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia del registro" /> :
+          <View style={styles.thumbEmpty}><Text style={styles.thumbEmoji}>📝</Text></View>}
         <View style={{ flex: 1, gap: 4 }}>
-          <Text type="subtitle">{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
+          <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
           <Text type="small" themeColor="textSecondary">{record.sector} · {record.conductor_nombre || 'Conductor'}</Text>
           {record.observacion ? <Text type="small" themeColor="textSecondary">{record.observacion}</Text> : null}
         </View>
@@ -94,10 +95,10 @@ export default function FieldRegistrationScreen() {
 }
 
 const styles = StyleSheet.create({
-  metrics: { flexDirection: 'row', gap: 10 },
-  metric: { flex: 1, padding: 14, gap: 2 },
-  metricNumber: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: UI.ink, letterSpacing: -0.5 },
+  metrics: { flexDirection: 'row', gap: 8 },
   recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  thumbnail: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#E5E7EB' },
+  thumbnail: { width: 58, height: 58, borderRadius: 14, backgroundColor: '#E5E7EB' },
+  thumbEmpty: { width: 58, height: 58, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  thumbEmoji: { fontSize: 24, lineHeight: 30 },
 });

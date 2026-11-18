@@ -125,7 +125,7 @@ export function FieldRecordForm({ onSaved, onCancel }: Props) {
         return <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: active }}
           aria-checked={active} disabled={busy} onPress={() => { setIncidence(item.id); setStatus(''); }}
           style={({ pressed }) => [styles.incidence, active && styles.incidenceActive, pressed && { opacity: 0.75 }]}>
-          <Text type="smallBold" style={{ color: active ? '#047857' : UI.muted }}>{item.icon} {item.label}</Text>
+          <Text type="smallBold" style={{ color: active ? 'UI.primaryDark' : UI.muted }}>{item.icon} {item.label}</Text>
         </Pressable>;
       })}
     </View>
@@ -158,10 +158,10 @@ const styles = StyleSheet.create({
   close: { width: 38, height: 38, borderRadius: 12, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border },
   closeText: { fontSize: 18, lineHeight: 22, color: UI.ink, fontWeight: '700' },
   wasteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  waste: { flexGrow: 1, flexBasis: '30%', minHeight: 76, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#F9FAFB' },
+  waste: { flexGrow: 1, flexBasis: '30%', minHeight: 76, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: 'UI.input' },
   wasteIcon: { fontSize: 26, lineHeight: 30 },
   incidenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  incidence: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: UI.border, backgroundColor: '#F9FAFB', justifyContent: 'center' },
+  incidence: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: UI.border, backgroundColor: 'UI.input', justifyContent: 'center' },
   incidenceActive: { borderColor: UI.primary, backgroundColor: UI.tint },
   evidenceRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   thumb: { width: 76, height: 76, borderRadius: 12, backgroundColor: '#E5E7EB' },
