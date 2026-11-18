@@ -208,7 +208,7 @@ export default function LoginScreen() {
             </View>}
 
             {registering && <Field label="Nombre completo" icon="👤" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
-              autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!logging} }}>
+              autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!logging} />}
 
             {registering && <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
               autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!logging} />}
@@ -249,4 +249,6 @@ export default function LoginScreen() {
               </Pressable>)}
             </View>}
 
-            
+            </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
