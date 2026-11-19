@@ -1,0 +1,309 @@
+import { useCallback, useState, useEffect } from 'react';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View, Text, Platform } from 'react-native';
+import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
+import { ThemedText } from '@/components/themed-text';
+import { UI } from '@/constants/theme';
+import { AppButton, AppScreen, Card, EmptyState, Field, Notice, SectionTitle, Chips } from '@/components/ui/app-ui';
+
+import { useRemoteData } from '@/hooks/use-remote-data';
+import { isCoordinate, Coordinate, PILLCO } from '@/lib/georeferencing';
+import type { Report } from '@/lib/models';
+
+export default function AlertResiduosScreen() {
+  const { profile } = useSession();
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const [description, setDescription] = useState('');
+  const [volume, setVolume] = useState<string>('');
+  const [wasteType, setWasteType] = useState<string>('');
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState(false);
+  const [alerts, setAlerts] = useState<Report[]>([]);
+  const [locating, setLocating] = useState(false);
+
+  // Cargar alertas del usuario al montar
+  useEffect(() => {
+    if (profile) {
+      loadAlerts();
+    }
+  }, [profile]);
+
+  const loadAlerts = async () => {
+    if (!profile) return;
+    try {
+      const { data, error } = await supabase
+        .from('reportes')
+        .select('*, usuario:usuarios (nombre, rol)')
+        .eq('usuario_id', profile.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setAlerts(data || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudieron cargar tus alertas.');
+    }
+  };
+
+  const locate = async () => {
+    setLocating(true); setError('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        setError('Permiso de ubicación denegado. Puedes ingresar coordenadas manualmente o permitir el acceso.');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLat(position.coords.latitude.toString());
+      setLng(position.coords.longitude.toString());
+      setSuccess(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.');
+    } finally { setLocating(false); }
+  };
+
+  const selectWasteType = (type: string) => {
+    setWasteType(type);
+    // Limpia el volumen si cambian el tipo
+    if (!['bolsa-domiciliario', 'escombros'].includes(type)) {
+      setVolume('');
+    }
+  };
+
+  const submit = async () => {
+    if (!profile) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión para enviar la alerta.');
+    if (!lat.trim() || !lng.trim()) {
+      setError('Selecciona o ingresa tu ubicación actual antes de enviar.'); return;
+    }
+    if (!description.trim()) {
+      setError('Describe el punto crítico de acumulación antes de enviar.'); return;
+    }
+    if (!wasteType) {
+      setError('Selecciona el tipo de desecho acumulado.'); return;
+    }
+    if (!volume) {
+      setError('Ingresa el volumen estimado.'); return;
+    }
+    if (!imageUri) {
+      setError('Adjunta una fotografía del punto crítico.'); return;
+    }
+
+    setSubmitting(true); setError(''); setSuccess(false);
+
+    try {
+      // Subir imagen a Supabase Storage
+      const filePath = `alertas-${profile.id}-${Date.now()}.jpg`;
+      const { error: uploadError, data } = await supabase.storage
+        .from('reportes')
+        .upload(filePath, imageUri);
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrl } = supabase.storage
+        .from('reportes')
+        .getPublicUrl(filePath);
+
+      // Guardar reporte en la tabla reportes
+      const { error: insertError } = await supabase.from('reportes').insert({
+        descripcion: description.trim(),
+        lat: Number(lat),
+        lng: Number(lng),
+        usuario_id: profile.id,
+        volumen: volume,
+        tipo_desecho: wasteType,
+        estado: 'pendiente',
+        foto_url: publicUrl.publicUrl,
+      });
+
+      if (insertError) throw insertError;
+
+      setSuccess(true);
+      setDescription('');
+      setVolume('');
+      setWasteType('');
+      setImageUri(null);
+      void loadAlerts();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo enviar la alerta. Tus datos están aquí para volver a intentarlo.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return <AppScreen title="Alerta Residuos" subtitle="EcoPillco · Pillcomarca">
+    <SectionTitle>Reportar punto crítico de basura</SectionTitle>
+
+    {/* Ubicación */}
+    <Card>
+      <View style={styles.sectionHeader}>
+        <Text type="subtitle">Ubicación del incidente</Text>
+      </View>
+      <View style={styles.locationContainer}>
+        {locating ? (
+          <ActivityIndicator size="small" />
+        ) : null}
+        <View style={styles.locationBox}>
+          <Text style={styles.locationIcon}>📍</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text type="smallBold" style={{ flex: 1 }}>
+              {lat && lng ? `Coordenadas registradas: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Ubicación no detectada'}
+            </Text>
+            <Text type="small" themeColor="muted">
+              {lat && lng ? `Pillcomarca, Huánuco - Perú` : 'Toca "Usar ubicación actual" para geolocalizar automáticamente'}
+            </Text>
+          </View>
+        </View>
+        <AppButton
+          icon="📍"
+          title={locating ? 'Obteniendo ubicación…' : 'Usar ubicación actual'}
+          variant="secondary"
+          loading={locating}
+          disabled={submitting}
+          onPress={() => void locate()}
+        />
+        {error && <Notice error>{error}</Notice>}
+      </View>
+    </Card>
+
+    {/* Fotografía y descripción */}
+    <Card>
+      <View style={styles.sectionHeader}>
+        <Text type="subtitle">Evidencia fotográfica</Text>
+      </View>
+      <View style={styles.imageWrapper}>
+        {imageUri ? (
+          <View style={styles.previewContainer}>
+            <Image source={{ uri: imageUri }} style={styles.imagePreview} />
+            <Pressable onPress={() => setImageUri(null)} style={styles.removePreview}>
+              <Text style={styles.removeText}>Quitar imagen</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <AppButton
+          icon="camera"
+          title={imageUri ? 'Cambiar foto' : 'Tomar o seleccionar foto'}
+          variant="outline"
+          loading={submitting}
+          onPress={() => pickImage()}
+        />
+      </View>
+      <Field
+        label="Descripción / referencia de la calle"
+        placeholder="Ej. Acumulación de basura en la esquina de Jirón Bellavista y calle principal..."
+        multiline
+        maxLength={300}
+        value={description}
+        onChangeText={setDescription}
+        editable={!submitting}
+      />
+      <Text type="small" themeColor="textSecondary" style={styles.counter}>
+        {description.length}/300 caracteres
+      </Text>
+    </Card>
+
+    {/* Tipo de desecho y volumen */}
+    <Card>
+      <View style={styles.sectionHeader}>
+        <Text type="subtitle">Tipo y volumen de desecho</Text>
+      </View>
+      <View style={styles.chipsContainer}>
+        <Chips
+          values={['bolsa-domiciliario', 'montículo-grande', 'escombros-desmonte', 'residuos-mixteados']}
+          value={wasteType}
+          onChange={selectWasteType}
+        />
+      </View>
+      <Field
+        label="Volumen estimado"
+        placeholder="Ej. 3 bolsas, montículo mediano, etc."
+        value={volume}
+        onChangeText={setVolume}
+        keyboardType="default"
+        editable={!submitting}
+      />
+    </Card>
+
+    {/* Botón de enviar */}
+    <View style={styles.buttonContainer}>
+      <AppButton
+        icon="→"
+        title="Enviar alerta"
+        loading={submitting}
+        disabled={locating || !lat.trim() || !lng.trim() || !description.trim() || !wasteType || !volume || !imageUri}
+        onPress={() => void submit()}
+        color="#10B981"
+      />
+    </View>
+
+    {success && <Notice success>✓ Tu alerta fue enviada exitosamente al municipio. Gracias por cuidar Pillcomarca.</Notice>}
+    {error && <Notice error>{error}</Notice>}
+
+    {/* Historial de alertas propias */}
+    <Card>
+      <View style={styles.sectionHeader}>
+        <Text type="subtitle">Mi historial de alertas</Text>
+      </View>
+      {alerts.length === 0 ? (
+        <EmptyState title="Sin alertas aún" description="Tus reportes aparecerán aquí una vez enviados." icon="📝" />
+      ) : (
+        alerts.map((r) => <Card key={r.id} style={styles.alertCard}>
+          <View style={styles.alertRow}>
+            <View style={styles.alertStatusBadge}>
+              <Text type="smallBold" style={statusStyle(r.estado)}>{estadoLabel(r.estado)}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text type="smallBold">{r.descripcion}</Text>
+              <Text type="small" themeColor="muted">
+                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at))}
+              </Text>
+            </View>
+            {r.foto_url && <View style={styles.photoThumb}><Text type="small" themeColor="muted">📸</Text></View>}
+          </View>
+        </Card>
+      ))}
+    </Card>
+  </AppScreen>;
+}
+
+const statusStyle = (estado: string) => {
+  const colors: Record<string, string> = {
+    pendiente: '#F59E0B',   // amarillo
+    validado: '#3B82F6',    // azul
+    en_atencion: '#8B5CF6', // morado
+    atendido: '#10B981',    // verde
+  };
+  return { backgroundColor: colors[estado] || '#6B7280', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' };
+};
+
+const estadoLabel = (estado: string) => {
+  const labels: Record<string, string> = {
+    pendiente: 'Pendiente',
+    validado: 'Validado',
+    en_atencion: 'En atención',
+    atendido: 'Atendido',
+  };
+  return labels[estado] || estado;
+};
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: UI.background },
+  sectionHeader: { padding: 12, borderBottomWidth: 1, borderBottomColor: UI.border },
+  locationContainer: { padding: 12 },
+  locationBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
+  locationIcon: { fontSize: 20, lineHeight: 26 },
+  imageWrapper: { padding: 12 },
+  previewContainer: { alignItems: 'center', marginTop: 8 },
+  imagePreview: { width: 150, height: 150, borderRadius: 12, marginBottom: 8 },
+  removePreview: { marginTop: 4, alignSelf: 'flex-end', padding: 4 },
+  removeText: { color: UI.danger, fontWeight: '600' },
+  chipsContainer: { padding: 8, gap: 8, flexWrap: 'wrap' },
+  buttonContainer: { padding: 12, gap: 8 },
+  alertCard: { padding: 12 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
+  alertStatusBadge: { width: 'auto' },
+  photoThumb: { width: 24, height: 24, borderRadius: 6, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+});

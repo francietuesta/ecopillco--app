@@ -100,11 +100,11 @@ export default function CitizenMapScreen() {
       <AppButton variant="secondary" title="Volver a cargar" onPress={load} />
     </> : reports.length ? reports.map((r) => <Card key={r.id} style={styles.reportCard}>
       <View style={styles.reportRow}>
-        <View style={[styles.reportIcon, { backgroundColor: r.estado === 'pendiente' ? '#FEF6E7' : UI.tint }]}>
-          <Text style={styles.reportEmoji}>{r.estado === 'pendiente' ? '⏳' : '✅'}</Text>
+        <View style={[styles.reportIcon, { backgroundColor: (r.estado || 'pendiente') === 'pendiente' ? '#FEF6E7' : UI.tint }]}>
+          <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
         </View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'} dot>{r.estado.replace(/_/g, ' ')}</Badge>
+          <Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'} dot>{r.estado || 'pendiente'}</Badge>
           <Text type="smallBold">{r.descripcion}</Text>
         </View>
       </View>

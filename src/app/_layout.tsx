@@ -5,6 +5,10 @@ import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
+import { HelpTutorialsScreen } from '@/app/help-tutorials';
+import { CitizenNotificationsScreen } from '@/app/notifications';
+import { CollectorNotificationsScreen } from '@/app/notifications';
+import { AdminNotificationsScreen } from '@/app/notifications';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -34,11 +38,12 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
         <Stack.Screen name="admin-dashboard" />
         <Stack.Screen name="field-registro" />
         <Stack.Screen name="waste-typing" />
+        <Stack.Screen name="admin-notifications" />
       </Stack.Protected>
     </Stack>;
   }
 
-  // Vista móvil: routing normal con todas las rutas
+  // Vista móvil: routing normal con todas las rutas (incluye Módulo 7)
   return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
@@ -46,9 +51,17 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="news" /><Stack.Screen name="works" />
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
       <Stack.Screen name="citizen-map" /><Stack.Screen name="explore" />
+      <Stack.Screen name="help-tutorials" /><Stack.Screen name="citizen-notifications" />
     </Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'conductor'}><Stack.Screen name="collector-route" /></Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'administrativo'}><Stack.Screen name="admin-dashboard" /></Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}><Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" /></Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'conductor'}>
+      <Stack.Screen name="collector-route" /><Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" />
+      <Stack.Screen name="help-tutorials" /><Stack.Screen name="collector-notifications" />
+    </Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'administrativo'}>
+      <Stack.Screen name="admin-dashboard" />
+      <Stack.Screen name="field-registro" />
+      <Stack.Screen name="waste-typing" />
+      <Stack.Screen name="admin-notifications" />
+    </Stack.Protected>
   </Stack>;
 }
