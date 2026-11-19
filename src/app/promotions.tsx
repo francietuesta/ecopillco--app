@@ -20,13 +20,13 @@ const promoItems = [
   {
     id: 1,
     title: 'Liquidación fin de año',
-    image: require('@/assets/images/liquidacion.png'),
+    image: require('../../assets/images/liquidacion.png'),
     href: '/promotions',
   },
   {
     id: 2,
     title: 'Club B – Gana puntos sin gastar dinero',
-    image: require('@/assets/images/clubb.png'),
+    image: require('../../assets/images/clubb.png'),
     href: '/club-b',
   },
 ];

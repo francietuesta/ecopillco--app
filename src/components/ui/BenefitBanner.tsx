@@ -4,13 +4,13 @@ import { UI, softShadow } from '@/constants/theme';
 type Props = {
   title: string;
   subtitle?: string;
-  image: any;          // require('./path/to/image.png')
+  image: any; // require('./path/to/image.png')
   onPress?: () => void;
 };
 
 export const BenefitBanner = ({ title, subtitle, image, onPress }: Props) => (
   <View style={styles.container}>
-    <Image source={image} style={styles.image} />
+    <Image source={image} style={styles.image} resizeMode="cover" />
     <View style={styles.textContainer}>
       <Text style={styles.title}>{title}</Text>
       {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   title: {
-    color: UI.text,
+    color: UI.ink,
     fontSize: 18,
     fontWeight: '800',
     lineHeight: 22,

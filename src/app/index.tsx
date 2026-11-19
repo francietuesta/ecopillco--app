@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { ActionTile, AppButton, AppScreen, Badge, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { useSession } from '@/lib/session';
@@ -24,19 +24,19 @@ const promoBanners = [
   {
     id: 1,
     title: 'Liquidación fin de año',
-    image: require('@/assets/images/liquidacion.png'),
+    image: require('../../assets/images/liquidacion.png'),
     href: '/promotions',
   },
   {
     id: 2,
     title: 'Club B – Gana puntos sin gastar dinero',
-    image: require('@/assets/images/clubb.png'),
+    image: require('../../assets/images/clubb.png'),
     href: '/club-b',
   },
   {
     id: 3,
     title: '10 % OFF en productos ecológicos',
-    image: require('@/assets/images/offer-eco.png'),
+    image: require('../../assets/images/offer-eco.png'),
     href: '/promotions',
   },
 ];
@@ -108,7 +108,7 @@ function HomeScreen() {
     <BenefitBanner
       title="Beneficio del día"
       subtitle="10 % OFF en productos reciclables"
-      image={require('@/assets/images/beneficio-dia.png')}
+      image={require('../../assets/images/beneficio-dia.png')}
       onPress={() => router.push('/promotions')}
     />
     <PromoCarousel items={promoBanners} />

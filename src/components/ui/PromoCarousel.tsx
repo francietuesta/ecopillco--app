@@ -1,42 +1,55 @@
-import { View, StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { cardShadow, UI } from '@/constants/theme';
+
+export type PromoItem = {
+  id: number;
+  title: string;
+  image: any;
+  href?: string;
+};
 
 type Props = {
-  items: { id: number; title: string; image: any; href: string }[];
+  items: PromoItem[];
 };
 
 export const PromoCarousel = ({ items }: Props) => {
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.min(Math.max(width - 32, 240), 520);
+
+  if (!items.length) return null;
+
   return (
-    <View style={styles.wrapper}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={cardWidth + 12}
+      decelerationRate="fast"
+      contentContainerStyle={styles.row}
+    >
       {items.map((item) => (
-        <View key={item.id} style={styles.card}>
-          <Image source={item.image} style={styles.image} />
+        <View key={item.id} style={[styles.card, { width: cardWidth }]}>
+          <Image source={item.image} style={styles.image} resizeMode="cover" />
           <View style={styles.overlay}>
-            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
           </View>
         </View>
       ))}
-    </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  wrapper: {
-    height: 180,
-    marginHorizontal: 16,
-    marginTop: 8,
+  row: {
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   card: {
-    borderRadius: 12,
+    height: 170,
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#FFF',
-    ... {
-      shadowColor: '#0C3A23',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.07,
-      shadowRadius: 18,
-      elevation: 3,
-    },
+    backgroundColor: UI.tintStrong,
+    ...cardShadow,
   },
   image: {
     width: '100%',
@@ -44,16 +57,18 @@ const styles = StyleSheet.create({
   },
   overlay: {
     position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    borderRadius: 8,
-    padding: 8,
+    left: 10,
+    right: 10,
+    bottom: 10,
+    backgroundColor: 'rgba(5,94,47,0.78)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   title: {
-    color: '#FFF',
-    fontSize: 16,
+    color: '#FFFFFF',
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
   },
 });
