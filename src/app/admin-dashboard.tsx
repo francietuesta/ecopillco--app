@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
@@ -12,6 +12,7 @@ import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
+import { useSession } from '@/lib/session';
 import {
   fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
   summarizeFieldRecords, wasteLabel,
@@ -25,6 +26,7 @@ async function fetchUsers(): Promise<User[]> {
 }
 export default function AdminDashboardScreen() {
   const [tab, setTab] = useState('Monitoreo');
+  const { profile } = useSession();
   const team = useRemoteData(fetchUsers, []);
   const reportData = useRemoteData(fetchReports, []);
   const fieldData = useRemoteData(fetchFieldRecords, []);
@@ -45,6 +47,8 @@ export default function AdminDashboardScreen() {
     } catch { setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.'); }
     finally { setBusy(null); }
   };
+  // Solo una sesión administrativa activa puede ver el panel.
+  if (profile?.role !== 'administrativo') return <Redirect href="/login" />;
   // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
     return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
@@ -115,7 +119,7 @@ export default function AdminDashboardScreen() {
     </>}
     {tab === 'Equipo' && <>
       {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
-        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: 'UI.primaryDark' }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
+        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
         <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
       <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
     </>}
@@ -164,7 +168,7 @@ export default function AdminDashboardScreen() {
           <SectionTitle>Resumen por conductor</SectionTitle>
           {fieldSummary.byConductor.length ? fieldSummary.byConductor.map((driver) => <Card key={driver.id}>
             <View style={styles.person}>
-              <View style={styles.avatar}><Text type="subtitle" style={{ color: 'UI.primaryDark' }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
+              <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text type="smallBold">{driver.name || 'Conductor'}</Text>
                 <Text type="small" themeColor="textSecondary">{formatKg(driver.kg)} kg · {driver.count} registro(s)</Text>

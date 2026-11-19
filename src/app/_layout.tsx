@@ -17,7 +17,7 @@ export default function RootLayout() {
 }
 
 function SessionContent({ isDesktop }: { isDesktop: boolean }) {
-  const { profile, ready } = useSession();
+  const { profile } = useSession();
   return <SimulationProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}><Navigator isDesktop={isDesktop} /></SimulationProvider>;
 }
 
@@ -25,12 +25,16 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
   if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" /></View>;
 
-  // Si es escritorio (>= 1024px), redirigir cualquier ruta pública/vecino/conductor al dashboard administrativo
+  // Si es escritorio (>= 1024px), el único acceso posible es el panel administrativo
   if (isDesktop) {
     return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
-      <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
-      <Stack.Protected guard={profile?.role === 'administrativo'}><Stack.Screen name="admin-dashboard" /></Stack.Protected>
+      <Stack.Protected guard={profile?.role !== 'administrativo'}><Stack.Screen name="login" /></Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'administrativo'}>
+        <Stack.Screen name="admin-dashboard" />
+        <Stack.Screen name="field-registro" />
+        <Stack.Screen name="waste-typing" />
+      </Stack.Protected>
     </Stack>;
   }
 

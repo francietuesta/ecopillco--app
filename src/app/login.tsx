@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
-import { type Role, useSession } from '@/lib/session';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, type Role, useSession } from '@/lib/session';
 import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 
 type AuthMode = 'login' | 'register';
@@ -47,14 +47,11 @@ const roles: { id: Role; title: string; icon: string; detail: string }[] = [
   { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
 ];
 
-// Credenciales de administrador permitidas (solo escritorio)
-const ADMIN_CREDENTIALS = {
-  email: 'francietusta@gmail.com',
-  password: 'francie123#',
-};
+// Cuenta administrativa de demostración (solo escritorio)
+const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD}`;
 
 export default function LoginScreen() {
-  const { signIn } = useSession();
+  const { profile, signIn, signInAsAdmin } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
@@ -68,7 +65,11 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const registering = mode === 'register';
+  const registering = !isDesktop && mode === 'register';
+  // Cuando la sesión administrativa está lista, abrir el panel.
+  useEffect(() => {
+    if (isDesktop && profile?.role === 'administrativo') router.replace('/admin-dashboard');
+  }, [isDesktop, profile, router]);
   const changeMode = (next: AuthMode) => {
     if (loading) return;
     setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false);
@@ -77,33 +78,26 @@ export default function LoginScreen() {
   const submit = async () => {
     if (loading) return;
     setError(''); setSuccess('');
-    
-    // Verificar si son credenciales de admin para escritorio solo
-    const isAdminLogin = !registering && 
-      email.trim().toLowerCase() === ADMIN_CREDENTIALS.email && 
-      password === ADMIN_CREDENTIALS.password &&
-      isDesktop;
-    
-    // Si es login admin en escritorio, establecer sesión y navegar al dashboard
-    if (isAdminLogin) {
+
+    // Escritorio: único acceso permitido, el del administrador municipal.
+    if (isDesktop) {
+      if (!email.trim() || !password.trim()) {
+        setError('Ingresa tu correo y contraseña de administrador.');
+        return;
+      }
       setLoading(true);
       try {
-        // Guardar credenciales de admin en sessionStorage para persistencia
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('ecoPillcoUser', JSON.stringify({ id: 'admin-desktop-demo', role: 'administrativo', name: 'Administrador Francie' }));
-          sessionStorage.setItem('ecoPillcoRole', 'administrativo');
-        }
-        // Navegar directamente al dashboard de administrador
-        router.push('/admin-dashboard');
-        setSuccess('Inicio de sesión como administrador (computadora) exitoso.');
+        await signInAsAdmin(email, password);
+        setSuccess('Acceso concedido. Abriendo el panel municipal…');
       } catch (e) {
-        setError('No se pudo iniciar sesión.');
+        setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.');
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
       return;
     }
-    
-    // Lógica normal para roles no-admin o móvil
+
+    // Móvil: inicio de sesión y registro con Supabase.
     if (registering && !name.trim()) { setError('Ingresa tu nombre completo para crear tu cuenta.'); return; }
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
@@ -175,19 +169,21 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.sheet}>
-            <View accessibilityRole="tablist" style={styles.tabs}>
+            {!isDesktop && <View accessibilityRole="tablist" style={styles.tabs}>
               {([{ id: 'login', title: 'Iniciar Sesión' }, { id: 'register', title: 'Crear Cuenta' }] as const).map((tab) =>
                 <Pressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.id, disabled: loading }}
                   aria-selected={mode === tab.id} disabled={loading} onPress={() => changeMode(tab.id)}
                   style={[styles.tab, mode === tab.id && styles.tabSelected]}>
                   <Text type="smallBold" style={{ color: mode === tab.id ? '#FFFFFF' : UI.muted, textAlign: 'center', fontSize: 13 }}>{tab.title}</Text>
                 </Pressable>)}
-            </View>
+            </View>}
 
             <View style={{ gap: 5 }}>
-              <Text type="title">{registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
+              <Text type="title">{isDesktop ? 'Acceso administrador' : registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
               <Text type="small" themeColor="textSecondary">
-                {registering ? 'Únete a EcoPillco y ayuda a mantener Pillcomarca más limpia.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}
+                {isDesktop
+                  ? 'Solo personal municipal autorizado. El panel de administración se abre únicamente desde una computadora.'
+                  : registering ? 'Únete a EcoPillco y ayuda a mantener Pillcomarca más limpia.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}
               </Text>
             </View>
 
@@ -235,13 +231,14 @@ export default function LoginScreen() {
               onPress={() => void submit()} loading={loading} />
 
             {registering ? null : (
-              <Notice success>🛡️ Credenciales de administrador registradas: francietusta@gmail.com. Inicia sesión desde un navegador de computadora (desktop) para acceso completo.</Notice>
+              <Notice success>🛡️ {isDesktop ? ADMIN_HINT : 'Las cuentas administrativas solo pueden ingresar desde una computadora (desktop).'}</Notice>
             )}
 
             <Text type="small" style={styles.help}>
-              {registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' : isDesktop ? 
-                'Credenciales de administrador detectadas. Bienvenido al panel de escritorio.' : 
-                'Acceso solo desde computadora (desktop). Usa las credenciales: francietusta@gmail.com / francie123# en un navegador de escritorio.'}
+              {isDesktop
+                ? 'Este acceso es exclusivo del panel municipal de escritorio.'
+                : registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' :
+                  'Acceso administrativo solo desde computadora (desktop).'}
             </Text>
           </View>
 

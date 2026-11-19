@@ -1,12 +1,22 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 export type Role = 'ciudadano' | 'conductor' | 'administrativo';
 type Profile = { id: string; role: Role; name: string };
+
+// Cuenta administrativa de demostración para el panel de escritorio.
+// Se valida en el cliente, sin depender de Supabase Auth.
+export const ADMIN_EMAIL = 'francietusta@gmail.com';
+export const ADMIN_PASSWORD = 'francie123#';
+const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
+const ADMIN_PROFILE: Profile = { id: 'admin-local', role: 'administrativo', name: 'Administrador municipal' };
+
 const SessionContext = createContext<{
   profile: Profile | null; ready: boolean;
   signIn: (email: string, password: string, selectedRole?: Role) => Promise<void>;
+  signInAsAdmin: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
 
@@ -121,13 +131,26 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT' && active) setProfile(null);
     });
-    void supabase.auth.getSession().then(async ({ data, error }) => {
-      if (error) throw error;
-      if (data.session) {
-        const next = await loadProfile(data.session.user);
-        if (active) setProfile(next);
+    void (async () => {
+      try {
+        // La sesión administrativa local tiene prioridad sobre Supabase.
+        const stored = await AsyncStorage.getItem(ADMIN_STORAGE_KEY);
+        if (stored) {
+          if (active) setProfile(ADMIN_PROFILE);
+          return;
+        }
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session) {
+          const next = await loadProfile(data.session.user);
+          if (active) setProfile(next);
+        }
+      } catch {
+        if (active) setProfile(null);
+      } finally {
+        if (active) setReady(true);
       }
-    }).catch(() => { if (active) setProfile(null); }).finally(() => { if (active) setReady(true); });
+    })();
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
@@ -137,18 +160,31 @@ export function SessionProvider({ children }: PropsWithChildren) {
     try {
       const next = await loadProfile(data.user, selectedRole);
       if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+      await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       setProfile(next);
     } catch (error) {
       await supabase.auth.signOut();
       throw error;
     }
   };
+
+  const signInAsAdmin = async (email: string, password: string) => {
+    if (email.trim().toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+      throw new Error('Correo o contraseña de administrador incorrectos. Verifica los datos e inténtalo otra vez.');
+    }
+    // Evita mezclar una sesión de vecino con la sesión administrativa.
+    await supabase.auth.signOut().catch(() => undefined);
+    await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
+    setProfile(ADMIN_PROFILE);
+  };
+
   const signOut = async () => {
+    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
     const { error } = await supabase.auth.signOut();
-    if (error) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+    if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
     setProfile(null);
   };
-  return <SessionContext.Provider value={{ profile, ready, signIn, signOut }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ profile, ready, signIn, signInAsAdmin, signOut }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

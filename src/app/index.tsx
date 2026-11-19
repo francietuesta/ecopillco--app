@@ -22,12 +22,9 @@ export default function EntryScreen() {
   const { profile } = useSession();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
-  if (!profile) {
-    if (isDesktop) return <Redirect href="/admin-dashboard" />;
-    return <Redirect href="/login" />;
-  }
-  // En escritorio, todos los roles van directo al dashboard
-  if (isDesktop) return <Redirect href="/admin-dashboard" />;
+  if (!profile) return <Redirect href="/login" />;
+  // En escritorio el único destino posible es el panel administrativo.
+  if (isDesktop) return <Redirect href={profile.role === 'administrativo' ? '/admin-dashboard' : '/login'} />;
   if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
   if (profile.role === 'administrativo') return <Redirect href="/admin-dashboard" />;
   return <HomeScreen />;
