@@ -3,6 +3,8 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowD
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
+import { RouteProgramming } from '@/components/ui/route-programming';
+import { CampaignManager } from '@/components/ui/campaign-manager';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { type Report, routeStatus } from '@/lib/models';
@@ -38,6 +40,23 @@ export default function AdminDashboardScreen() {
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
   const isDesktop = dimensions.width >= 1024;
+  const pageCopy = tab === 'Programación'
+    ? {
+        badge: 'Rutas y horarios',
+        title: `Programa el distrito,${'\n'}turno por turno.`,
+        subtitle: 'Asigna rutas, cuadrillas y horarios que verán los conductores y el cronograma distrital.',
+      }
+    : tab === 'Campañas y Pop-ups'
+      ? {
+          badge: 'Publicidad y comunicación',
+          title: `Mensajes que llegan,${'\n'}justo a tiempo.`,
+          subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales para los vecinos.',
+        }
+      : {
+          badge: 'Centro de operaciones',
+          title: `Tu distrito,${'\n'}en un solo mapa.`,
+          subtitle: 'Monitorea las rutas de prueba y atiende reportes reales de la comunidad.',
+        };
   const dispatch = async (report: Report) => {
     setBusy(report.id); setError('');
     try {
@@ -75,7 +94,7 @@ export default function AdminDashboardScreen() {
           </View>
         </View>
         <Text style={styles.sidebarTitle}>MENÚ</Text>
-        {([['Monitoreo', '◎'], ['Reportes', '⚑'], ['Registros', '▤'], ['Equipo', '◍']] as const).map(([item, icon]) =>
+        {([['Monitoreo', '◎'], ['Programación', '🗓'], ['Reportes', '⚑'], ['Registros', '▤'], ['Campañas y Pop-ups', '📣'], ['Equipo', '◍']] as const).map(([item, icon]) =>
           <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: tab === item }}
             onPress={() => setTab(item)}
             style={({ pressed }) => [styles.navItem, tab === item && styles.navItemActive, pressed && { opacity: 0.85 }]}>
@@ -88,7 +107,11 @@ export default function AdminDashboardScreen() {
         </View>
       </ScrollView>
       <ScrollView style={styles.mainContent} contentContainerStyle={styles.mainContentInner} showsVerticalScrollIndicator={false}>
-    <View style={{ gap: 8 }}><Badge tone="green" dot>Centro de operaciones</Badge><Text type="title">Tu distrito,{ '\n' }en un solo mapa.</Text><Text type="small" themeColor="textSecondary">Monitorea las rutas de prueba y atiende reportes reales de la comunidad.</Text></View>
+    <View style={{ gap: 8 }}>
+      <Badge tone="green" dot>{pageCopy.badge}</Badge>
+      <Text type="title">{pageCopy.title}</Text>
+      <Text type="small" themeColor="textSecondary">{pageCopy.subtitle}</Text>
+    </View>
     {error ? <Notice error>{error}</Notice> : null}
     {tab === 'Monitoreo' && <>
       <FleetMap reports={reports} />
@@ -117,6 +140,8 @@ export default function AdminDashboardScreen() {
       <Notice>Las tres rutas y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
       <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
     </>}
+    {tab === 'Programación' && <RouteProgramming />}
+    {tab === 'Campañas y Pop-ups' && <CampaignManager />}
     {tab === 'Equipo' && <>
       {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
         team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :

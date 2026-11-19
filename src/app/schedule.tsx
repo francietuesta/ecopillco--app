@@ -1,69 +1,144 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
-import { DEMO_ROUTES } from '@/lib/georeferencing';
+import {
+  DAYS, SERVICE_TYPES, ZONES,
+  daysLabel, loadAssignments, locationLabel, matchesFilters, routeMeta, serviceIcon, serviceShort,
+  shiftLabel, timeRange, todayDay,
+  type AssignmentSource, type RouteAssignment,
+} from '@/lib/route-assignments';
+
+const ALL_DAYS = 'Todos';
+const ALL_SERVICES = 'Todos';
 
 export default function ScheduleScreen() {
-  const [route, setRoute] = useState('Todas');
-  const visible = DEMO_ROUTES.filter((item) => route === 'Todas' || item.name === route);
-  return <AppScreen title="Horarios de recojo" subtitle="Encuentra el horario de tu zona">
-    <Notice>Horarios simulados del Módulo 1. No son un cronograma oficial de la municipalidad.</Notice>
-    <SectionTitle>Elige tu ruta</SectionTitle>
-    <Chips values={['Todas', ...DEMO_ROUTES.map((item) => item.name)]} value={route} onChange={setRoute} />
+  const [assignments, setAssignments] = useState<RouteAssignment[]>([]);
+  const [source, setSource] = useState<AssignmentSource>('demo');
+  const [loading, setLoading] = useState(true);
+  const [zone, setZone] = useState('Todas');
+  const [day, setDay] = useState(ALL_DAYS);
+  const [service, setService] = useState(ALL_SERVICES);
 
-    {visible.length ? visible.map((item) => <Card key={item.id}>
-      <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: `${item.color}18` }]}>
-          <Text style={styles.iconText}>🗓️</Text>
+  useEffect(() => {
+    let active = true;
+    void loadAssignments()
+      .then((result) => {
+        if (!active) return;
+        setAssignments(result.assignments);
+        setSource(result.source);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const today = todayDay();
+  const visible = assignments.filter((item) => item.active && matchesFilters(item, { zone, day, service }));
+
+  return <AppScreen title="Cronograma distrital" subtitle="Pillcomarca · días y horarios de recojo">
+    <Notice>
+      Cronograma de referencia del servicio municipal. Ante feriados, campañas o cambios de último minuto,
+      revisa los avisos oficiales de la Municipalidad Distrital de Pillcomarca.
+    </Notice>
+
+    <SectionTitle action={<Badge tone="green" dot>{loading ? 'Cargando' : `${visible.length} ruta(s)`}</Badge>}>
+      Filtra tu zona
+    </SectionTitle>
+    <Card style={styles.filters}>
+      <View style={styles.filterGroup}>
+        <Text type="smallBold" style={styles.filterLabel}>Zona o sector</Text>
+        <Chips values={['Todas', ...ZONES]} value={zone} onChange={setZone} />
+      </View>
+      <View style={styles.filterGroup}>
+        <Text type="smallBold" style={styles.filterLabel}>Día de la semana</Text>
+        <Chips values={[ALL_DAYS, ...DAYS.map((item) => item.short)]} value={day} onChange={setDay} />
+      </View>
+      <View style={styles.filterGroup}>
+        <Text type="smallBold" style={styles.filterLabel}>Tipo de servicio</Text>
+        <Chips values={[ALL_SERVICES, ...SERVICE_TYPES.map((item) => item.short)]} value={service} onChange={setService} />
+      </View>
+    </Card>
+
+    <SectionTitle>Días y horas de paso</SectionTitle>
+
+    {loading ? <ActivityIndicator color={UI.primary} /> : visible.length ? visible.map((item) => {
+      const meta = routeMeta(item.routeId);
+      const highlight = day === ALL_DAYS ? today : DAYS.find((value) => value.short === day)?.id;
+      return <Card key={item.id} style={[styles.card, { borderLeftColor: meta.color }]}>
+        <View style={styles.head}>
+          <View style={[styles.icon, { backgroundColor: `${meta.color}16` }]}>
+            <Text style={styles.iconText}>{serviceIcon(item.service)}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text type="subtitle" style={styles.routeName}>{item.routeName}</Text>
+            <Text type="small" themeColor="textSecondary">{locationLabel(item)}</Text>
+          </View>
+          <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text type="subtitle">{item.name}</Text>
-          <Text type="small" themeColor="textSecondary">{item.sector}</Text>
+
+        <View style={styles.timeRow}>
+          <Text style={styles.timeIcon}>🕒</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text type="smallBold">{timeRange(item)}</Text>
+            <Text type="small" themeColor="textSecondary">Turno {shiftLabel(item.shift).toLowerCase()} · Unidad {item.truck}</Text>
+          </View>
+          {item.days.includes(today) ? <Badge tone="green" dot>Pasa hoy</Badge> : null}
         </View>
-        <View style={[styles.colorDot, { backgroundColor: item.color }]} />
-      </View>
 
-      <View style={styles.scheduleRow}>
-        <Text style={styles.clock}>🕒</Text>
-        <View style={{ flex: 1 }}>
-          <Text type="smallBold">{item.schedule}</Text>
-          <Text type="small" themeColor="textSecondary">Horario de paso aproximado</Text>
+        <View style={styles.days}>
+          {DAYS.map((value) => {
+            const on = item.days.includes(value.id);
+            return <View key={value.id} style={[styles.dayPill, on && styles.dayPillOn, on && value.id === highlight && styles.dayPillHighlight]}>
+              <Text style={[styles.dayText, on && styles.dayTextOn]}>{value.short}</Text>
+            </View>;
+          })}
         </View>
-        <Badge tone="gray">{item.truck}</Badge>
-      </View>
+        <Text type="small" themeColor="textSecondary">{daysLabel(item.days)}</Text>
 
-      <View style={styles.days}>
-        {item.days.split('·').map((day) => <View key={day} style={styles.dayPill}>
-          <Text style={styles.dayText}>{day.trim()}</Text>
-        </View>)}
-      </View>
+        <View style={styles.footRow}>
+          <Text style={styles.footIcon}>👷</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text type="smallBold">{item.crew || 'Cuadrilla municipal'}</Text>
+            <Text type="small" themeColor="textSecondary">{item.driverName ? `Conductor: ${item.driverName}` : 'Conductor por asignar'}</Text>
+          </View>
+        </View>
 
-      <View style={styles.streetRow}>
-        <Text style={styles.streetIcon}>📍</Text>
-        <Text type="small" themeColor="textSecondary" style={{ flex: 1 }}>{item.streets}</Text>
-      </View>
-      <Badge tone="gray" dot>Recolección simulada</Badge>
-    </Card>) : <EmptyState title="Sin rutas para este filtro" description="Elige otra ruta o muestra todas para ver el cronograma completo." />}
+        {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
+      </Card>;
+    }) : <EmptyState icon="🗓️" title="Sin recojo para este filtro"
+      description="Prueba con otra zona, otro día o el servicio de recolección general." />}
 
     <Text type="small" themeColor="textSecondary" style={styles.footnote}>
-      Cronograma de referencia. Revisa los avisos municipales ante feriados o cambios del servicio.
+      {source === 'supabase'
+        ? 'Cronograma leído desde Supabase y actualizado por la municipalidad.'
+        : 'Cronograma de demostración guardado en este dispositivo. Se sincronizará cuando se aplique la migración del Módulo 3.'}
     </Text>
   </AppScreen>;
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  filters: { gap: 14 },
+  filterGroup: { gap: 7 },
+  filterLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+
+  card: { gap: 11, borderLeftWidth: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  icon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   iconText: { fontSize: 22, lineHeight: 28 },
-  colorDot: { width: 10, height: 10, borderRadius: 5 },
-  scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: UI.tint, borderRadius: 16, padding: 12 },
-  clock: { fontSize: 20, lineHeight: 26 },
+  routeName: { fontSize: 19, lineHeight: 25 },
+
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.tint, borderRadius: 16, padding: 12 },
+  timeIcon: { fontSize: 20, lineHeight: 26 },
+
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  dayPill: { backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  dayText: { color: '#3F5C4C', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
-  streetRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  streetIcon: { fontSize: 14, lineHeight: 20 },
+  dayPill: { minWidth: 38, alignItems: 'center', backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
+  dayPillOn: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
+  dayPillHighlight: { borderColor: UI.primary, borderWidth: 1.5 },
+  dayText: { color: '#93A89B', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  dayTextOn: { color: UI.primaryDark },
+
+  footRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  footIcon: { fontSize: 17, lineHeight: 23 },
   footnote: { textAlign: 'center', fontSize: 11, lineHeight: 16, paddingHorizontal: 8 },
 });

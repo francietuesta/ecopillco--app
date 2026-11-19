@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
 import { WeighingControl } from '@/components/weighing-control';
+import { AssignedTaskCard } from '@/components/ui/assigned-task-card';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
@@ -55,6 +56,7 @@ export default function CollectorRouteScreen() {
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
 
   return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false} action={<SessionAction />}>
+    <AssignedTaskCard />
     <Card style={styles.routeCard}>
       <View style={styles.routeHead}>
         <View style={[styles.routeIcon, { backgroundColor: `${route.color}18` }]}>

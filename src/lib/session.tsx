@@ -7,7 +7,9 @@ export type Role = 'ciudadano' | 'conductor' | 'administrativo';
 type Profile = { id: string; role: Role; name: string };
 
 // Cuenta administrativa de demostración para el panel de escritorio.
-// Se valida en el cliente, sin depender de Supabase Auth.
+// Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
+// un JWT real y RLS lo permita). Si la cuenta aún no existe, se usa este acceso
+// local de respaldo, que guarda los cambios solo en el dispositivo.
 export const ADMIN_EMAIL = 'francietusta@gmail.com';
 export const ADMIN_PASSWORD = 'francie123#';
 const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
@@ -123,6 +125,36 @@ async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
   return { id: user.id, role, name: data.nombre || 'Vecino' };
 }
 
+type AdminSignInResult =
+  | { profile: Profile }
+  | { roleError: string }
+  | { authError: unknown };
+
+/**
+ * Real Supabase sign-in for the desktop panel. Only accounts whose `usuarios.rol`
+ * is administrative are accepted. A valid Auth session is what allows Module 3
+ * writes to pass RLS.
+ */
+async function signInRemoteAdmin(email: string, password: string): Promise<AdminSignInResult> {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user) return { authError: error };
+    try {
+      const profile = await loadProfile(data.user);
+      if (profile.role !== 'administrativo') {
+        await supabase.auth.signOut().catch(() => undefined);
+        return { roleError: 'Esta cuenta existe, pero no tiene rol administrativo. La municipalidad debe asignarle el rol administrativo en la tabla usuarios para entrar al panel.' };
+      }
+      return { profile };
+    } catch (profileError) {
+      await supabase.auth.signOut().catch(() => undefined);
+      return { roleError: profileError instanceof Error ? profileError.message : PROFILE_ERROR };
+    }
+  } catch (error) {
+    return { authError: error };
+  }
+}
+
 export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
@@ -133,18 +165,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
     });
     void (async () => {
       try {
-        // La sesión administrativa local tiene prioridad sobre Supabase.
-        const stored = await AsyncStorage.getItem(ADMIN_STORAGE_KEY);
-        if (stored) {
-          if (active) setProfile(ADMIN_PROFILE);
-          return;
-        }
+        // Una sesión real de Supabase tiene prioridad: es la que permite
+        // escribir las asignaciones del Módulo 3 con RLS.
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
         if (data.session) {
           const next = await loadProfile(data.session.user);
           if (active) setProfile(next);
+          return;
         }
+        // Respaldo local de demostración (sin JWT).
+        const stored = await AsyncStorage.getItem(ADMIN_STORAGE_KEY);
+        if (stored && active) setProfile(ADMIN_PROFILE);
       } catch {
         if (active) setProfile(null);
       } finally {
@@ -169,10 +201,24 @@ export function SessionProvider({ children }: PropsWithChildren) {
   };
 
   const signInAsAdmin = async (email: string, password: string) => {
-    if (email.trim().toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+    const cleanEmail = email.trim().toLowerCase();
+    const demoCredentials = cleanEmail === ADMIN_EMAIL && password === ADMIN_PASSWORD;
+
+    // 1) Cuenta real de Supabase: crea un JWT para el panel y el Módulo 3.
+    const remote = await signInRemoteAdmin(cleanEmail, password);
+    if ('profile' in remote) {
+      await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
+      setProfile(remote.profile);
+      return;
+    }
+    if ('roleError' in remote) throw new Error(remote.roleError);
+
+    // 2) Respaldo local de demostración, solo con las credenciales configuradas.
+    if (!demoCredentials) {
+      const error = remote.authError as { code?: string; status?: number; message?: string; name?: string } | null;
+      if (error) throw new Error(signInError(error));
       throw new Error('Correo o contraseña de administrador incorrectos. Verifica los datos e inténtalo otra vez.');
     }
-    // Evita mezclar una sesión de vecino con la sesión administrativa.
     await supabase.auth.signOut().catch(() => undefined);
     await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
     setProfile(ADMIN_PROFILE);

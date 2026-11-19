@@ -236,7 +236,7 @@ export default function LoginScreen() {
 
             <Text type="small" style={styles.help}>
               {isDesktop
-                ? 'Este acceso es exclusivo del panel municipal de escritorio.'
+                ? 'Acceso exclusivo del panel municipal. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
                 : registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' :
                   'Acceso administrativo solo desde computadora (desktop).'}
             </Text>

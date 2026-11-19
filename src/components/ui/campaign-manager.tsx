@@ -1,0 +1,443 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ThemedText as Text } from '@/components/themed-text';
+import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
+import { useSession } from '@/lib/session';
+import {
+  CAMPAIGN_FREQUENCIES, CAMPAIGN_TYPES, CAMPAIGN_UI,
+  addDaysToStamp, campaignDateRange, campaignDateStamp, campaignStatus, campaignStatusMeta,
+  campaignTypeMeta, deleteCampaign, draftFromCampaign, emptyCampaignDraft, frequencyLabel,
+  loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner, validateCampaignDraft,
+  type Campaign, type CampaignDraft, type CampaignSource, type CampaignStatus,
+} from '@/lib/campaigns';
+
+type CampaignFilter = CampaignStatus | 'todas';
+
+const FILTERS: { id: CampaignFilter; label: string }[] = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'activa', label: 'Activas' },
+  { id: 'programada', label: 'Programadas' },
+  { id: 'vencida', label: 'Vencidas' },
+  { id: 'desactivada', label: 'Desactivadas' },
+];
+
+/**
+ * Administrator panel for Module 4: create, edit, activate/deactivate and
+ * delete popup campaigns, including their banner, frequency and date range.
+ */
+export function CampaignManager() {
+  const { profile } = useSession();
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [source, setSource] = useState<CampaignSource>('demo');
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<CampaignFilter>('todas');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<CampaignDraft>(emptyCampaignDraft);
+  const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void loadCampaigns()
+      .then((result) => {
+        if (!active) return;
+        setCampaigns(result.campaigns);
+        setSource(result.source);
+      })
+      .catch(() => { if (active) setError('No pudimos cargar las campañas. Inténtalo otra vez.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const patch = (values: Partial<CampaignDraft>) => setDraft((current) => ({ ...current, ...values }));
+
+  const openCreate = () => {
+    setDraft(emptyCampaignDraft());
+    setError('');
+    setNotice('');
+    setEditing(true);
+  };
+
+  const openEdit = (campaign: Campaign) => {
+    setDraft(draftFromCampaign(campaign));
+    setError('');
+    setNotice('');
+    setEditing(true);
+  };
+
+  const pickBanner = async () => {
+    if (picking || saving) return;
+    setPicking(true);
+    setError('');
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) throw new Error('Permite el acceso a tus fotos para elegir el banner de la campaña.');
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        quality: 0.7, allowsEditing: true, aspect: [16, 9], mediaTypes: ['images'],
+      });
+      if (!result.canceled && result.assets?.[0]) patch({ imageUrl: result.assets[0].uri });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos abrir la galería de imágenes.');
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const submit = async () => {
+    if (saving || picking) return;
+    const problem = validateCampaignDraft(draft);
+    if (problem) { setError(problem); return; }
+    setSaving(true); setError(''); setNotice('');
+    try {
+      let imageUrl = draft.imageUrl?.trim() || null;
+      let imageNote = '';
+      if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+        const uploaded = await uploadCampaignBanner(imageUrl, profile?.id || 'admin');
+        if (uploaded) imageUrl = uploaded;
+        else imageNote = ' La imagen quedó solo en este dispositivo; aplica el bucket campanas para sincronizarla.';
+      }
+      const result = await saveCampaign({ ...draft, imageUrl });
+      setCampaigns((list) => sortCampaigns([
+        result.campaign,
+        ...list.filter((item) => item.id !== result.campaign.id),
+      ]));
+      setEditing(false);
+      setSource(result.synced ? 'supabase' : 'local');
+      setNotice(result.synced
+        ? `Campaña "${result.campaign.title}" guardada y sincronizada con Supabase.`
+        : `Campaña "${result.campaign.title}" guardada en este dispositivo. Aplica la migración del Módulo 4 para sincronizarla con Supabase.${imageNote}`);
+    } catch {
+      setError('No pudimos guardar la campaña. Inténtalo otra vez.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changeActive = async (campaign: Campaign, active: boolean) => {
+    if (busy) return;
+    setBusy(campaign.id); setError(''); setNotice('');
+    try {
+      const result = await saveCampaign({ ...draftFromCampaign(campaign), active });
+      setCampaigns((list) => sortCampaigns([
+        result.campaign,
+        ...list.filter((item) => item.id !== result.campaign.id),
+      ]));
+      setSource(result.synced ? 'supabase' : 'local');
+      setNotice(result.synced
+        ? `Campaña ${active ? 'activada' : 'desactivada'} en Supabase.`
+        : `Campaña ${active ? 'activada' : 'desactivada'} en este dispositivo. Se sincronizará cuando la sesión tenga permisos administrativos.`);
+    } catch {
+      setError('No pudimos cambiar el estado de la campaña.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setDeleting(id); setError(''); setNotice('');
+    try {
+      const result = await deleteCampaign(id);
+      setCampaigns((list) => list.filter((item) => item.id !== id));
+      setConfirmId(null);
+      setSource(result.synced ? 'supabase' : 'local');
+      setNotice(result.synced
+        ? 'Campaña eliminada de este dispositivo y de Supabase.'
+        : 'Campaña eliminada de este dispositivo. La copia remota se borrará cuando la sesión tenga permisos de administrador en Supabase.');
+    } catch {
+      setError('No pudimos eliminar la campaña. Inténtalo otra vez.');
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  const visible = campaigns.filter((item) => filter === 'todas' || campaignStatus(item) === filter);
+  const counts = {
+    actividad: campaigns.filter((item) => campaignStatus(item) === 'activa').length,
+    programadas: campaigns.filter((item) => campaignStatus(item) === 'programada').length,
+    vencidas: campaigns.filter((item) => campaignStatus(item) === 'vencida').length,
+    desactivadas: campaigns.filter((item) => campaignStatus(item) === 'desactivada').length,
+  };
+  const selectedType = CAMPAIGN_TYPES.find((item) => item.id === draft.type) ?? CAMPAIGN_TYPES[0];
+  const selectedFrequency = CAMPAIGN_FREQUENCIES.find((item) => item.id === draft.frequency) ?? CAMPAIGN_FREQUENCIES[0];
+  const localImage = !!draft.imageUrl && !/^https?:\/\//i.test(draft.imageUrl);
+
+  return <View style={styles.wrap}>
+    <View style={styles.titleRow}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Badge tone="green" dot>Módulo 4 · Publicidad y comunicación</Badge>
+        <Text type="subtitle">Campañas y Pop-ups</Text>
+        <Text type="small" themeColor="textSecondary">
+          Crea mensajes emergentes para informar, educar o promocionar iniciativas del distrito.
+        </Text>
+      </View>
+      <AppButton compact icon="＋" title="Nueva campaña" color={CAMPAIGN_UI.primary} onPress={openCreate} />
+    </View>
+
+    {notice ? <Notice success>{notice}</Notice> : null}
+    {error && !editing ? <Notice error>{error}</Notice> : null}
+    {source === 'demo'
+      ? <Notice>Estás viendo campañas de demostración. Aplica la migración del Módulo 4 para leer y escribir en Supabase.</Notice>
+      : source === 'local'
+        ? <Notice>Los cambios se guardan en este dispositivo. Para publicarlos al instante en Supabase, inicia sesión con una cuenta administrativa real y aplica la migración del Módulo 4.</Notice>
+        : <Notice success>Conectado a Supabase: las campañas activas se publican en los dispositivos de los ciudadanos.</Notice>}
+
+    <View style={styles.stats}>
+      <Stat value={counts.actividad} label="campañas activas" icon="🟢" />
+      <Stat value={counts.programadas} label="programadas" icon="🗓️" />
+      <Stat value={counts.vencidas + counts.desactivadas} label="vencidas o pausadas" icon="⏸️" />
+    </View>
+
+    <SectionTitle action={<Badge tone="gray">{visible.length} campaña(s)</Badge>}>Campañas creadas</SectionTitle>
+    <Chips values={FILTERS.map((item) => item.label)} value={FILTERS.find((item) => item.id === filter)?.label ?? 'Todas'}
+      onChange={(label) => setFilter(FILTERS.find((item) => item.label === label)?.id ?? 'todas')} />
+
+    {loading ? <ActivityIndicator color={CAMPAIGN_UI.primary} /> : visible.length ? visible.map((campaign) => {
+      const type = campaignTypeMeta(campaign.type);
+      const status = campaignStatus(campaign);
+      const statusMeta = campaignStatusMeta(status);
+      return <Card key={campaign.id} style={styles.campaignCard}>
+        <View style={styles.cardHead}>
+          <View style={[styles.typeIcon, { backgroundColor: type.tint }]}>
+            <Text style={styles.typeEmoji}>{type.icon}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+            <View style={styles.badges}>
+              <Badge tone={type.tone}>{type.label}</Badge>
+              <Badge tone={statusMeta.tone} dot={status === 'activa'}>{statusMeta.label}</Badge>
+            </View>
+            <Text style={styles.cardTitle} numberOfLines={2}>{campaign.title}</Text>
+          </View>
+          {campaign.imageUrl ? <Image source={{ uri: campaign.imageUrl }} style={styles.thumbnail}
+            accessibilityLabel="Banner de la campaña" resizeMode="cover" /> : null}
+        </View>
+
+        <Text style={styles.cardContent} numberOfLines={3}>{campaign.content}</Text>
+
+        <View style={styles.metaBox}>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaIcon}>🗓️</Text>
+            <Text style={styles.metaText}>{campaignDateRange(campaign)}</Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaIcon}>🔔</Text>
+            <Text style={styles.metaText}>{frequencyLabel(campaign.frequency)}</Text>
+          </View>
+          {campaign.ctaLabel ? <View style={styles.metaRow}>
+            <Text style={styles.metaIcon}>🔗</Text>
+            <Text style={styles.metaText} numberOfLines={1}>
+              {campaign.ctaLabel}{campaign.ctaUrl ? ` · ${campaign.ctaUrl}` : ' · botón de cierre'}
+            </Text>
+          </View> : null}
+        </View>
+
+        <View style={styles.actionRow}>
+          <AppButton compact variant={campaign.active ? 'secondary' : 'primary'}
+            color={campaign.active ? undefined : CAMPAIGN_UI.primary}
+            title={campaign.active ? 'Desactivar' : 'Activar'}
+            loading={busy === campaign.id} disabled={!!deleting || (!!busy && busy !== campaign.id)}
+            onPress={() => void changeActive(campaign, !campaign.active)} />
+          <AppButton compact variant="secondary" title="Editar" disabled={!!busy || !!deleting} onPress={() => openEdit(campaign)} />
+          <AppButton compact variant="danger" title="Eliminar" loading={deleting === campaign.id}
+            disabled={!!busy || (!!deleting && deleting !== campaign.id)} onPress={() => setConfirmId(campaign.id)} />
+        </View>
+
+        {confirmId === campaign.id ? <View style={styles.confirmBox}>
+          <Text type="small" style={{ flex: 1 }}>¿Eliminar esta campaña? Dejará de mostrarse a los ciudadanos.</Text>
+          <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === campaign.id}
+            onPress={() => void remove(campaign.id)} />
+          <AppButton compact variant="secondary" title="Cancelar" disabled={deleting === campaign.id}
+            onPress={() => setConfirmId(null)} />
+        </View> : null}
+      </Card>;
+    }) : <EmptyState icon="📣" title="Sin campañas en esta vista"
+      description="Crea una nueva campaña o cambia el filtro para revisar las existentes." />}
+
+    <Modal visible={editing} animationType="slide" presentationStyle="pageSheet"
+      onRequestClose={() => { if (!saving) setEditing(false); }}>
+      <SafeAreaView style={styles.modalScreen} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.modalHead}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Badge tone="green" dot>Módulo 4</Badge>
+              <Text type="title">{draft.id ? 'Editar campaña' : 'Nueva campaña'}</Text>
+              <Text type="small" themeColor="textSecondary">
+                Define el mensaje, su vigencia y la frecuencia con la que verán el pop-up los ciudadanos.
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cerrar formulario" disabled={saving}
+              onPress={() => setEditing(false)} style={styles.closeButton}>
+              <Text style={styles.closeIcon}>✕</Text>
+            </Pressable>
+          </View>
+
+          {error ? <Notice error>{error}</Notice> : null}
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Título del mensaje</Text>
+            <Field icon="✏️" placeholder="Ej. Nueva ruta de reciclaje en tu zona" maxLength={160}
+              value={draft.title} onChangeText={(title) => patch({ title })} editable={!saving} />
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Contenido / descripción breve</Text>
+            <Field multiline icon="📝" placeholder="Escribe el mensaje que verá el ciudadano…" maxLength={1200}
+              value={draft.content} onChangeText={(content) => patch({ content })} editable={!saving} />
+            <Text type="small" style={styles.hint}>Máximo 1200 caracteres. Usa un lenguaje claro y cercano.</Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Tipo de campaña</Text>
+            <Chips values={CAMPAIGN_TYPES.map((item) => item.label)} value={selectedType.label}
+              onChange={(label) => {
+                const match = CAMPAIGN_TYPES.find((item) => item.label === label);
+                if (match) patch({ type: match.id });
+              }} />
+            <Text type="small" style={styles.hint}>{selectedType.detail}</Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Imagen o banner promocional (opcional)</Text>
+            {draft.imageUrl ? <Image source={{ uri: draft.imageUrl }} style={styles.preview}
+              accessibilityLabel="Vista previa del banner" resizeMode="cover" /> :
+              <View style={styles.previewEmpty}>
+                <Text style={styles.previewIcon}>🖼️</Text>
+                <Text type="small" style={{ color: CAMPAIGN_UI.muted }}>Sin imagen seleccionada</Text>
+              </View>}
+            <View style={styles.imageActions}>
+              <AppButton compact variant="secondary" title={picking ? 'Abriendo galería…' : 'Elegir imagen'}
+                loading={picking} disabled={saving} onPress={() => void pickBanner()} />
+              {draft.imageUrl ? <AppButton compact variant="secondary" title="Quitar imagen"
+                disabled={saving || picking} onPress={() => patch({ imageUrl: null })} /> : null}
+            </View>
+            <Field icon="🔗" placeholder="https://… (opcional)" autoCapitalize="none" autoCorrect={false}
+              value={draft.imageUrl && /^https?:\/\//i.test(draft.imageUrl) ? draft.imageUrl : ''}
+              onChangeText={(value) => patch({ imageUrl: value.trim() || null })} editable={!saving} />
+            <Text type="small" style={styles.hint}>
+              {localImage
+                ? 'Imagen seleccionada desde este dispositivo. Se intentará subir al bucket campanas al guardar.'
+                : 'Sube un banner 16:9 o pega una URL pública de imagen.'}
+            </Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Frecuencia de aparición</Text>
+            <Chips values={CAMPAIGN_FREQUENCIES.map((item) => item.label)} value={selectedFrequency.label}
+              onChange={(label) => {
+                const match = CAMPAIGN_FREQUENCIES.find((item) => item.label === label);
+                if (match) patch({ frequency: match.id });
+              }} />
+            <Text type="small" style={styles.hint}>{selectedFrequency.hint}</Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Vigencia por fechas</Text>
+            <View style={styles.dateRow}>
+              <View style={styles.dateField}>
+                <Field label="Fecha de inicio" icon="📅" placeholder="AAAA-MM-DD" maxLength={10}
+                  autoCapitalize="none" value={draft.startDate}
+                  onChangeText={(value) => patch({ startDate: value.trim() })} editable={!saving} />
+              </View>
+              <View style={styles.dateField}>
+                <Field label="Fecha de fin" icon="🏁" placeholder="AAAA-MM-DD" maxLength={10}
+                  autoCapitalize="none" value={draft.endDate}
+                  onChangeText={(value) => patch({ endDate: value.trim() })} editable={!saving} />
+              </View>
+            </View>
+            <Text type="small" style={styles.hint}>Usa el formato AAAA-MM-DD. La fecha de fin incluye todo el día.</Text>
+            <Chips values={['Hoy', '7 días', '30 días', '90 días']} value=""
+              onChange={(value) => patch({
+                endDate: value === 'Hoy' ? campaignDateStamp() : addDaysToStamp(Number.parseInt(value, 10)),
+              })} />
+            <Text type="small" style={styles.hint}>Atajos para la fecha de fin.</Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Botón de acción (opcional)</Text>
+            <Field label="Texto del botón" icon="🔘" placeholder='Ej. Ver más' maxLength={60}
+              value={draft.ctaLabel} onChangeText={(ctaLabel) => patch({ ctaLabel })} editable={!saving} />
+            <Field label="Enlace del botón" icon="↗" placeholder="https://… o /schedule"
+              autoCapitalize="none" autoCorrect={false} value={draft.ctaUrl}
+              onChangeText={(ctaUrl) => patch({ ctaUrl })} editable={!saving} />
+            <Text type="small" style={styles.hint}>
+              Si no agregas botón, el pop-up mostrará “Entendido”. Puedes usar solo el texto para un botón de cierre; los enlaces internos deben empezar con “/”.
+            </Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Estado de la campaña</Text>
+            <Chips values={['Activa', 'Inactiva']} value={draft.active ? 'Activa' : 'Inactiva'}
+              onChange={(value) => patch({ active: value === 'Activa' })} />
+          </View>
+        </ScrollView>
+
+        <View style={styles.modalFooter}>
+          <AppButton color={CAMPAIGN_UI.primary} title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Crear campaña'}
+            loading={saving} disabled={picking} onPress={() => void submit()} />
+          <AppButton variant="secondary" title="Cancelar" disabled={saving} onPress={() => setEditing(false)} />
+        </View>
+      </SafeAreaView>
+    </Modal>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+
+  campaignCard: {
+    gap: 12, borderRadius: 16, backgroundColor: CAMPAIGN_UI.surface,
+    borderColor: CAMPAIGN_UI.border,
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  typeIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  typeEmoji: { fontSize: 22, lineHeight: 28 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  cardTitle: { color: CAMPAIGN_UI.ink, fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.3 },
+  thumbnail: { width: 66, height: 66, borderRadius: 12, backgroundColor: '#E5E7EB' },
+  cardContent: { color: '#374151', fontSize: 13.5, lineHeight: 20 },
+  metaBox: { backgroundColor: CAMPAIGN_UI.background, borderRadius: 12, padding: 11, gap: 6 },
+  metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  metaIcon: { fontSize: 13, lineHeight: 19 },
+  metaText: { flex: 1, color: CAMPAIGN_UI.muted, fontSize: 11.5, lineHeight: 17, fontWeight: '600' },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  confirmBox: {
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8,
+    backgroundColor: CAMPAIGN_UI.dangerTint, borderRadius: 12, padding: 10,
+  },
+
+  modalScreen: { flex: 1, backgroundColor: CAMPAIGN_UI.background },
+  modalContent: { padding: 18, paddingBottom: 28, gap: 18 },
+  modalHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  closeButton: {
+    width: 42, height: 42, borderRadius: 21, backgroundColor: CAMPAIGN_UI.surface,
+    borderWidth: 1, borderColor: CAMPAIGN_UI.border, alignItems: 'center', justifyContent: 'center',
+  },
+  closeIcon: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: CAMPAIGN_UI.muted },
+  formGroup: { gap: 9 },
+  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  hint: { color: CAMPAIGN_UI.muted, fontSize: 11.5, lineHeight: 16 },
+  preview: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: '#E5E7EB' },
+  previewEmpty: {
+    width: '100%', aspectRatio: 16 / 9, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
+    borderColor: CAMPAIGN_UI.border, backgroundColor: CAMPAIGN_UI.surface,
+    alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
+  previewIcon: { fontSize: 26, lineHeight: 32 },
+  imageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dateRow: { flexDirection: 'row', gap: 10 },
+  dateField: { flex: 1, minWidth: 0 },
+  modalFooter: {
+    padding: 16, paddingTop: 10, gap: 8, borderTopWidth: 1,
+    borderTopColor: CAMPAIGN_UI.border, backgroundColor: CAMPAIGN_UI.surface,
+  },
+});

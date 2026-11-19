@@ -3,6 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { useSession } from '@/lib/session';
@@ -12,7 +13,7 @@ import { DEMO_ROUTES, stopArrival, vehicleOutside, vehiclePosition } from '@/lib
 import { useSimulation } from '@/lib/simulation';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
-  { title: 'Horarios', detail: 'Planifica tu día', icon: '🗓️', href: '/schedule' },
+  { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
   { title: 'Reportar', detail: 'Cuidemos tu zona', icon: '📍', href: '/citizen-map' },
   { title: 'Obras', detail: 'Tu distrito avanza', icon: '🏗️', href: '/works' },
   { title: 'Calificar', detail: 'Tu opinión cuenta', icon: '⭐', href: '/rating' },
@@ -130,6 +131,7 @@ function HomeScreen() {
       </View>
       <AppButton variant="outline" title="Explorar beneficios  →" onPress={() => router.push('/promotions')} />
     </HeroCard>
+    {profile ? <CampaignPopup userId={profile.id} /> : null}
   </AppScreen>;
 }
 

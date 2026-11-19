@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { ThemedText as Text } from '@/components/themed-text';
+import { AppButton } from '@/components/ui/app-ui';
+import { cardShadow } from '@/constants/theme';
+import {
+  CAMPAIGN_UI, campaignDateRange, campaignTypeMeta, frequencyLabel,
+  loadCampaigns, markCampaignShown, pickCampaignForUser,
+  type Campaign,
+} from '@/lib/campaigns';
+
+/**
+ * Citizen-facing popup of Module 4. It loads the campaigns, chooses the first
+ * one that is live and due according to the configured frequency, and marks it
+ * as seen before opening. Advertising failures never block the app.
+ */
+export function CampaignPopup({ userId }: { userId: string }) {
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const { campaigns } = await loadCampaigns();
+        const next = await pickCampaignForUser(userId, campaigns);
+        if (!active || !next) return;
+        await markCampaignShown(userId, next);
+        if (!active) return;
+        setCampaign(next);
+        setVisible(true);
+      } catch {
+        // Publicidad no crítica: si falla, el ciudadano sigue usando la app.
+      }
+    })();
+    return () => { active = false; };
+  }, [userId]);
+
+  const close = () => {
+    setVisible(false);
+    setCampaign(null);
+  };
+
+  const openAction = async () => {
+    const url = campaign?.ctaUrl.trim() || '';
+    close();
+    if (!url) return;
+    if (url.startsWith('/')) {
+      router.push(url as Href);
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      // Un enlace externo inválido no debe romper la pantalla del ciudadano.
+    }
+  };
+
+  if (!campaign) return null;
+  const meta = campaignTypeMeta(campaign.type);
+  const hasLink = !!campaign.ctaUrl.trim();
+  const actionLabel = campaign.ctaLabel.trim() || (hasLink ? 'Ver más' : 'Entendido');
+
+  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <View style={styles.overlay}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View accessibilityViewIsModal accessibilityLabel={`Campaña ${meta.label}: ${campaign.title}`} style={styles.card}>
+          <View style={styles.head}>
+            <View style={[styles.typeBadge, { backgroundColor: meta.tint }]}>
+              <Text style={[styles.typeText, { color: meta.color }]}>{meta.icon}  {meta.label}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cerrar campaña" hitSlop={8}
+              onPress={close} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+              <Text style={styles.closeText}>✕</Text>
+            </Pressable>
+          </View>
+
+          {campaign.imageUrl ? <Image source={{ uri: campaign.imageUrl }} style={styles.banner}
+            resizeMode="cover" accessibilityLabel="Imagen de la campaña" /> : null}
+
+          <View style={styles.body}>
+            <Text style={styles.title}>{campaign.title}</Text>
+            <Text style={styles.content}>{campaign.content}</Text>
+
+            <View style={styles.metaBox}>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaIcon}>🗓️</Text>
+                <Text style={styles.metaText}>Vigencia: {campaignDateRange(campaign)}</Text>
+              </View>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaIcon}>🔔</Text>
+                <Text style={styles.metaText}>{frequencyLabel(campaign.frequency)}</Text>
+              </View>
+            </View>
+
+            <View style={styles.actions}>
+              <AppButton color={CAMPAIGN_UI.primary} title={actionLabel}
+                icon={hasLink ? '→' : undefined}
+                onPress={() => { if (hasLink) void openAction(); else close(); }} />
+              {hasLink ? <AppButton variant="secondary" title="Cerrar" onPress={close} /> : null}
+            </View>
+
+            <Text style={styles.footnote}>Municipalidad Distrital de Pillcomarca · EcoPillco</Text>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  </Modal>;
+}
+
+const styles = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.58)' },
+  scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: {
+    width: '100%', maxWidth: 420, backgroundColor: CAMPAIGN_UI.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: CAMPAIGN_UI.border,
+    overflow: 'hidden', ...cardShadow,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 12 },
+  typeBadge: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  typeText: { fontSize: 11.5, lineHeight: 16, fontWeight: '800', letterSpacing: 0.2 },
+  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: CAMPAIGN_UI.background, borderWidth: 1, borderColor: CAMPAIGN_UI.border, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: CAMPAIGN_UI.muted },
+  banner: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#E5E7EB' },
+  body: { padding: 18, paddingTop: 14, gap: 12 },
+  title: { color: CAMPAIGN_UI.ink, fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5 },
+  content: { color: '#374151', fontSize: 14.5, lineHeight: 21 },
+  metaBox: { backgroundColor: CAMPAIGN_UI.background, borderRadius: 12, padding: 12, gap: 7 },
+  metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  metaIcon: { fontSize: 13, lineHeight: 19 },
+  metaText: { flex: 1, color: CAMPAIGN_UI.muted, fontSize: 11.5, lineHeight: 17, fontWeight: '600' },
+  actions: { gap: 8, marginTop: 2 },
+  footnote: { color: '#9CA3AF', fontSize: 10.5, lineHeight: 15, textAlign: 'center', fontWeight: '600' },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+});

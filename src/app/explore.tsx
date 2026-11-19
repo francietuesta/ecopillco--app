@@ -5,7 +5,7 @@ import { ActionTile, AppScreen, Card, CitizenNav, HeroCard, SectionTitle } from 
 import { UI } from '@/constants/theme';
 
 const services: { icon: string; title: string; desc: string; href: Href }[] = [
-  { icon: '🗓️', title: 'Horarios de recolección', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
+  { icon: '🗓️', title: 'Cronograma distrital', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
   { icon: '📍', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/citizen-map' },
   { icon: '🏗️', title: 'Obras municipales', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
   { icon: '⭐', title: 'Calificar el servicio', desc: 'Cuéntanos cómo podemos mejorar', href: '/rating' },

@@ -1,9 +1,10 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 import { useSession } from '@/lib/session';
-import { advanceFleet, assignedDemoRoute, initialFleet, type SimulatedVehicle } from '@/lib/georeferencing';
+import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, type SimulatedVehicle } from '@/lib/georeferencing';
 
 type Simulation = {
   fleet: SimulatedVehicle[]; assignedRouteId: string;
+  setAssignedRoute: (routeId: string) => void;
   startAssigned: () => void; finishAssigned: () => void; toggleDeviation: () => void; resetDemo: () => void;
 };
 const SimulationContext = createContext<Simulation | null>(null);
@@ -11,7 +12,7 @@ const SimulationContext = createContext<Simulation | null>(null);
 /** Session-local test fleet shared by all screens. Never sends fake GPS to Supabase. */
 export function SimulationProvider({ children }: PropsWithChildren) {
   const { profile } = useSession();
-  const assignedRouteId = assignedDemoRoute(profile?.id || '').id;
+  const [assignedRouteId, setAssignedRouteId] = useState(() => assignedDemoRoute(profile?.id || '').id);
   const driver = profile?.role === 'conductor';
   const [fleet, setFleet] = useState(() => initialFleet(driver ? assignedRouteId : undefined));
   const running = !!profile && fleet.some((v) => v.status === 'en_curso');
@@ -28,6 +29,14 @@ export function SimulationProvider({ children }: PropsWithChildren) {
     return () => clearInterval(interval);
   }, [running]);
 
+  const setAssignedRoute = (routeId: string) => {
+    if (!DEMO_ROUTES.some((route) => route.id === routeId)) return;
+    setAssignedRouteId(routeId);
+    // A newly linked route always starts from the beginning of the assignment.
+    setFleet((all) => all.map((vehicle) => vehicle.routeId === routeId
+      ? { ...vehicle, meters: 0, status: 'pendiente', deviating: false }
+      : vehicle));
+  };
   const startAssigned = () => {
     if (!driver) return;
     setFleet((all) => all.map((v) => v.routeId === assignedRouteId && v.status !== 'en_curso'
@@ -45,7 +54,7 @@ export function SimulationProvider({ children }: PropsWithChildren) {
       ? { ...v, deviating: !v.deviating } : v));
   };
   const resetDemo = () => { if (profile && !driver) setFleet(initialFleet()); };
-  return <SimulationContext.Provider value={{ fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation, resetDemo }}>{children}</SimulationContext.Provider>;
+  return <SimulationContext.Provider value={{ fleet, assignedRouteId, setAssignedRoute, startAssigned, finishAssigned, toggleDeviation, resetDemo }}>{children}</SimulationContext.Provider>;
 }
 
 export function useSimulation() {

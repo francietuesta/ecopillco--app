@@ -85,9 +85,11 @@ export function Badge({ children, tone = 'green', dot = false }: PropsWithChildr
   </View>;
 }
 
-export function AppButton({ title, onPress, loading, disabled, secondary = false, variant, icon, compact = false }: {
+export function AppButton({ title, onPress, loading, disabled, secondary = false, variant, icon, compact = false, color }: {
   title: string; onPress: () => void; loading?: boolean; disabled?: boolean; secondary?: boolean;
   variant?: 'primary' | 'secondary' | 'outline' | 'danger'; icon?: string; compact?: boolean;
+  /** Optional brand accent for modules with their own approved palette. */
+  color?: string;
 }) {
   const kind = variant ?? (secondary ? 'secondary' : 'primary');
   const light = kind === 'secondary' || kind === 'outline';
@@ -95,6 +97,7 @@ export function AppButton({ title, onPress, loading, disabled, secondary = false
     aria-disabled={disabled || loading} aria-busy={loading} disabled={disabled || loading} onPress={onPress}
     style={({ pressed }) => [
       s.button,
+      kind === 'primary' && color ? { backgroundColor: color } : null,
       kind === 'secondary' && s.buttonSecondary,
       kind === 'outline' && s.buttonOutline,
       kind === 'danger' && s.buttonDanger,
