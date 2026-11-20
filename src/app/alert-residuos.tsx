@@ -1,12 +1,13 @@
 import { useCallback, useState, useEffect } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View, Text, Platform } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { ThemedText } from '@/components/themed-text';
+import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
 import { AppButton, AppScreen, Card, EmptyState, Field, Notice, SectionTitle, Chips } from '@/components/ui/app-ui';
+import type { TextStyle } from 'react-native';
 
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { isCoordinate, Coordinate, PILLCO } from '@/lib/georeferencing';
@@ -71,6 +72,23 @@ export default function AlertResiduosScreen() {
     // Limpia el volumen si cambian el tipo
     if (!['bolsa-domiciliario', 'escombros'].includes(type)) {
       setVolume('');
+    }
+  };
+
+  const pickImage = async () => {
+    try {
+      // On web the browser opens its own file picker; no permission dialog is needed.
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          setError('Permite el acceso a tus fotos para adjuntar la evidencia.');
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'] });
+      if (!result.canceled && result.assets?.[0]) setImageUri(result.assets[0].uri);
+    } catch {
+      setError('No pudimos abrir la galería.');
     }
   };
 
@@ -152,7 +170,7 @@ export default function AlertResiduosScreen() {
             <Text type="smallBold" style={{ flex: 1 }}>
               {lat && lng ? `Coordenadas registradas: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Ubicación no detectada'}
             </Text>
-            <Text type="small" themeColor="muted">
+            <Text type="small" themeColor="textSecondary">
               {lat && lng ? `Pillcomarca, Huánuco - Perú` : 'Toca "Usar ubicación actual" para geolocalizar automáticamente'}
             </Text>
           </View>
@@ -253,15 +271,15 @@ export default function AlertResiduosScreen() {
         alerts.map((r) => <Card key={r.id} style={styles.alertCard}>
           <View style={styles.alertRow}>
             <View style={styles.alertStatusBadge}>
-              <Text type="smallBold" style={statusStyle(r.estado)}>{estadoLabel(r.estado)}</Text>
+              <Text type="smallBold" style={statusStyle(r.estado ?? '')}>{estadoLabel(r.estado ?? '')}</Text>
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="muted">
-                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at))}
+              <Text type="small" themeColor="textSecondary">
+                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at ?? new Date().toISOString()))}
               </Text>
             </View>
-            {r.foto_url && <View style={styles.photoThumb}><Text type="small" themeColor="muted">📸</Text></View>}
+            {r.foto_url && <View style={styles.photoThumb}><Text type="small" themeColor="textSecondary">📸</Text></View>}
           </View>
         </Card>
       ))}
@@ -269,14 +287,14 @@ export default function AlertResiduosScreen() {
   </AppScreen>;
 }
 
-const statusStyle = (estado: string) => {
+const statusStyle = (estado: string): TextStyle => {
   const colors: Record<string, string> = {
     pendiente: '#F59E0B',   // amarillo
     validado: '#3B82F6',    // azul
     en_atencion: '#8B5CF6', // morado
     atendido: '#10B981',    // verde
   };
-  return { backgroundColor: colors[estado] || '#6B7280', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' };
+  return { backgroundColor: colors[estado] || '#6B7280', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' } as TextStyle;
 };
 
 const estadoLabel = (estado: string) => {
@@ -306,4 +324,5 @@ const styles = StyleSheet.create({
   alertRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   alertStatusBadge: { width: 'auto' },
   photoThumb: { width: 24, height: 24, borderRadius: 6, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  counter: { color: UI.muted, fontSize: 12, lineHeight: 17, textAlign: 'right' },
 });

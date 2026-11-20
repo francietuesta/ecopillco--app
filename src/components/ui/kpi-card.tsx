@@ -1,18 +1,10 @@
-import { View, Text, StyleSheet, Badge } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { UI } from '@/constants/theme';
 
 export function KpiCard({ value, label, icon, status, trend }: { value: string | number; label: string; icon: string; status?: 'good' | 'warning' | 'critical'; trend?: 'up' | 'down' | 'neutral' }) {
-  const statusColor = {
-    good: '#10B981',
-    warning: '#F59E0B',
-    critical: '#EF4444',
-  }[status] || UI.primary;
+  const statusColor = status ? { good: '#10B981', warning: '#F59E0B', critical: '#EF4444' }[status] : UI.primary;
 
-  const trendIcon = {
-    up: '📈',
-    down: '📉',
-    neutral: '•',
-  }[trend] || '•';
+  const trendIcon = trend ? { up: '📈', down: '📉', neutral: '•' }[trend] : '•';
 
   return (
     <View style={styles.card}>

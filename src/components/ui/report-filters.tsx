@@ -1,4 +1,4 @@
-import { View, StyleSheet, Picker, Text, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { UI } from '@/constants/theme';
 
 export function ReportFilters({ 
@@ -11,6 +11,16 @@ export function ReportFilters({
   setDateRange, 
   setSector, 
   setTipo 
+}: {
+  onDateChange: () => void;
+  onSectorChange: () => void;
+  onTipoChange: () => void;
+  dateRange?: string;
+  sector?: string;
+  tipo?: string;
+  setDateRange: (value: string) => void;
+  setSector: (value: string) => void;
+  setTipo: (value: string) => void;
 }) {
   return (
     <View style={styles.container}>
@@ -69,6 +79,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   pickerText: { fontSize: 14, color: UI.ink },
+  pickerArrow: { alignSelf: 'flex-end', paddingVertical: 4, paddingHorizontal: 8 },
   arrow: { color: UI.muted, fontSize: 10, marginLeft: 4 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   generateBtn: {
