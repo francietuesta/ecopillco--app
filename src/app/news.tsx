@@ -20,7 +20,7 @@ const categoryMeta: Record<string, { icon: string; tint: string; tone: 'green' |
 export default function NewsScreen() {
   const [filter, setFilter] = useState('Todas');
   const visible = news.filter((n) => filter === 'Todas' || n.category === filter);
-  return <AppScreen title="Novedades" subtitle="Tu comunidad, al día" back={false} footer={<CitizenNav active="Novedades" />}>
+  return <AppScreen title="Novedades" subtitle="Tu comunidad, al día" footer={<CitizenNav active="Novedades" />}>
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>

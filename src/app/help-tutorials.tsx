@@ -181,7 +181,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
     setVersion((value) => value + 1);
   };
 
-  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · EcoPillco" back={false}>
+  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text type="subtitle">¿Qué necesitas?</Text>
@@ -348,7 +348,7 @@ function AdminHelpInbox() {
   const count = (estado: SupportStatus) => requests.filter((item) => item.estado === estado).length;
   const visible = requests.filter((item) => matchesFilter(item, filter));
 
-  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · Panel municipal" back={false}>
+  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · Panel municipal">
     <View style={styles.topRow}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text type="subtitle">Lo que los vecinos necesitan</Text>

@@ -25,7 +25,7 @@ export default function PromotionsScreen() {
     && (filter === 'Todas' || p.category === filter)
     && (!query || `${p.store} ${p.description} ${p.discount}`.toLowerCase().includes(query)));
 
-  return <AppScreen title="Beneficios" subtitle="Canjea con tu comunidad" back={false} footer={<CitizenNav active="Beneficios" />}>
+  return <AppScreen title="Beneficios" subtitle="Canjea con tu comunidad" footer={<CitizenNav active="Beneficios" />}>
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>

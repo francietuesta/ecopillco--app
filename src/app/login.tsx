@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, type Role, useSession } from '@/lib/session';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, useSession } from '@/lib/session';
 import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 
 type AuthMode = 'login' | 'register';
@@ -43,8 +43,9 @@ function registrationError(error: { code?: string; status?: number; message?: st
   }
 }
 
-const roles: { id: Role; title: string; icon: string; detail: string }[] = [
-  { id: 'administrativo', title: 'Administrador', icon: '🏛️', detail: 'Operaciones y gestión municipal' },
+const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string }[] = [
+  { id: 'ciudadano', title: 'Ciudadano', icon: '👤' },
+  { id: 'conductor', title: 'Conductor', icon: '🚛' },
 ];
 
 // Cuenta administrativa de demostración (solo escritorio)
@@ -58,11 +59,11 @@ export default function LoginScreen() {
   const isDesktop = dims.width >= 1024;
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<Role>('ciudadano');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const registering = !isDesktop && mode === 'register';
@@ -72,10 +73,9 @@ export default function LoginScreen() {
   }, [isDesktop, profile, router]);
   const changeMode = (next: AuthMode) => {
     if (loading) return;
-    setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false);
-    if (next === 'register' && role === 'administrativo') setRole('administrativo');
+    setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false); setPendingRole(null);
   };
-  const submit = async () => {
+  const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
     setError(''); setSuccess('');
 
@@ -102,11 +102,11 @@ export default function LoginScreen() {
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
     if (registering && password.length < 8) { setError('Usa una contraseña de al menos 8 caracteres.'); return; }
-    if (registering && role !== 'ciudadano' && role !== 'conductor' && role !== 'administrativo') { setError('Elige un rol para crear tu cuenta.'); return; }
+    setPendingRole(selectedRole);
     setLoading(true);
     let accountCreated = false;
     try {
-      if (!registering) { await signIn(email, password); return; }
+      if (!registering) { await signIn(email, password, selectedRole); return; }
       await assertRegistrationAvailable();
       const normalizedEmail = email.trim().toLowerCase();
       const { data, error: signupError } = await supabase.auth.signUp({
@@ -114,7 +114,7 @@ export default function LoginScreen() {
         password,
         // The database trigger also uses these fields when email confirmation is enabled.
         options: {
-          data: { nombre: name.trim(), rol: role },
+          data: { nombre: name.trim(), rol: selectedRole },
           ...(Platform.OS === 'web' && typeof window !== 'undefined'
             ? { emailRedirectTo: `${window.location.origin}/login` } : {}),
         },
@@ -134,7 +134,7 @@ export default function LoginScreen() {
       setSuccess('¡Cuenta creada correctamente! Estamos abriendo tu inicio.');
       // The session provider reads usuarios.rol and creates the default profile
       // if the signup trigger did not run, then opens the matching dashboard.
-      await signIn(normalizedEmail, password, role);
+      await signIn(normalizedEmail, password, selectedRole);
     } catch (e) {
       if (accountCreated) {
         await supabase.auth.signOut().catch(() => undefined);
@@ -142,7 +142,7 @@ export default function LoginScreen() {
       }
       setError(e instanceof Error ? e.message : 'No pudimos conectar. Inténtalo nuevamente.');
     }
-    finally { setLoading(false); }
+    finally { setLoading(false); setPendingRole(null); }
   };
   return <View style={styles.screen}>
     <KeyboardAvoidingView style={[styles.flex, { marginTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -183,7 +183,7 @@ export default function LoginScreen() {
               <Text type="small" themeColor="textSecondary">
                 {isDesktop
                   ? 'Solo personal municipal autorizado. El panel de administración se abre únicamente desde una computadora.'
-                  : registering ? 'Únete a EcoPillco y ayuda a mantener Pillcomarca más limpia.' : 'Inicia sesión. Abriremos el panel del rol asignado a tu cuenta.'}
+                  : registering ? 'Elige el tipo de cuenta que necesitas y completa tus datos.' : 'Elige cómo quieres entrar a EcoPillco.'}
               </Text>
             </View>
 
@@ -197,23 +197,6 @@ export default function LoginScreen() {
             {registering && <Field label="Nombre completo" icon="👤" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
               autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
 
-            {registering && <>
-              <Text type="smallBold" style={styles.sectionLabel}>¿Cómo usarás EcoPillco?</Text>
-              <View accessibilityRole="radiogroup" style={styles.roles}>
-                {roles.map((r) => <Pressable key={r.id} disabled={loading} accessibilityRole="radio"
-                  accessibilityState={{ checked: role === r.id }} aria-checked={role === r.id}
-                  onPress={() => { setRole(r.id); setError(''); setSuccess(''); }}
-                  style={({ pressed }) => [styles.role, role === r.id && styles.roleSelected, pressed && { opacity: 0.85 }]}>
-                  <View style={[styles.roleIcon, role === r.id && styles.roleIconSelected]}><Text style={styles.roleEmoji}>{r.icon}</Text></View>
-                  <View style={styles.flex}>
-                    <Text type="smallBold" style={{ color: role === r.id ? UI.primaryDark : UI.ink }}>{r.title}</Text>
-                    <Text style={styles.roleDetail}>{r.detail}</Text>
-                  </View>
-                  <View style={[styles.radio, role === r.id && styles.radioSelected]}>{role === r.id && <View style={styles.dot} />}</View>
-                </Pressable>)}
-              </View>
-            </>}
-
             <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
               autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
 
@@ -224,21 +207,32 @@ export default function LoginScreen() {
                 hitSlop={8} onPress={() => setVisible(!visible)} style={styles.eye}>
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
-            {registering ? <Notice>Tu correo y contraseña serán utilizados para iniciar sesión como administrador. Usa al menos 8 caracteres.</Notice> : null}
+            {registering ? <Notice>
+              Crea tu cuenta como ciudadano o como conductor con los botones de abajo. Usa al menos 8 caracteres en la contraseña.
+            </Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}
 
-            <AppButton title={registering ? 'Crear cuenta' : 'Iniciar sesión'} icon={registering ? '✓' : '→'}
-              onPress={() => void submit()} loading={loading} />
-
-            {registering ? null : (
-              <Notice success>🛡️ {isDesktop ? ADMIN_HINT : 'Las cuentas administrativas solo pueden ingresar desde una computadora (desktop).'}</Notice>
+            {isDesktop ? (
+              <AppButton title="Iniciar sesión" icon="→" onPress={() => void submit()} loading={loading} />
+            ) : (
+              <View style={styles.roleButtons}>
+                {accessRoles.map((option) => <AppButton key={option.id}
+                  title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.id}`}
+                  icon={option.icon}
+                  variant={option.id === 'conductor' ? 'secondary' : 'primary'}
+                  disabled={loading}
+                  loading={loading && pendingRole === option.id}
+                  onPress={() => void submit(option.id)} />)}
+              </View>
             )}
+
+            {!registering && isDesktop ? <Notice success>🛡️ {ADMIN_HINT}</Notice> : null}
 
             <Text type="small" style={styles.help}>
               {isDesktop
                 ? 'Acceso exclusivo del panel municipal. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
-                : registering ? 'Por favor inicia sesión como administrador. Las cuentas administrativas son asignadas por la municipalidad.' :
-                  'Acceso administrativo solo desde computadora (desktop).'}
+                : registering ? 'La cuenta se creará con el rol que elijas: ciudadano o conductor. Podrás cambiarlo con la municipalidad si te asignan otro rol.' :
+                  'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo.'}
             </Text>
           </View>
 
@@ -280,14 +274,7 @@ const styles = StyleSheet.create({
   sectionIconText: { fontSize: 13, lineHeight: 18 },
   sectionLabel: { color: '#3F5C4C', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
 
-  roles: { gap: 10 }, role: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.surface },
-  roleSelected: { borderColor: UI.primary, backgroundColor: UI.tint },
-  roleIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#F1F5F2', alignItems: 'center', justifyContent: 'center' },
-  roleIconSelected: { backgroundColor: '#FFFFFF' },
-  roleEmoji: { fontSize: 20, lineHeight: 26 },
-  roleDetail: { fontSize: 11.5, lineHeight: 16, color: UI.muted, fontWeight: '600' },
-  radio: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.8, borderColor: '#CBD9CF', alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { borderColor: UI.primary }, dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: UI.primary },
+  roleButtons: { gap: 10 },
   eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   eyeText: { fontSize: 17, lineHeight: 22 },
   help: { color: UI.muted, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },

@@ -21,11 +21,12 @@ function HeaderBackdrop() {
   </>;
 }
 
-export function AppScreen({ title, subtitle, children, action, back = true, scroll = true, footer, headerExtra, contentStyle }: PropsWithChildren<{
-  title: string; subtitle?: string; action?: ReactNode; back?: boolean; scroll?: boolean;
+export function AppScreen({ title, subtitle, children, action, back = true, onBack, scroll = true, footer, headerExtra, contentStyle }: PropsWithChildren<{
+  title: string; subtitle?: string; action?: ReactNode; back?: boolean; onBack?: () => void; scroll?: boolean;
   footer?: ReactNode; headerExtra?: ReactNode; contentStyle?: ViewStyle;
 }>) {
   const insets = useSafeAreaInsets();
+  const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
   return <View style={s.screen}>
     <View style={[s.header, { paddingTop: insets.top + 6 }]}>
       <HeaderBackdrop />
@@ -33,7 +34,7 @@ export function AppScreen({ title, subtitle, children, action, back = true, scro
         {back ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={8}
             style={({ pressed }) => [s.headerButton, pressed && s.headerButtonPressed]}
-            onPress={() => router.canGoBack() ? router.back() : router.replace('/')}>
+            onPress={goBack}>
             <Text style={s.headerArrow}>←</Text>
           </Pressable>
         ) : (

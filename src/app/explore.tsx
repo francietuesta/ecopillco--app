@@ -14,7 +14,7 @@ const services: { icon: string; title: string; desc: string; href: Href }[] = [
 ];
 
 export default function ServicesScreen() {
-  return <AppScreen title="Servicios" subtitle="Tu municipalidad, a un toque" back={false} footer={<CitizenNav active="Servicios" />}>
+  return <AppScreen title="Servicios" subtitle="Tu municipalidad, a un toque" footer={<CitizenNav active="Servicios" />}>
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>

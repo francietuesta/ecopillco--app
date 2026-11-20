@@ -144,7 +144,7 @@ async function loadFieldRecords(): Promise<LoadResult<FieldRecord>> {
 
 export default function AdminDashboardScreen() {
   const [tab, setTab] = useState<TabId>('Monitoreo');
-  const { profile } = useSession();
+  const { profile, signOut } = useSession();
   const team = useRemoteData(loadUsers, { items: [] as User[], demo: false });
   const reportData = useRemoteData(loadReports, { items: [] as Report[], demo: false });
   const fieldData = useRemoteData(loadFieldRecords, { items: [] as FieldRecord[], demo: false });
@@ -169,6 +169,13 @@ export default function AdminDashboardScreen() {
     });
     return () => { active = false; };
   }, []);
+
+  // Botón de retroceso del panel: vuelve a la pantalla anterior si existe;
+  // como el panel es la raíz del escritorio, en su defecto regresa al acceso.
+  const leavePanel = () => {
+    if (router.canGoBack()) { router.back(); return; }
+    void signOut().catch(() => undefined);
+  };
 
   /** Actualiza un reporte. En modo demostración cambia la lista local; con
    *  Supabase disponible guarda el estado en la tabla `reportes`. */
@@ -243,7 +250,7 @@ export default function AdminDashboardScreen() {
 
   // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
-    return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
+    return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
       <View style={styles.restrictedView}>
         <View style={styles.restrictedCard}>
           <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
@@ -251,7 +258,7 @@ export default function AdminDashboardScreen() {
           <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
           <AppButton icon="🔔" title="Avisos masivos" onPress={() => router.push('/notifications')} />
           <AppButton icon="💡" variant="outline" title="Centro de ayuda" onPress={() => router.push('/help-tutorials')} />
-          <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void supabase.auth.signOut()} />
+          <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void signOut()} />
         </View>
       </View>
     </AppScreen>;
@@ -284,7 +291,7 @@ export default function AdminDashboardScreen() {
   };
 
   // Escritorio (>= 1024px): dashboard completo con barra lateral fija
-  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
+  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
     <View style={styles.desktopLayout}>
       <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
         <View style={styles.sidebarBrand}>

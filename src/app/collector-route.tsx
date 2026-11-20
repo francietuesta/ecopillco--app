@@ -57,7 +57,7 @@ export default function CollectorRouteScreen() {
   const mergedFieldRecords = [...pending, ...fieldRecords.filter((record) => !pending.some((queued) => queued.id === record.id))];
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
 
-  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false} action={<SessionAction />}>
+  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<SessionAction />}>
     <AssignedTaskCard />
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>

@@ -47,7 +47,7 @@ function NoticeCard({ notification, onRead }: { notification: AppNotification; o
 function InboxScreen({ role, emptyIcon }: { role: 'ciudadano' | 'conductor'; emptyIcon: string }) {
   const { notifications, loading, demo, markAsRead, unreadCount, refresh } = useNotifications(role);
 
-  return <AppScreen title="Notificaciones" subtitle="Pillcomarca · EcoPillco" back={false}>
+  return <AppScreen title="Notificaciones" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
       <View style={{ flex: 1, gap: 4 }}>
         <Text type="subtitle">{role === 'conductor' ? 'Avisos operativos' : 'Avisos del distrito'}</Text>
@@ -130,7 +130,7 @@ export function AdminNotificationsScreen() {
     setFeedbackError('');
   };
 
-  return <AppScreen title="Avisos masivos" subtitle="Pillcomarca · EcoPillco" back={false}>
+  return <AppScreen title="Avisos masivos" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
       <View style={{ flex: 1, gap: 4 }}>
         <Text type="subtitle">Centro de avisos</Text>
