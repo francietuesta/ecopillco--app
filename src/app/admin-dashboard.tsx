@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
 
   // Layout de escritorio
   desktopLayout: { flex: 1, flexDirection: 'row', minHeight: 0 },
-  sidebar: { width: 250, backgroundColor: UI.surface, borderRightWidth: 1, borderRightColor: UI.border },
+  sidebar: { width: 250, maxWidth: 250, flexGrow: 0, flexShrink: 0, backgroundColor: UI.surface, borderRightWidth: 1, borderRightColor: UI.border },
   sidebarContent: { padding: 20, gap: 10, flexGrow: 1 },
   sidebarBrand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: UI.border },
   sidebarLogo: { width: 42, height: 42, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
