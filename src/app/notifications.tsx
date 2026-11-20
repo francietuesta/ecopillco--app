@@ -444,3 +444,11 @@ const styles = StyleSheet.create({
   },
   loadingText: { fontSize: 14, color: UI.muted },
 });
+
+/** Ruta /notifications: elige la bandeja según el rol de la sesión. */
+export default function NotificationsScreen() {
+  const { profile } = useSession();
+  if (profile?.role === 'conductor') return <CollectorNotificationsScreen />;
+  if (profile?.role === 'administrativo') return <AdminNotificationsScreen />;
+  return <CitizenNotificationsScreen />;
+}

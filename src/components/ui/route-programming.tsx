@@ -7,21 +7,46 @@ import { UI } from '@/constants/theme';
 import { DEMO_ROUTES } from '@/lib/georeferencing';
 import {
   DAYS, SERVICE_TYPES, SHIFTS, ZONES,
-  activeAssignments, deleteAssignment, draftFrom, emptyDraft, knownDrivers, loadAssignments,
+  activeAssignments, dayLabel, deleteAssignment, draftFrom, emptyDraft, knownDrivers, loadAssignments,
   locationLabel, routeMeta, saveAssignment, serviceIcon, serviceShort, shiftLabel,
-  sortAssignments, timeRange, validateDraft,
+  sortAssignments, timeRange, todayDay, validateDraft,
   type AssignmentDraft, type AssignmentSource, type DayId, type RouteAssignment,
 } from '@/lib/route-assignments';
 
 /**
- * Admin panel for Module 3. Lists the weekly programming and opens a modal to
- * create or edit an assignment: route, zone, service, days, shift, schedule and
- * the driver or crew responsible.
+ * Admin panel for Module 3 · rutas y horarios.
+ *
+ * Presenta la programación como una agenda interna de cuadrillas: una vista
+ * diaria por turnos, una matriz semanal cuadrilla × día y el listado editable
+ * con el formulario de creación/edición.
  */
+
+type ViewId = 'dia' | 'semana' | 'lista';
+
+const VIEWS: { id: ViewId; label: string; icon: string }[] = [
+  { id: 'dia', label: 'Día', icon: '📅' },
+  { id: 'semana', label: 'Semana', icon: '🗓️' },
+  { id: 'lista', label: 'Listado', icon: '▤' },
+];
+
+/** Nombre visible de la cuadrilla responsable de una asignación. */
+function crewOf(assignment: RouteAssignment): string {
+  const crew = assignment.crew.trim();
+  if (crew) return crew;
+  const driver = assignment.driverName.trim();
+  return driver ? `Cuadrilla de ${driver}` : 'Sin cuadrilla asignada';
+}
+
+function byStartTime(a: RouteAssignment, b: RouteAssignment) {
+  return a.startTime.localeCompare(b.startTime);
+}
+
 export function RouteProgramming() {
   const [assignments, setAssignments] = useState<RouteAssignment[]>([]);
   const [source, setSource] = useState<AssignmentSource>('demo');
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<ViewId>('dia');
+  const [selectedDay, setSelectedDay] = useState<DayId>(() => todayDay());
   const [zoneFilter, setZoneFilter] = useState('Todas');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AssignmentDraft>(emptyDraft);
@@ -75,10 +100,10 @@ export function RouteProgramming() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Asignación guardada y sincronizada con Supabase: ${result.assignment.routeName} · ${result.assignment.zone}.`
-        : 'Asignación guardada en este dispositivo. Aplica la migración SQL del Módulo 3 para sincronizarla con Supabase.');
+        ? `Cuadrilla guardada y sincronizada con Supabase: ${result.assignment.routeName} · ${result.assignment.zone}.`
+        : 'Cuadrilla guardada en este dispositivo. Aplica la migración SQL del Módulo 3 para sincronizarla con Supabase.');
     } catch {
-      setError('No se pudo guardar la asignación. Inténtalo otra vez.');
+      setError('No se pudo guardar la programación. Inténtalo otra vez.');
     } finally {
       setSaving(false);
     }
@@ -92,29 +117,49 @@ export function RouteProgramming() {
       setConfirmId(null);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? 'Asignación eliminada de este dispositivo y de Supabase.'
-        : 'Asignación eliminada de este dispositivo. La copia remota se borrará cuando la sesión tenga permisos de administrador en Supabase.');
+        ? 'Cuadrilla eliminada de este dispositivo y de Supabase.'
+        : 'Cuadrilla eliminada de este dispositivo. La copia remota se borrará cuando la sesión tenga permisos de administrador en Supabase.');
     } catch {
-      setError('No se pudo eliminar la asignación. Inténtalo otra vez.');
+      setError('No se pudo eliminar la cuadrilla. Inténtalo otra vez.');
     } finally {
       setDeleting(null);
     }
   };
 
-  const visible = assignments.filter((item) => zoneFilter === 'Todas' || item.zone === zoneFilter);
-  const coveredZones = new Set(activeAssignments(assignments).map((item) => item.zone)).size;
+  const today = todayDay();
+  const activeList = activeAssignments(assignments);
   const drivers = knownDrivers(assignments);
+  const zoneNames = Array.from(new Set(activeList.map((item) => item.zone)));
+
+  // Cuadrillas únicas con su carga semanal, para la matriz y el resumen.
+  const crewNames = Array.from(new Set(activeList.map(crewOf))).sort((a, b) => a.localeCompare(b));
+  const crews = crewNames.map((name) => {
+    const items = activeList.filter((item) => crewOf(item) === name);
+    const days = new Set(items.flatMap((item) => item.days));
+    const people = Array.from(new Set(items.map((item) => item.driverName.trim()).filter(Boolean)));
+    return { name, items, days: days.size, people };
+  });
+
+  // Programación del día seleccionado, agrupada por turno.
+  const dayItems = activeList
+    .filter((item) => item.days.includes(selectedDay))
+    .sort((a, b) => SHIFTS.findIndex((shift) => shift.id === a.shift) - SHIFTS.findIndex((shift) => shift.id === b.shift) || byStartTime(a, b));
+
+  const visible = assignments.filter((item) => zoneFilter === 'Todas' || item.zone === zoneFilter);
 
   return <View style={styles.wrap}>
     <View style={styles.titleRow}>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Badge tone="green" dot>Programación semanal</Badge>
-        <Text type="subtitle">Asignación de tareas</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <View style={styles.titleBadges}>
+          <Badge tone="green" dot>Programación</Badge>
+          <Badge tone="gray">Uso interno</Badge>
+        </View>
+        <Text type="subtitle">Cuadrillas de recolección</Text>
         <Text type="small" themeColor="textSecondary">
-          Distribuye rutas, cuadrillas, días y horarios de recolección en Pillcomarca.
+          Organiza al personal por día, turno y zona. Esta agenda alimenta la app del conductor y el cronograma que ven los vecinos.
         </Text>
       </View>
-      <AppButton compact icon="＋" title="Nueva" onPress={openCreate} />
+      <AppButton compact icon="＋" title="Nueva cuadrilla" onPress={openCreate} />
     </View>
 
     {notice ? <Notice success>{notice}</Notice> : null}
@@ -122,79 +167,209 @@ export function RouteProgramming() {
     {source !== 'supabase' ? <Notice>La programación se guarda en este dispositivo. Para guardarla también en Supabase, inicia sesión con una cuenta administrativa registrada en Supabase y aplica la migración del Módulo 3.</Notice> : null}
 
     <View style={styles.stats}>
-      <Stat value={activeAssignments(assignments).length} label="asignaciones activas" icon="🗓️" />
-      <Stat value={coveredZones} label="zonas cubiertas" icon="📍" />
-      <Stat value={assignments.filter((item) => item.service === 'reciclaje').length} label="rutas de reciclaje" icon="♻️" />
+      <Stat value={crews.length} label="cuadrillas activas" icon="👷" />
+      <Stat value={activeList.length} label="rutas programadas" icon="🚛" />
+      <Stat value={zoneNames.length} label="zonas cubiertas" icon="📍" />
     </View>
 
-    <SectionTitle action={<Badge tone="gray">{visible.length} programada(s)</Badge>}>Rutas programadas</SectionTitle>
-    <Chips values={['Todas', ...ZONES]} value={zoneFilter} onChange={setZoneFilter} />
+    <View style={styles.segment}>
+      {VIEWS.map((item) => {
+        const on = view === item.id;
+        return <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on}
+          onPress={() => setView(item.id)}
+          style={({ pressed }) => [styles.segmentItem, on && styles.segmentItemActive, pressed && { opacity: 0.85 }]}>
+          <Text style={[styles.segmentText, on && styles.segmentTextActive]}>{item.icon}  {item.label}</Text>
+        </Pressable>;
+      })}
+    </View>
 
-    {loading ? <ActivityIndicator color={UI.primary} /> : visible.length ? visible.map((item) => {
-      const meta = routeMeta(item.routeId);
-      return <Card key={item.id} style={[styles.assignmentCard, { borderLeftColor: meta.color }, !item.active && styles.inactiveCard]}>
-        <View style={styles.assignmentHead}>
-          <View style={[styles.routeIcon, { backgroundColor: `${meta.color}16` }]}>
-            <Text style={styles.routeEmoji}>{serviceIcon(item.service)}</Text>
+    {view === 'dia' ? <>
+      <View style={styles.dayStrip}>
+        {DAYS.map((day) => {
+          const on = day.id === selectedDay;
+          const count = activeList.filter((item) => item.days.includes(day.id)).length;
+          return <Pressable key={day.id} accessibilityRole="button" accessibilityState={{ selected: on }}
+            accessibilityLabel={`${day.label}: ${count} rutas programadas`} onPress={() => setSelectedDay(day.id)}
+            style={({ pressed }) => [styles.dayChip, day.id === today && styles.dayChipToday, on && styles.dayChipActive, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.dayChipText, on && styles.dayChipTextOn]}>{day.short}</Text>
+            <Text style={[styles.dayChipCount, on && styles.dayChipTextOn]}>{count}</Text>
+          </Pressable>;
+        })}
+      </View>
+
+      <SectionTitle action={<Badge tone="gray">{dayItems.length} ruta(s)</Badge>}>
+        {`Programación del ${dayLabel(selectedDay).toLowerCase()}${selectedDay === today ? ' · hoy' : ''}`}
+      </SectionTitle>
+
+      {loading ? <ActivityIndicator color={UI.primary} /> : dayItems.length ? SHIFTS.map((shift) => {
+        const items = dayItems.filter((item) => item.shift === shift.id);
+        if (!items.length) return null;
+        return <View key={shift.id} style={styles.shiftBlock}>
+          <View style={styles.shiftHead}>
+            <Text style={styles.shiftIcon}>{shift.icon}</Text>
+            <Text type="smallBold">Turno {shift.label.toLowerCase()}</Text>
+            <Text type="small" themeColor="textSecondary" style={styles.shiftRange}>{shift.range}</Text>
           </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text type="smallBold">{item.routeName} · {item.truck}</Text>
-            <Text type="small" themeColor="textSecondary">{locationLabel(item)}</Text>
+          <View style={styles.crewGrid}>
+            {items.map((item) => {
+              const meta = routeMeta(item.routeId);
+              return <Card key={item.id} style={[styles.crewCard, { borderLeftColor: meta.color }]}>
+                <View style={styles.crewHead}>
+                  <View style={styles.crewAvatar}><Text style={styles.crewAvatarText}>👥</Text></View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={styles.crewName} numberOfLines={1}>{crewOf(item)}</Text>
+                    <Text type="small" themeColor="textSecondary" numberOfLines={1}>{meta.name} · {item.truck}</Text>
+                  </View>
+                  <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+                </View>
+                <View style={styles.crewMeta}>
+                  <View style={styles.metaPill}><Text style={styles.metaText}>🕒 {timeRange(item)}</Text></View>
+                  <View style={styles.metaPill}><Text style={styles.metaText} numberOfLines={1}>📍 {item.zone}</Text></View>
+                </View>
+                <Text type="small" themeColor="textSecondary" numberOfLines={1}>🧭 {locationLabel(item)}</Text>
+                <View style={styles.crewFoot}>
+                  <Text type="small" themeColor="textSecondary" style={{ flex: 1 }} numberOfLines={1}>
+                    👤 {item.driverName || 'Conductor por asignar'}
+                  </Text>
+                  <AppButton compact variant="secondary" title="Editar" onPress={() => openEdit(item)} />
+                </View>
+              </Card>;
+            })}
           </View>
-          <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+        </View>;
+      }) : <EmptyState icon="🗓️" title="Sin cuadrillas este día"
+        description="No hay rutas programadas para este día. Cambia el día o crea una nueva cuadrilla para cubrirlo." />}
+    </> : null}
+
+    {view === 'semana' ? <>
+      <SectionTitle action={<Badge tone="gray">{crews.length} cuadrilla(s)</Badge>}>Programación semanal</SectionTitle>
+      <Text type="small" themeColor="textSecondary">
+        Cada fila es una cuadrilla y cada columna un día. La franja verde marca el día de hoy.
+      </Text>
+      {loading ? <ActivityIndicator color={UI.primary} /> : crews.length ? <>
+        <View style={styles.tableScroll}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tableContent}>
+            <View style={styles.table}>
+              <View style={[styles.tableRow, styles.tableHead]}>
+                <View style={styles.crewCol}><Text style={styles.headText}>Cuadrilla</Text></View>
+                {DAYS.map((day) => <View key={day.id} style={[styles.dayCol, day.id === today && styles.dayColToday]}>
+                  <Text style={[styles.headText, day.id === today && styles.headTextToday]}>{day.short}</Text>
+                </View>)}
+              </View>
+              {crews.map((crew) => <View key={crew.name} style={styles.tableRow}>
+                <View style={styles.crewCol}>
+                  <View style={styles.crewCellAvatar}><Text style={styles.crewCellEmoji}>👥</Text></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.crewCellName} numberOfLines={1}>{crew.name}</Text>
+                    <Text style={styles.crewCellDetail} numberOfLines={1}>
+                      {crew.days} día(s){crew.people.length ? ` · ${crew.people[0]}` : ''}
+                    </Text>
+                  </View>
+                </View>
+                {DAYS.map((day) => {
+                  const items = crew.items.filter((item) => item.days.includes(day.id)).sort(byStartTime);
+                  return <View key={day.id} style={[styles.dayCol, day.id === today && styles.dayColToday]}>
+                    {items.length ? items.map((item) => {
+                      const meta = routeMeta(item.routeId);
+                      return <View key={item.id} style={[styles.cellChip, { borderLeftColor: meta.color }]}>
+                        <Text style={styles.cellTime}>{timeRange(item)}</Text>
+                        <Text style={styles.cellRoute} numberOfLines={1}>{serviceIcon(item.service)} {item.zone}</Text>
+                      </View>;
+                    }) : <Text style={styles.cellEmpty}>—</Text>}
+                  </View>;
+                })}
+              </View>)}
+            </View>
+          </ScrollView>
         </View>
+        <View style={styles.legend}>
+          {DEMO_ROUTES.map((route) => <View key={route.id} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: route.color }]} />
+            <Text type="small" themeColor="textSecondary">{route.name}</Text>
+          </View>)}
+        </View>
+      </> : <EmptyState icon="🗓️" title="Aún no hay cuadrillas"
+        description="Crea la primera cuadrilla para ver la matriz diaria y semanal de recolección." />}
+    </> : null}
 
-        <View style={styles.metaGrid}>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaIcon}>🕒</Text>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text type="smallBold">{timeRange(item)}</Text>
-              <Text type="small" themeColor="textSecondary">Turno {shiftLabel(item.shift).toLowerCase()}</Text>
+    {view === 'lista' ? <>
+      <SectionTitle action={<Badge tone="gray">{visible.length} programada(s)</Badge>}>Todas las cuadrillas</SectionTitle>
+      <Chips values={['Todas', ...ZONES]} value={zoneFilter} onChange={setZoneFilter} />
+
+      {loading ? <ActivityIndicator color={UI.primary} /> : visible.length ? visible.map((item) => {
+        const meta = routeMeta(item.routeId);
+        return <Card key={item.id} style={[styles.assignmentCard, { borderLeftColor: meta.color }, !item.active && styles.inactiveCard]}>
+          <View style={styles.assignmentHead}>
+            <View style={[styles.routeIcon, { backgroundColor: `${meta.color}16` }]}>
+              <Text style={styles.routeEmoji}>{serviceIcon(item.service)}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text style={styles.crewName} numberOfLines={1}>{crewOf(item)}</Text>
+              <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.routeName} · {item.truck}</Text>
+            </View>
+            <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+          </View>
+
+          <View style={styles.metaGrid}>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaIcon}>🕒</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text type="smallBold">{timeRange(item)}</Text>
+                <Text type="small" themeColor="textSecondary">Turno {shiftLabel(item.shift).toLowerCase()}</Text>
+              </View>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaIcon}>👷</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text type="smallBold" numberOfLines={1}>{item.driverName || 'Sin conductor'}</Text>
+                <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.crew || 'Sin cuadrilla'}</Text>
+              </View>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaIcon}>📍</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text type="smallBold" numberOfLines={1}>{item.zone}</Text>
+                <Text type="small" themeColor="textSecondary" numberOfLines={1}>{locationLabel(item)}</Text>
+              </View>
             </View>
           </View>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaIcon}>👷</Text>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text type="smallBold" numberOfLines={1}>{item.driverName || 'Sin conductor'}</Text>
-              <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.crew || 'Sin cuadrilla'}</Text>
+
+          <View style={styles.days}>
+            {DAYS.map((day) => {
+              const on = item.days.includes(day.id);
+              return <View key={day.id} style={[styles.dayPill, on && styles.dayPillOn]}>
+                <Text style={[styles.dayText, on && styles.dayTextOn]}>{day.short}</Text>
+              </View>;
+            })}
+          </View>
+
+          {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
+
+          <View style={styles.actionRow}>
+            {item.active ? <Badge tone="green" dot>Activa</Badge> : <Badge tone="gray">Inactiva</Badge>}
+            <View style={styles.actionButtons}>
+              <AppButton compact variant="secondary" title="Editar" disabled={!!deleting} onPress={() => openEdit(item)} />
+              <AppButton compact variant="danger" title="Eliminar" loading={deleting === item.id} disabled={!!deleting} onPress={() => setConfirmId(item.id)} />
             </View>
           </View>
-        </View>
 
-        <View style={styles.days}>
-          {DAYS.map((day) => {
-            const on = item.days.includes(day.id);
-            return <View key={day.id} style={[styles.dayPill, on && styles.dayPillOn]}>
-              <Text style={[styles.dayText, on && styles.dayTextOn]}>{day.short}</Text>
-            </View>;
-          })}
-        </View>
-
-        {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
-
-        <View style={styles.actionRow}>
-          {item.active ? <Badge tone="green" dot>Activa</Badge> : <Badge tone="gray">Inactiva</Badge>}
-          <View style={styles.actionButtons}>
-            <AppButton compact variant="secondary" title="Editar" disabled={!!deleting} onPress={() => openEdit(item)} />
-            <AppButton compact variant="danger" title="Eliminar" loading={deleting === item.id} disabled={!!deleting} onPress={() => setConfirmId(item.id)} />
-          </View>
-        </View>
-
-        {confirmId === item.id ? <View style={styles.confirmBox}>
-          <Text type="small" style={{ flex: 1 }}>¿Eliminar esta asignación del cronograma?</Text>
-          <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === item.id} onPress={() => void remove(item.id)} />
-          <AppButton compact variant="secondary" title="Cancelar" disabled={!!deleting} onPress={() => setConfirmId(null)} />
-        </View> : null}
-      </Card>;
-    }) : <EmptyState icon="🗓️" title="Sin rutas para esta zona" description="Cambia el filtro o crea una nueva asignación para la zona seleccionada." />}
+          {confirmId === item.id ? <View style={styles.confirmBox}>
+            <Text type="small" style={{ flex: 1 }}>¿Eliminar esta cuadrilla del cronograma?</Text>
+            <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === item.id} onPress={() => void remove(item.id)} />
+            <AppButton compact variant="secondary" title="Cancelar" disabled={!!deleting} onPress={() => setConfirmId(null)} />
+          </View> : null}
+        </Card>;
+      }) : <EmptyState icon="🗓️" title="Sin cuadrillas para esta zona"
+        description="Cambia el filtro o crea una nueva cuadrilla para la zona seleccionada." />}
+    </> : null}
 
     <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!saving) setEditing(false); }}>
       <SafeAreaView style={styles.modalScreen} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.modalHead}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Badge tone="green" dot>Módulo 3</Badge>
-              <Text type="title">{draft.id ? 'Editar asignación' : 'Nueva asignación'}</Text>
+              <Badge tone="green" dot>Programación · uso interno</Badge>
+              <Text type="title">{draft.id ? 'Editar cuadrilla' : 'Nueva cuadrilla'}</Text>
               <Text type="small" themeColor="textSecondary">
                 Define la ruta, el responsable y el horario que verán el conductor y los vecinos.
               </Text>
@@ -272,15 +447,15 @@ export function RouteProgramming() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Conductor o cuadrilla asignada</Text>
+            <Text type="smallBold" style={styles.formLabel}>Cuadrilla y conductor asignado</Text>
             {drivers.length ? <>
               <Text type="small" themeColor="textSecondary">Conductores ya programados</Text>
               <Chips values={drivers} value={draft.driverName} onChange={(driverName) => patch({ driverName })} />
             </> : null}
-            <Field label="Conductor responsable" icon="👤" placeholder="Nombre y apellido"
-              value={draft.driverName} onChangeText={(driverName) => patch({ driverName })} />
             <Field label="Cuadrilla de apoyo" icon="👥" placeholder="Ej. Cuadrilla municipal A"
               value={draft.crew} onChangeText={(crew) => patch({ crew })} />
+            <Field label="Conductor responsable" icon="👤" placeholder="Nombre y apellido"
+              value={draft.driverName} onChangeText={(driverName) => patch({ driverName })} />
           </View>
 
           <View style={styles.formGroup}>
@@ -297,7 +472,7 @@ export function RouteProgramming() {
         </ScrollView>
 
         <View style={styles.modalFooter}>
-          <AppButton title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Guardar asignación'}
+          <AppButton title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Guardar cuadrilla'}
             loading={saving} onPress={() => void save()} />
           <AppButton variant="secondary" title="Cancelar" disabled={saving} onPress={() => setEditing(false)} />
         </View>
@@ -307,10 +482,70 @@ export function RouteProgramming() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 14 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  stats: { flexDirection: 'row', gap: 8 },
+  wrap: { gap: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 },
+  titleBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
 
+  // Selector de vista (Día / Semana / Listado)
+  segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border },
+  segmentItem: { flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segmentItemActive: { backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border },
+  segmentText: { fontSize: 13, fontWeight: '700', color: UI.muted },
+  segmentTextActive: { color: UI.primaryDark, fontWeight: '800' },
+
+  // Vista diaria
+  dayStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dayChip: {
+    flexGrow: 1, flexBasis: 72, minWidth: 72, alignItems: 'center', gap: 1, paddingVertical: 9,
+    borderRadius: 16, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border,
+  },
+  dayChipToday: { borderColor: UI.tintStrong, backgroundColor: UI.tint },
+  dayChipActive: { backgroundColor: UI.primary, borderColor: UI.primary },
+  dayChipText: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: UI.muted },
+  dayChipTextOn: { color: '#FFFFFF' },
+  dayChipCount: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: '#93A89B' },
+
+  shiftBlock: { gap: 10 },
+  shiftHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  shiftIcon: { fontSize: 16, lineHeight: 22 },
+  shiftRange: { marginLeft: 'auto' },
+
+  crewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  crewCard: { flexGrow: 1, flexBasis: 320, gap: 10, borderLeftWidth: 4 },
+  crewHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  crewAvatar: { width: 40, height: 40, borderRadius: 13, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  crewAvatarText: { fontSize: 19, lineHeight: 25 },
+  crewName: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: UI.ink },
+  crewMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metaPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border },
+  metaText: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: UI.muted },
+  crewFoot: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+
+  // Matriz semanal
+  tableScroll: { borderRadius: 18, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.surface, overflow: 'hidden' },
+  tableContent: { flexGrow: 1 },
+  table: { minWidth: 210 + DAYS.length * 112 },
+  tableRow: { flexDirection: 'row', alignItems: 'stretch', borderTopWidth: 1, borderTopColor: UI.border },
+  tableHead: { borderTopWidth: 0, backgroundColor: UI.input },
+  crewCol: { width: 210, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 },
+  dayCol: { width: 112, padding: 6, gap: 4, borderLeftWidth: 1, borderLeftColor: UI.border, justifyContent: 'center' },
+  dayColToday: { backgroundColor: UI.tint },
+  headText: { fontSize: 12, lineHeight: 17, fontWeight: '800', color: UI.muted, textAlign: 'center' },
+  headTextToday: { color: UI.primaryDark },
+  crewCellAvatar: { width: 30, height: 30, borderRadius: 10, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  crewCellEmoji: { fontSize: 14, lineHeight: 19 },
+  crewCellName: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: UI.ink },
+  crewCellDetail: { fontSize: 11, lineHeight: 15, color: UI.muted, fontWeight: '600' },
+  cellChip: { backgroundColor: '#FFFFFF', borderRadius: 9, borderWidth: 1, borderColor: UI.border, borderLeftWidth: 3, paddingHorizontal: 6, paddingVertical: 4, gap: 1 },
+  cellTime: { fontSize: 11, lineHeight: 15, fontWeight: '800', color: UI.ink },
+  cellRoute: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: UI.muted },
+  cellEmpty: { fontSize: 13, lineHeight: 18, textAlign: 'center', color: '#BDCCC2' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 9, height: 9, borderRadius: 5 },
+
+  // Listado completo
   assignmentCard: { gap: 11, borderLeftWidth: 4 },
   inactiveCard: { opacity: 0.68 },
   assignmentHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
@@ -330,6 +565,7 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' },
   confirmBox: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, backgroundColor: UI.dangerTint, borderRadius: 14, padding: 10 },
 
+  // Modal de creación / edición
   modalScreen: { flex: 1, backgroundColor: UI.background },
   modalContent: { padding: 18, paddingBottom: 28, gap: 18 },
   modalHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
