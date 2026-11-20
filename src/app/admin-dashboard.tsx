@@ -20,20 +20,95 @@ import {
   summarizeFieldRecords, wasteLabel,
 } from '@/lib/field-records';
 
-type User = { id: string; nombre: string; rol: string; activo?: boolean; permisos?: string[] };
+type User = { id: string; nombre: string; rol: string; activo: boolean; permisos: string[] };
+
+const TABS = [
+  { label: 'Dashboard', icon: '📊' },
+  { label: 'Monitoreo', icon: '◎' },
+  { label: 'Programación', icon: '🗓' },
+  { label: 'Usuarios y Roles', icon: '👥' },
+  { label: 'Reportes', icon: '⚑' },
+  { label: 'Registros', icon: '▤' },
+  { label: 'Campañas y Pop-ups', icon: '📣' },
+  { label: 'Equipo', icon: '◍' },
+] as const;
+
+type TabId = typeof TABS[number]['label'];
+
+const ROLES = [
+  { id: 'ciudadano', label: 'Ciudadano' },
+  { id: 'conductor', label: 'Conductor' },
+  { id: 'administrativo', label: 'Administrativo' },
+] as const;
+
+const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string }> = {
+  Dashboard: {
+    badge: 'Analítica y KPIs',
+    title: 'Tablero de Control',
+    subtitle: 'Indicadores de rendimiento del distrito: toneladas valorizadas, cobertura, eficiencia y reportes.',
+  },
+  Monitoreo: {
+    badge: 'Centro de operaciones',
+    title: 'Tu distrito,\nen un solo mapa.',
+    subtitle: 'Monitorea las rutas de prueba y atiende reportes reales de la comunidad.',
+  },
+  Programación: {
+    badge: 'Rutas y horarios',
+    title: 'Programa el distrito,\nturno por turno.',
+    subtitle: 'Asigna rutas, cuadrillas y horarios que verán los conductores y el cronograma distrital.',
+  },
+  'Usuarios y Roles': {
+    badge: 'Gestión de usuarios',
+    title: 'Usuarios y Roles',
+    subtitle: 'Visualiza, filtra y gestiona perfiles y permisos del distrito.',
+  },
+  Reportes: {
+    badge: 'Alertas ciudadanas',
+    title: 'Reportes de la comunidad',
+    subtitle: 'Valida y despacha las alertas que envían los vecinos desde la app.',
+  },
+  Registros: {
+    badge: 'Módulo 2 · trabajo de campo',
+    title: 'Pesajes e incidencias',
+    subtitle: 'Resumen de lo que registran los conductores durante la jornada de recolección.',
+  },
+  'Campañas y Pop-ups': {
+    badge: 'Publicidad y comunicación',
+    title: 'Mensajes que llegan,\njusto a tiempo.',
+    subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales para los vecinos.',
+  },
+  Equipo: {
+    badge: 'Talento municipal',
+    title: 'Equipo del distrito',
+    subtitle: 'Personal registrado en EcoPillco y su rol dentro de la operación.',
+  },
+};
+
+function reportDate(value?: string) {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  return new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+}
+
+function roleLabel(role: string) {
+  return ROLES.find((item) => item.id === role)?.label ?? role;
+}
+
 async function fetchUsers(): Promise<User[]> {
   const { data, error } = await supabase.from('usuarios').select('id, nombre, rol, activo');
   if (error) throw error;
-  return (data || []).map(u => ({
-    ...u,
+  return (data || []).map((u) => ({
+    id: u.id,
+    nombre: u.nombre,
+    rol: u.rol,
     activo: u.activo !== false,
-    permisos: ['ver_dashboard', 'gestionar_usuarios', 'validar_reportes', 'registrar_pesajes', 'gestionar_rutas'].filter(
-      p => u.permisos?.includes(p) || true // Por defecto, todos los admins tienen permisos completos
-    ),
+    permisos: ['ver_dashboard', 'gestionar_usuarios', 'validar_reportes', 'registrar_pesajes', 'gestionar_rutas'],
   }));
 }
+
 export default function AdminDashboardScreen() {
-  const [tab, setTab] = useState('Monitoreo');
+  const [tab, setTab] = useState<TabId>('Monitoreo');
   const { profile } = useSession();
   const team = useRemoteData(fetchUsers, []);
   const reportData = useRemoteData(fetchReports, []);
@@ -46,50 +121,50 @@ export default function AdminDashboardScreen() {
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
   const isDesktop = dimensions.width >= 1024;
-  const pageCopy = tab === 'Dashboard'
-    ? { badge: 'Analítica y KPIs', title: `Tablero de Control`, subtitle: 'Indicadores de rendimiento del distrito: toneladas valorizadas, cobertura, eficiencia y reportes.' }
-    : tab === 'Programación'
-      ? { badge: 'Rutas y horarios', title: `Programa el distrito,${'\n'}turno por turno.`, subtitle: 'Asigna rutas, cuadrillas y horarios que verán los conductores y el cronograma distrital.' }
-      : tab === 'Usuarios y Roles'
-        ? { badge: 'Gestión de usuarios', title: `Usuarios y Roles`, subtitle: 'Visualiza, filtra y gestiona perfiles y permisos del distrito.' }
-        : tab === 'Campañas y Pop-ups'
-          ? { badge: 'Publicidad y comunicación', title: `Mensajes que llegan,${'\n'}justo a tiempo.`, subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales para los vecinos.' }
-          : {
-              badge: 'Centro de operaciones',
-              title: `Tu distrito,${'\n'}en un solo mapa.`,
-              subtitle: 'Monitorea las rutas de prueba y atiende reportes reales de la comunidad.',
-            };
+  const pageCopy = PAGE_COPY[tab];
+
   const dispatch = async (report: Report) => {
     setBusy(report.id); setError('');
     try {
       const { data, error } = await supabase.from('reportes').update({ estado: 'asignado' }).eq('id', report.id).select('*').single();
       if (error) throw error;
       setReports((all) => all.map((r) => r.id === report.id ? data : r));
-    } catch (e) { setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.'); }
-    finally { setBusy(null); }
+    } catch {
+      setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const changeRole = async (userId: string, newRole: string) => {
-    setBusy(userId);
+    setBusy(userId); setError('');
     try {
-      const { data, error } = await supabase.from('usuarios').update({ rol: newRole }).eq('id', userId).select('*').single();
+      const { error } = await supabase.from('usuarios').update({ rol: newRole }).eq('id', userId);
       if (error) throw error;
-      void loadUsers();
-    } catch (e) { setError('No se pudo cambiar el rol del usuario.'); }
-    finally { setBusy(null); }
+      team.refresh();
+    } catch {
+      setError('No se pudo cambiar el rol del usuario.');
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const toggleStatus = async (userId: string) => {
-    setBusy(userId);
+  const toggleStatus = async (user: User) => {
+    setBusy(user.id); setError('');
     try {
-      const { data, error } = await supabase.from('usuarios').update({ activo: !data?.activo }).eq('id', userId).select('*').single();
+      const { error } = await supabase.from('usuarios').update({ activo: !user.activo }).eq('id', user.id);
       if (error) throw error;
-      void loadUsers();
-    } catch (e) { setError('No se pudo actualizar el estado de la cuenta.'); }
-    finally { setBusy(null); }
+      team.refresh();
+    } catch {
+      setError('No se pudo actualizar el estado de la cuenta.');
+    } finally {
+      setBusy(null);
+    }
   };
+
   // Solo una sesión administrativa activa puede ver el panel.
   if (profile?.role !== 'administrativo') return <Redirect href="/login" />;
+
   // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
     return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
@@ -104,6 +179,33 @@ export default function AdminDashboardScreen() {
     </AppScreen>;
   }
 
+  const reportsList = (limit?: number) => {
+    const items = typeof limit === 'number' ? reports.slice(0, limit) : reports;
+    if (reportData.loading) return <ActivityIndicator color={UI.primary} />;
+    if (reportData.error) return <Notice error>No pudimos cargar reportes. Verifica la migración de la base de datos.</Notice>;
+    if (!items.length) return <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />;
+    return items.map((r) => <Card key={r.id} style={styles.reportCard}>
+      <View style={styles.reportRow}>
+        <View style={styles.reportIcon}>
+          <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text type="smallBold">{r.descripcion}</Text>
+          <Text type="small" themeColor="textSecondary">{reportDate(r.created_at)}</Text>
+          {r.tipo_desecho ? <Text type="small" themeColor="textSecondary">Tipo: {r.tipo_desecho}</Text> : null}
+          {r.volumen ? <Text type="small" themeColor="textSecondary">Volumen: {r.volumen}</Text> : null}
+        </View>
+        <Badge tone={r.estado === 'atendido' ? 'green' : 'amber'}>{r.estado || 'pendiente'}</Badge>
+      </View>
+      <View style={styles.actionButtons}>
+        {r.estado !== 'atendido' ? <>
+          <AppButton compact variant="outline" title="Validar" loading={busy === r.id} onPress={() => void dispatch(r)} />
+          <AppButton compact variant="primary" color="#10B981" title="Despachar" loading={busy === r.id} onPress={() => void dispatch(r)} />
+        </> : null}
+      </View>
+    </Card>);
+  };
+
   // Escritorio (>= 1024px): dashboard completo con barra lateral fija
   return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back={false} scroll={false} action={<SessionAction />}>
     <View style={styles.desktopLayout}>
@@ -116,226 +218,196 @@ export default function AdminDashboardScreen() {
           </View>
         </View>
         <Text style={styles.sidebarTitle}>MENÚ</Text>
-        {([['Dashboard', '📊'], ['Monitoreo', '◎'], ['Programación', '🗓'], ['Usuarios y Roles', '👥'], ['Reportes', '⚑'], ['Registros', '▤'], ['Campañas y Pop-ups', '📣'], ['Equipo', '◍']] as const).map(([item, icon]) =>
-          <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: tab === item }}
-            onPress={() => setTab(item)}
-            style={({ pressed }) => [styles.navItem, tab === item && styles.navItemActive, pressed && { opacity: 0.85 }]}>
-            <Text style={[styles.navItemIcon, tab === item && styles.navItemTextActive]}>{icon}</Text>
-            <Text style={[styles.navItemText, tab === item && styles.navItemTextActive]}>{item}</Text>
+        {TABS.map((item) =>
+          <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ selected: tab === item.label }}
+            onPress={() => setTab(item.label)}
+            style={({ pressed }) => [styles.navItem, tab === item.label && styles.navItemActive, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.navItemIcon, tab === item.label && styles.navItemTextActive]}>{item.icon}</Text>
+            <Text style={[styles.navItemText, tab === item.label && styles.navItemTextActive]}>{item.label}</Text>
           </Pressable>)}
         <View style={styles.sidebarFoot}>
           <Text type="small" themeColor="textSecondary">Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
         </View>
       </ScrollView>
+
       <ScrollView style={styles.mainContent} contentContainerStyle={styles.mainContentInner} showsVerticalScrollIndicator={false}>
-    <View style={{ gap: 8 }}>
-      <Badge tone="green" dot>{pageCopy.badge}</Badge>
-      <Text type="title">{pageCopy.title}</Text>
-      <Text type="small" themeColor="textSecondary">{pageCopy.subtitle}</Text>
-    </View>
-    {error ? <Notice error>{error}</Notice> : null}
-    {tab === 'Monitoreo' && <>
-      <FleetMap reports={reports} />
-      <View style={styles.grid}>
-        <Stat value={fleet.filter((v) => v.status === 'en_curso').length} label="Camiones activos · demo" icon="🚛" />
-        <Stat value={fleet.filter(vehicleOutside).length} label="Fuera de geocerca · demo" icon="📍" />
-      </View>
-      <SectionTitle>Estado de la flota simulada</SectionTitle>
-      {fleet.map((vehicle) => {
-        const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
-        const position = vehiclePosition(vehicle);
-        return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
-          <View style={styles.vehicleHead}>
-            <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
-            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-              <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.truck} · {route.name}</Text>
-              <Text type="small" themeColor="textSecondary">{route.sector}</Text>
-            </View>
-            <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
-          </View>
-          <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
-        </Card>;
-      })}
-      <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
-      <AppButton secondary title={fleet[0].deviating ? 'Restaurar geocerca de EP-01' : 'Probar desvío de EP-01'} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
-      <Notice>Las tres rutas y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
-      <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
-    </>}    {tab === 'Dashboard' && <>      <SectionTitle>KPIs del Distrito · Pillcomarca</SectionTitle>
-      <View style={styles.dashboardGrid}>
-        <Stat value={fieldSummary.totalKg} label="Toneladas valorizadas" icon="⚖️" />
-        <Stat value={fieldSummary.count} label="Registros operativos" icon="📝" />
-        <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
-        <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
-      </View>    {reportData.loading ? <ActivityIndicator color={UI.primary} /> : reportData.error ? <Notice error>No pudimos cargar reportes. Verifica la migración de la base de datos.</Notice> : reports.length ?        reports.map((r) => <Card key={r.id}>          <View style={styles.reportRow}>
-            <View style={styles.reportIcon}>
-              <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="textSecondary">
-                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at))}
-              </Text>
-              {r.tipo_desecho && <Text type="small" themeColor="textSecondary">Tipo: {r.tipo_desecho}</Text>}
-              {r.volumen && <Text type="small" themeColor="textSecondary">Vol: {r.volumen}</Text>}
-            </View>
-          </View>
-          <View style={styles.actionButtons}>
-            {r.estado !== 'atendido' && <AppButton title="Validar" variant="outline" onPress={() => void dispatch(r)} />}
-            {r.estado !== 'atendido' && <AppButton title="Despachar" variant="primary" color="#10B981" onPress={() => void dispatch(r)} />}
-          </View>
-        </Card>) :          <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />}
-      <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />    {reportData.loading ? <ActivityIndicator color={UI.primary} /> : reportData.error ? <Notice error>No pudimos cargar reportes. Comprueba que exista la tabla y las políticas del Módulo 1.</Notice> : reports.length ?        reports.map((r) => <Card key={r.id} style={styles.reportCard}>
-          <View style={styles.reportRow}>
-            <View style={styles.reportIcon}>
-              <Text style={styles.reportEmoji}>{r.estado === 'pendiente' ? '⏳' : '✅'}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="textSecondary">Reporte #{String(r.id).slice(0, 8)}</Text>
-            </View>
-          </View>
-        </Card>) :          <EmptyState title="Todo al día" description="No hay reportes ciudadanos disponibles." />}
-    {tab === 'Programación' && <RouteProgramming />}    {tab === 'Usuarios y Roles' && <>      <Notice>Gestión de Usuarios y Roles · Municipalidad de Pillcomarque</Notice>
-      {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?        team.data.map((u) => <Card key={u.id} style={styles.userCard}>
-          <View style={userStatusBadge(u.estado)}>
-            <Text type="smallBold" style={badgeStatusStyle(u.estado)}>{estadoLabel(u.estado)}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
-            <Text type="small" themeColor="textSecondary">{u.rol}</Text>
-          </View>
-          <View style={userActionButtons(u.id, u.rol)}>
-            <AppButton title="Cambiar rol" variant="outline" onPress={() => void changeRole(u.id)} />
-            <AppButton title={u.activo ? 'Suspender' : 'Reactivar'} variant="danger" onPress={() => void toggleStatus(u.id)} />
-          </View>
-        </Card>) :          <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}      <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />    </>}    {tab === 'Campañas y Pop-ups' && <CampaignManager />}    {tab === 'Reportes' && <>      <Notice>Reportes ciudadanos de EcoPillco. Los nuevos reportes tienen estado "Pendiente" tras ser enviados desde la app.</Notice>
-      {reportData.loading ? <ActivityIndicator color={UI.primary} /> : reportData.error ? <Notice error>No pudimos cargar reportes. Verifica la migración de la base de datos.</Notice> : reports.length ?
-        reports.map((r) => <Card key={r.id}>          <View style={styles.reportRow}>
-            <View style={styles.reportIcon}>
-              <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="textSecondary">
-                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at))}
-              </Text>
-              {r.tipo_desecho && <Text type="small" themeColor="textSecondary">Tipo: {r.tipo_desecho}</Text>}
-              {r.volumen && <Text type="small" themeColor="textSecondary">Vol: {r.volumen}</Text>}
-            </View>
-          </View>
-          <View style={styles.actionButtons}>
-            {r.estado !== 'atendido' && <AppButton title="Validar" variant="outline" onPress={() => void dispatch(r)} />}
-            {r.estado !== 'atendido' && <AppButton title="Despachar" variant="primary" color="#10B981" onPress={() => void dispatch(r)} />}
-          </View>
-        </Card>) :          <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />}
-      <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
-    </>}    {tab === 'Equipo' && <>
-      {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
-        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
-        <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
-      <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
-    </>}  </>};
-    {tab === 'Campañas y Pop-ups' && <CampaignManager />}
-    {tab === 'Equipo' && <>
-      {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice> : team.data.length ?
-        team.data.map((u) => <Card key={u.id}><View style={styles.person}><View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View><View style={{ flex: 1, gap: 6 }}><Text type="smallBold">{u.nombre || 'Sin nombre'}</Text><Badge tone="gray">{u.rol}</Badge></View></View></Card>) :
-        <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
-      <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
-    </>}
-    {tab === 'Reportes' && <>
-      <Notice>Reportes ciudadanos de EcoPillco. Los nuevos reportes tienen estado "Pendiente" tras ser enviados desde la app.</Notice>
-      {reportData.loading ? <ActivityIndicator color={UI.primary} /> : reportData.error ? <Notice error>No pudimos cargar reportes. Verifica la migración de la base de datos.</Notice> : reports.length ?
-        reports.map((r) => <Card key={r.id}>
-          <View style={styles.reportRow}>
-            <View style={styles.reportIcon}>
-              <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="textSecondary">
-                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at))}
-              </Text>
-              {r.tipo_desecho && <Text type="small" themeColor="textSecondary">Tipo: {r.tipo_desecho}</Text>}
-              {r.volumen && <Text type="small" themeColor="textSecondary">Vol: {r.volumen}</Text>}
-            </View>
-          </View>
-          <View style={styles.actionButtons}>
-            {r.estado !== 'atendido' && <AppButton title="Validar" variant="outline" onPress={() => void dispatch(r)} />}
-            {r.estado !== 'atendido' && <AppButton title="Despachar" variant="primary" color="#10B981" onPress={() => void dispatch(r)} />}
-          </View>
-        </Card>) :
-        <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />}
-      <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
-    </>}
-    {tab === 'Registros' && <>
-      <Notice>Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo. Los datos provienen de Supabase (tabla <Text type="smallBold">registros_campo</Text>).</Notice>
-      {fieldData.loading ? <ActivityIndicator color={UI.primary} /> : null}
-      {fieldData.error ? <Notice error>No pudimos consultar los registros de campo. Aplica la migración del Módulo 2 y revisa las políticas RLS para administradores.</Notice> : null}
-      {!fieldData.loading && !fieldData.error && !fieldSummary.count
-        ? <EmptyState title="Sin registros de campo" description="Cuando los conductores guarden su primer pesaje del Módulo 2 aparecerá aquí." />
-        : <>
+        <View style={{ gap: 8 }}>
+          <Badge tone="green" dot>{pageCopy.badge}</Badge>
+          <Text type="title">{pageCopy.title}</Text>
+          <Text type="small" themeColor="textSecondary">{pageCopy.subtitle}</Text>
+        </View>
+
+        {error ? <Notice error>{error}</Notice> : null}
+
+        {tab === 'Monitoreo' ? <>
+          <FleetMap reports={reports} />
           <View style={styles.grid}>
-            <Stat value={formatKg(fieldSummary.totalKg)} label="kg recolectados" icon="⚖️" />
-            <Stat value={fieldSummary.count} label="registros operativos" icon="📝" />
-            <Stat value={fieldSummary.incidents} label="incidencias reportadas" icon="⚠️" />
+            <Stat value={fleet.filter((v) => v.status === 'en_curso').length} label="Camiones activos · demo" icon="🚛" />
+            <Stat value={fleet.filter(vehicleOutside).length} label="Fuera de geocerca · demo" icon="📍" />
           </View>
-
-          <SectionTitle>Kilogramos por tipo de material</SectionTitle>
-          <Card>
-            {fieldSummary.byWaste.map((item) => <View key={item.id} style={styles.barRow}>
-              <View style={styles.barHead}>
-                <Text type="smallBold">{item.label}</Text>
-                <Text type="small" themeColor="textSecondary">{formatKg(item.kg)} kg · {item.count}</Text>
+          <SectionTitle>Estado de la flota simulada</SectionTitle>
+          {fleet.map((vehicle) => {
+            const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
+            const position = vehiclePosition(vehicle);
+            return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
+              <View style={styles.vehicleHead}>
+                <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.truck} · {route.name}</Text>
+                  <Text type="small" themeColor="textSecondary">{route.sector}</Text>
+                </View>
+                <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
               </View>
-              <View style={styles.barTrack}>
-                <View style={[styles.barFill, { width: `${Math.round(item.kg / maxWasteKg * 100)}%`, backgroundColor: UI.primary }]} />
-              </View>
-            </View>)}
-          </Card>
+              <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+            </Card>;
+          })}
+          <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
+          <AppButton secondary title={fleet[0].deviating ? 'Restaurar geocerca de EP-01' : 'Probar desvío de EP-01'} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+          <Notice>Las tres rutas y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
+          <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
+        </> : null}
 
-          <SectionTitle>Incidencias de la jornada</SectionTitle>
-          <Card>
-            {fieldSummary.byIncidence.map((item) => <View key={item.id} style={styles.incidenceRow}>
-              <Badge tone={incidenceTone(item.id)}>{incidenceLabel(item.id)}</Badge>
-              <Text type="small" themeColor="textSecondary" style={styles.incidenceCount}>{item.count} registro(s)</Text>
-            </View>)}
-          </Card>
+        {tab === 'Dashboard' ? <>
+          <SectionTitle>KPIs del Distrito · Pillcomarca</SectionTitle>
+          <View style={styles.grid}>
+            <Stat value={formatKg(fieldSummary.totalKg)} label="kg valorizados" icon="⚖️" />
+            <Stat value={fieldSummary.count} label="Registros operativos" icon="📝" />
+            <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
+            <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
+          </View>
+          <SectionTitle action={<Badge tone="gray">{reports.length} en total</Badge>}>Últimos reportes</SectionTitle>
+          {reportsList(5)}
+          <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
+        </> : null}
 
-          <SectionTitle>Resumen por conductor</SectionTitle>
-          {fieldSummary.byConductor.length ? fieldSummary.byConductor.map((driver) => <Card key={driver.id}>
-            <View style={styles.person}>
-              <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text type="smallBold">{driver.name || 'Conductor'}</Text>
-                <Text type="small" themeColor="textSecondary">{formatKg(driver.kg)} kg · {driver.count} registro(s)</Text>
-              </View>
-              <Badge tone={driver.incidents ? 'amber' : 'green'}>{driver.incidents ? `${driver.incidents} incidencia(s)` : 'Sin incidencias'}</Badge>
-            </View>
-          </Card>) : <Notice>Aún no hay pesajes asociados a un conductor.</Notice>}
+        {tab === 'Programación' ? <RouteProgramming /> : null}
 
-          <SectionTitle>Historial reciente</SectionTitle>
-          {fieldData.data.slice(0, 10).map((record) => <Card key={record.id}>
-            <View style={styles.recordHeader}>
-              <Badge tone={incidenceTone(record.incidencia)}>{incidenceLabel(record.incidencia)}</Badge>
-              <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
-            </View>
-            <View style={styles.recordBody}>
-              {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia fotográfica del registro" /> : null}
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text type="subtitle">{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
-                <Text type="small" themeColor="textSecondary">{record.conductor_nombre || 'Conductor'} · {record.sector}</Text>
-                {record.observacion ? <Text type="small" themeColor="textSecondary">{record.observacion}</Text> : null}
+        {tab === 'Usuarios y Roles' ? <>
+          <Notice>Los cambios de rol y estado se guardan en Supabase (tabla <Text type="smallBold">usuarios</Text>).</Notice>
+          {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error
+            ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice>
+            : team.data.length ? team.data.map((u) => <Card key={u.id} style={styles.userCard}>
+              <View style={styles.userHead}>
+                <View style={styles.avatar}>
+                  <Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
+                  <Text type="small" themeColor="textSecondary">{roleLabel(u.rol)}</Text>
+                </View>
+                <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
               </View>
-            </View>
-          </Card>)}
-        </>}
-      <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
-    </>}
+              <View style={styles.roleBlock}>
+                <Text type="small" themeColor="textSecondary">Rol asignado</Text>
+                <Chips values={ROLES.map((role) => role.label)} value={roleLabel(u.rol)}
+                  onChange={(label) => {
+                    const next = ROLES.find((role) => role.label === label);
+                    if (next && next.id !== u.rol) void changeRole(u.id, next.id);
+                  }} />
+              </View>
+              <View style={styles.actionButtons}>
+                <AppButton compact variant={u.activo ? 'danger' : 'secondary'}
+                  title={u.activo ? 'Suspender cuenta' : 'Reactivar cuenta'}
+                  loading={busy === u.id} onPress={() => void toggleStatus(u)} />
+              </View>
+            </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
+          <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
+        </> : null}
+
+        {tab === 'Reportes' ? <>
+          <Notice>Reportes ciudadanos de EcoPillco. Los nuevos reportes llegan con estado «pendiente» desde la app.</Notice>
+          {reportsList()}
+          <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
+        </> : null}
+
+        {tab === 'Registros' ? <>
+          <Notice>Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo. Los datos provienen de Supabase (tabla <Text type="smallBold">registros_campo</Text>).</Notice>
+          {fieldData.loading ? <ActivityIndicator color={UI.primary} /> : null}
+          {fieldData.error ? <Notice error>No pudimos consultar los registros de campo. Aplica la migración del Módulo 2 y revisa las políticas RLS para administradores.</Notice> : null}
+          {!fieldData.loading && !fieldData.error && !fieldSummary.count
+            ? <EmptyState title="Sin registros de campo" description="Cuando los conductores guarden su primer pesaje del Módulo 2 aparecerá aquí." />
+            : !fieldData.error ? <>
+              <View style={styles.grid}>
+                <Stat value={formatKg(fieldSummary.totalKg)} label="kg recolectados" icon="⚖️" />
+                <Stat value={fieldSummary.count} label="registros operativos" icon="📝" />
+                <Stat value={fieldSummary.incidents} label="incidencias reportadas" icon="⚠️" />
+              </View>
+
+              <SectionTitle>Kilogramos por tipo de material</SectionTitle>
+              <Card>
+                {fieldSummary.byWaste.map((item) => <View key={item.id} style={styles.barRow}>
+                  <View style={styles.barHead}>
+                    <Text type="smallBold">{item.label}</Text>
+                    <Text type="small" themeColor="textSecondary">{formatKg(item.kg)} kg · {item.count}</Text>
+                  </View>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${Math.round(item.kg / maxWasteKg * 100)}%`, backgroundColor: UI.primary }]} />
+                  </View>
+                </View>)}
+              </Card>
+
+              <SectionTitle>Incidencias de la jornada</SectionTitle>
+              <Card>
+                {fieldSummary.byIncidence.map((item) => <View key={item.id} style={styles.incidenceRow}>
+                  <Badge tone={incidenceTone(item.id)}>{incidenceLabel(item.id)}</Badge>
+                  <Text type="small" themeColor="textSecondary" style={styles.incidenceCount}>{item.count} registro(s)</Text>
+                </View>)}
+              </Card>
+
+              <SectionTitle>Resumen por conductor</SectionTitle>
+              {fieldSummary.byConductor.length ? fieldSummary.byConductor.map((driver) => <Card key={driver.id}>
+                <View style={styles.person}>
+                  <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(driver.name || 'C').charAt(0).toUpperCase()}</Text></View>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text type="smallBold">{driver.name || 'Conductor'}</Text>
+                    <Text type="small" themeColor="textSecondary">{formatKg(driver.kg)} kg · {driver.count} registro(s)</Text>
+                  </View>
+                  <Badge tone={driver.incidents ? 'amber' : 'green'}>{driver.incidents ? `${driver.incidents} incidencia(s)` : 'Sin incidencias'}</Badge>
+                </View>
+              </Card>) : <Notice>Aún no hay pesajes asociados a un conductor.</Notice>}
+
+              <SectionTitle>Historial reciente</SectionTitle>
+              {fieldData.data.slice(0, 10).map((record) => <Card key={record.id}>
+                <View style={styles.recordHeader}>
+                  <Badge tone={incidenceTone(record.incidencia)}>{incidenceLabel(record.incidencia)}</Badge>
+                  <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
+                </View>
+                <View style={styles.recordBody}>
+                  {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia fotográfica del registro" /> : null}
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text type="subtitle">{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
+                    <Text type="small" themeColor="textSecondary">{record.conductor_nombre || 'Conductor'} · {record.sector}</Text>
+                    {record.observacion ? <Text type="small" themeColor="textSecondary">{record.observacion}</Text> : null}
+                  </View>
+                </View>
+              </Card>)}
+            </> : null}
+          <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
+        </> : null}
+
+        {tab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
+
+        {tab === 'Equipo' ? <>
+          {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error
+            ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice>
+            : team.data.length ? team.data.map((u) => <Card key={u.id}>
+              <View style={styles.person}>
+                <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
+                  <Badge tone="gray">{roleLabel(u.rol)}</Badge>
+                </View>
+                <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
+              </View>
+            </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
+          <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
+        </> : null}
       </ScrollView>
     </View>
   </AppScreen>;
 }
+
 const styles = StyleSheet.create({
   // Bloqueo en móvil
   restrictedView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
@@ -371,6 +443,7 @@ const styles = StyleSheet.create({
   vehicleEmoji: { fontSize: 22, lineHeight: 28 },
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+
   barRow: { gap: 6 },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: UI.border, overflow: 'hidden' },
@@ -380,64 +453,16 @@ const styles = StyleSheet.create({
   recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   thumbnail: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#E5E7EB' },
-  // Estilos para la Bandeja de Validación y Despacho (Módulo 5)
-  validationCardStyle: (estado: string) => ({
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: '#0C3A23',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 1,
-  }),
-  validationCardContent: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'flex-start',
-  },
-  validationLeftColumn: { flex: 1, minWidth: 0 },
-  validationStatusBadge: {
-    backgroundColor: '#E5E7EB',
-    color: '#374151',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 999,
-    fontSize: 11,
-    fontWeight: '600',
-    marginBottom: 8,
-    alignSelf: 'flex-start',
-  },
-  validationRightColumn: { alignItems: 'flex-end', flexDirection: 'column', gap: 4 },
-  validationPhoto: { width: 80, height: 80, borderRadius: 12, backgroundColor: '#F3F4F6', resizeMode: 'cover' },
-  validationActions: { marginTop: 8, flexDirection: 'row', gap: 8, alignItems: 'center' },
-  validationStateDropdown: (estado: string) => ({
-    width: 120,
-    // Aplicar color de fondo según el estado
-    backgroundColor: estado === 'pendiente' ? '#FEF6E7' : estado === 'validado' ? '#EFF8FF' : '#F5F5F5',
-    borderWidth: 1,
-    borderColor: estado === 'pendiente' ? '#F59E0B' : estado === 'validado' ? '#3B82F4' : '#CCCCCC',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  }),
 
-  validationCardStyle: (estado: string) => ({
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: '#0C3A23',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 1,
-  }),
+  // Reportes
+  reportCard: { padding: 14 },
+  reportRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF6E7', alignItems: 'center', justifyContent: 'center' },
+  reportEmoji: { fontSize: 20, lineHeight: 26 },
 
-  validationCardContent: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'flex-start',
-  },
+  // Usuarios y roles
+  userCard: { gap: 12 },
+  userHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  roleBlock: { gap: 6 },
+  actionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
 });
