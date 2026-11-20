@@ -5,10 +5,6 @@ import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
-import { HelpTutorialsScreen } from '@/app/help-tutorials';
-import { CitizenNotificationsScreen } from '@/app/notifications';
-import { CollectorNotificationsScreen } from '@/app/notifications';
-import { AdminNotificationsScreen } from '@/app/notifications';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();

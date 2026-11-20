@@ -1,13 +1,24 @@
-import { type PropsWithChildren } from 'react';
+import { type PropsWithChildren, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { cardShadow, UI } from '@/constants/theme';
 
+// El panel administrativo usa todo el ancho de la pantalla en computadora.
+// Se usa includes porque la ruta puede llegar con barra final, subruta o prefijo.
+function isAdminPath(value: string | null | undefined) {
+  return (value ?? '').split(/[?#]/)[0].replace(/\/+$/, '').includes('/admin-dashboard');
+}
+
+const subscribeToLocation = () => () => {};
+const getClientPath = () => (typeof window === 'undefined' ? '' : window.location.pathname);
+const getServerPath = () => '';
+
 export function MobileWrapper({ children }: PropsWithChildren) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
-  // El panel administrativo usa todo el ancho de la pantalla en computadora.
-  const adminRoute = pathname === '/admin-dashboard';
+  // Respaldo: en web se lee la URL real, por si el router aún no reporta la ruta.
+  const locationPath = useSyncExternalStore(subscribeToLocation, getClientPath, getServerPath);
+  const adminRoute = isAdminPath(pathname) || isAdminPath(locationPath);
   const desktop = Platform.OS === 'web' && width > 520 && !adminRoute;
   return (
     <View style={[styles.outer, adminRoute && styles.fullOuter, desktop && styles.desktop]}>
@@ -21,6 +32,6 @@ const styles = StyleSheet.create({
   fullOuter: { alignItems: 'stretch' },
   desktop: { backgroundColor: '#E4EEE7', paddingVertical: 24 },
   frame: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: UI.background, overflow: 'hidden' },
-  fullFrame: { maxWidth: '100%' },
+  fullFrame: { maxWidth: '100%', width: '100%', alignSelf: 'stretch' },
   desktopFrame: { borderRadius: 26, borderWidth: 1, borderColor: '#D3E2D8', ...cardShadow },
 });

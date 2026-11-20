@@ -1,8 +1,9 @@
-import { useState, useSession } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View, ScrollView, TouchableOpacity, Text as RNText } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, AppButton, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { useSession } from '@/lib/session';
 
 /**
  * Módulo 7: Centro de Ayuda y Tutoriales

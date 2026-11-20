@@ -4,6 +4,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, AppButton, Badge, Card, EmptyState, Notice, SectionTitle, Chips } from '@/components/ui/app-ui';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/constants/theme';
+import { useSession } from '@/lib/session';
 
 /**
  * Módulo 7: Centro de Notificaciones y Avisos Masivos
