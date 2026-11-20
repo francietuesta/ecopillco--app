@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
@@ -11,9 +11,12 @@ import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
+import { useNotifications } from '@/lib/notifications';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
+  { title: 'Avisos', detail: 'Novedades del distrito', icon: '🔔', href: '/notifications' },
+  { title: 'Ayuda', detail: 'Guías paso a paso', icon: '💡', href: '/help-tutorials' },
   { title: 'Reportar', detail: 'Cuidemos tu zona', icon: '📍', href: '/citizen-map' },
   { title: 'Obras', detail: 'Tu distrito avanza', icon: '🏗️', href: '/works' },
   { title: 'Calificar', detail: 'Tu opinión cuenta', icon: '⭐', href: '/rating' },
@@ -34,6 +37,7 @@ export default function EntryScreen() {
 function HomeScreen() {
   const { profile } = useSession();
   const { fleet, resetDemo } = useSimulation();
+  const { notifications, unreadCount } = useNotifications('ciudadano');
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const truck = fleet.find((v) => v.routeId === routeId)!;
@@ -114,6 +118,19 @@ function HomeScreen() {
       {truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary" onPress={resetDemo} />}
     </Card>
 
+    <Pressable accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
+      onPress={() => router.push('/notifications')}
+      style={({ pressed }) => [styles.noticesCard, pressed && { opacity: 0.9 }]}>
+      <View style={styles.noticesIcon}><Text style={styles.noticesEmoji}>🔔</Text></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text type="smallBold">{unreadCount ? `Tienes ${unreadCount} aviso${unreadCount === 1 ? '' : 's'} sin leer` : 'Avisos del distrito'}</Text>
+        <Text type="small" themeColor="textSecondary" numberOfLines={1}>
+          {notifications[0]?.titulo || 'Horarios, alertas y campañas de la municipalidad.'}
+        </Text>
+      </View>
+      {unreadCount ? <Badge tone="amber" dot>{unreadCount}</Badge> : <Text style={styles.noticesArrow}>›</Text>}
+    </Pressable>
+
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>
       {shortcuts.map((item) => <ActionTile key={item.title} icon={item.icon} title={item.title}
@@ -158,6 +175,14 @@ const styles = StyleSheet.create({
   detailIcon: { fontSize: 17, lineHeight: 22 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+
+  noticesCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.surface,
+    borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 14,
+  },
+  noticesIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  noticesEmoji: { fontSize: 21, lineHeight: 27 },
+  noticesArrow: { fontSize: 24, lineHeight: 28, color: UI.muted, fontWeight: '800' },
 
   benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   benefitTag: { color: 'rgba(255,255,255,0.8)', fontSize: 10.5, lineHeight: 15, fontWeight: '800', letterSpacing: 1.2 },

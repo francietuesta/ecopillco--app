@@ -193,6 +193,7 @@ export function ProgressBar({ value, color = UI.primary }: { value: number; colo
 
 const tabs: { label: string; icon: string; href: Href }[] = [
   { label: 'Inicio', icon: '⌂', href: '/' }, { label: 'Novedades', icon: '▤', href: '/news' },
+  { label: 'Avisos', icon: '◉', href: '/notifications' },
   { label: 'Beneficios', icon: '◇', href: '/promotions' }, { label: 'Servicios', icon: '⊞', href: '/explore' },
 ];
 

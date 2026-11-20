@@ -21,10 +21,12 @@ import {
   syncPendingFieldRecords, type FieldRecord,
 } from '@/lib/field-records';
 import { MATERIAL_TYPES } from '@/lib/waste-typing';
+import { useNotifications } from '@/lib/notifications';
 
 export default function CollectorRouteScreen() {
   const { profile } = useSession();
   const { fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation } = useSimulation();
+  const { notifications, unreadCount } = useNotifications('conductor');
   const { data: reports, loading, error, refresh } = useRemoteData(fetchReports, []);
   const loadFieldRecords = useCallback(() => fetchFieldRecords(profile?.id), [profile?.id]);
   const { data: fieldRecords, loading: fieldLoading, error: fieldError, refresh: refreshFieldRecords } = useRemoteData(loadFieldRecords, []);
@@ -57,6 +59,25 @@ export default function CollectorRouteScreen() {
 
   return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false} action={<SessionAction />}>
     <AssignedTaskCard />
+    <Card style={styles.moduleCard}>
+      <View style={styles.moduleHead}>
+        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🔔</Text></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>Módulo 7</Badge>
+          <Text type="subtitle">Avisos y ayuda</Text>
+        </View>
+        {unreadCount ? <Badge tone="amber" dot>{`${unreadCount} nuevo(s)`}</Badge> : null}
+      </View>
+      <Text type="small" themeColor="textSecondary">
+        {notifications[0]?.titulo
+          ? `Último aviso: ${notifications[0].titulo}.`
+          : 'Revisa los mensajes del equipo administrativo y las guías de tu jornada.'}
+      </Text>
+      <View style={styles.moduleActions}>
+        <AppButton icon="🔔" title="Avisos operativos" onPress={() => router.push('/notifications')} />
+        <AppButton variant="secondary" icon="💡" title="Centro de ayuda" onPress={() => router.push('/help-tutorials')} />
+      </View>
+    </Card>
     <Card style={styles.routeCard}>
       <View style={styles.routeHead}>
         <View style={[styles.routeIcon, { backgroundColor: `${route.color}18` }]}>
@@ -189,6 +210,7 @@ const styles = StyleSheet.create({
   moduleHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   moduleIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   moduleEmoji: { fontSize: 22, lineHeight: 28 },
+  moduleActions: { gap: 8 },
   stats: { flexDirection: 'row', gap: 8 },
   materialPreview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   materialChip: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

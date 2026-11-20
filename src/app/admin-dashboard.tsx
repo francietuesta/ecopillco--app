@@ -239,6 +239,8 @@ export default function AdminDashboardScreen() {
           <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
           <Text type="title" style={styles.restrictedTitle}>Acceso restringido</Text>
           <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
+          <AppButton icon="🔔" title="Avisos masivos" onPress={() => router.push('/notifications')} />
+          <AppButton icon="💡" variant="outline" title="Centro de ayuda" onPress={() => router.push('/help-tutorials')} />
           <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void supabase.auth.signOut()} />
         </View>
       </View>
