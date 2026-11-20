@@ -115,7 +115,7 @@ export default function AdminDashboardScreen() {
             <Text type="small" themeColor="textSecondary">Administración</Text>
           </View>
         </View>
-        <Text style={styles.sidebarTitle} fontSize={6}>M</Text>
+        <Text style={styles.sidebarTitle}>MENÚ</Text>
         {([['Dashboard', '📊'], ['Monitoreo', '◎'], ['Programación', '🗓'], ['Usuarios y Roles', '👥'], ['Reportes', '⚑'], ['Registros', '▤'], ['Campañas y Pop-ups', '📣'], ['Equipo', '◍']] as const).map(([item, icon]) =>
           <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: tab === item }}
             onPress={() => setTab(item)}
@@ -124,7 +124,7 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.navItemText, tab === item && styles.navItemTextActive]}>{item}</Text>
           </Pressable>)}
         <View style={styles.sidebarFoot}>
-          <Text type="tiny" themeColor="textSecondary" fontSize={4}>P</Text>
+          <Text type="small" themeColor="textSecondary">Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
         </View>
       </ScrollView>
@@ -349,21 +349,21 @@ const styles = StyleSheet.create({
   restrictedSub: { textAlign: 'center', color: UI.muted, marginBottom: 8 },
 
   // Layout de escritorio
-  desktopLayout: { flex: 1, flexDirection: 'row', minHeight: 0, height: '100vh' },
-  sidebar: { width: 60, backgroundColor: 'transparent', border: 'none', height: '100vh', padding: 2, overflow: 'hidden' },
+  desktopLayout: { flex: 1, flexDirection: 'row', minHeight: 0 },
+  sidebar: { width: 250, backgroundColor: UI.surface, borderRightWidth: 1, borderRightColor: UI.border },
   sidebarContent: { padding: 20, gap: 10, flexGrow: 1 },
   sidebarBrand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: UI.border },
   sidebarLogo: { width: 42, height: 42, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   sidebarLogoText: { fontSize: 22, lineHeight: 28, color: UI.primaryDark },
-  sidebarTitle: { color: UI.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 10, marginBottom: 2 },
-  navItem: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 24, borderRadius: 4, paddingHorizontal: 3, paddingVertical: 2 },
-  navItemActive: { backgroundColor: 'transparent' },
-  navItemIcon: { fontSize: 10, lineHeight: 14 },
-  navItemText: { fontSize: 8, fontWeight: '400' },
-  navItemTextActive: { color: UI.primary },
+  sidebarTitle: { color: UI.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 10, marginBottom: 2 },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderRadius: 14, paddingHorizontal: 14 },
+  navItemActive: { backgroundColor: UI.primary },
+  navItemIcon: { fontSize: 18, lineHeight: 24, color: UI.muted },
+  navItemText: { fontSize: 15, fontWeight: '700', color: UI.ink },
+  navItemTextActive: { color: '#FFFFFF' },
   sidebarFoot: { marginTop: 'auto', gap: 8, paddingTop: 16, borderTopWidth: 1, borderTopColor: UI.border },
-  mainContent: { flex: 1, minWidth: 0, height: '100vh' },
-  mainContentInner: { padding: 24, paddingBottom: 40, gap: 20, height: '100%' },
+  mainContent: { flex: 1, minWidth: 0 },
+  mainContentInner: { padding: 24, paddingBottom: 40, gap: 20 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
