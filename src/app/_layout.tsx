@@ -34,6 +34,8 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
         <Stack.Screen name="admin-dashboard" />
         <Stack.Screen name="field-registro" />
         <Stack.Screen name="waste-typing" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="help-tutorials" />
       </Stack.Protected>
     </Stack>;
   }
@@ -47,7 +49,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
       <Stack.Screen name="citizen-map" /><Stack.Screen name="explore" />
     </Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor'}>
+    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="help-tutorials" />
       <Stack.Screen name="notifications" />
     </Stack.Protected>

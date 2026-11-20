@@ -1,449 +1,342 @@
-import { useState, useEffect } from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity, Text as RNText, RefreshControl } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppScreen, AppButton, Badge, Card, EmptyState, Notice, SectionTitle, Chips } from '@/components/ui/app-ui';
+import {
+  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
+} from '@/components/ui/app-ui';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-/**
- * Módulo 7: Centro de Notificaciones y Avisos Masivos
- */
+/* ---------------------------------------------------------------------------
+ * Módulo 7 · Centro de Notificaciones y Avisos Masivos.
+ *
+ * El panel administrativo redacta avisos para todos los vecinos, para una zona
+ * o sector, o para el personal operativo. Ciudadanos y conductores ven la
+ * bandeja correspondiente. Si la tabla `notificaciones` todavía no existe en
+ * Supabase se muestran avisos de demostración y el envío queda guardado en esta
+ * pantalla, para que el módulo nunca aparezca vacío.
+ * ------------------------------------------------------------------------- */
 
-/** Interfaz para una notificación */
-interface Notification {
+type Audience = 'todos' | 'zona' | 'personal' | 'ciudadano';
+type NoticeType = 'horario' | 'alerta' | 'campaña' | 'mantenimiento' | 'otro';
+
+type Notification = {
   id: string;
   titulo: string;
   contenido: string;
   tipo: string;
-  para: string;
-  sector?: string;
-  fecha_enviado?: string;
+  para: Audience;
+  sector: string | null;
+  fecha_enviado: string | null;
   leido: boolean;
   created_at: string;
+};
+
+const TYPES: { id: NoticeType; label: string; icon: string; tone: 'green' | 'blue' | 'amber' | 'gray' | 'red' }[] = [
+  { id: 'horario', label: 'Horario', icon: '🕐', tone: 'blue' },
+  { id: 'alerta', label: 'Alerta', icon: '⚠️', tone: 'red' },
+  { id: 'campaña', label: 'Campaña', icon: '📢', tone: 'green' },
+  { id: 'mantenimiento', label: 'Mantenimiento', icon: '🔧', tone: 'amber' },
+  { id: 'otro', label: 'Otro', icon: 'ℹ️', tone: 'gray' },
+];
+
+const AUDIENCES: { id: Audience; label: string; detail: string }[] = [
+  { id: 'todos', label: 'Todos los vecinos', detail: 'El aviso aparece en la app de todos los ciudadanos.' },
+  { id: 'zona', label: 'Zona / sector', detail: 'Solo lo ven los vecinos del sector que indiques.' },
+  { id: 'personal', label: 'Personal operativo', detail: 'Conductores y cuadrillas reciben el aviso en su jornada.' },
+];
+
+const DEMO_NOTIFICATIONS: Notification[] = [
+  {
+    id: 'demo-notice-1',
+    titulo: 'Cambio de horario por feriado',
+    contenido: 'El servicio de recolección selectiva del viernes se adelantará a las 14:00. No dejes tus residuos en la vía después de las 14:30.',
+    tipo: 'horario', para: 'todos', sector: null, leido: false,
+    fecha_enviado: '2026-11-18T08:00:00-05:00', created_at: '2026-11-18T08:00:00-05:00',
+  },
+  {
+    id: 'demo-notice-2',
+    titulo: 'Vía bloqueada por caída de árbol',
+    contenido: 'El sector 3 de Pillcomarca presenta una caída de árbol sobre la vía principal. Evita la zona y reporta cualquier acumulación de residuos.',
+    tipo: 'alerta', para: 'todos', sector: null, leido: false,
+    fecha_enviado: '2026-11-17T17:20:00-05:00', created_at: '2026-11-17T17:20:00-05:00',
+  },
+  {
+    id: 'demo-notice-3',
+    titulo: 'Campaña «Plástico Cero»',
+    contenido: 'Únete a la campaña semanal de reducción de plásticos de un solo uso. Lleva tus envases reutilizables al centro de acopio más cercano.',
+    tipo: 'campaña', para: 'todos', sector: null, leido: true,
+    fecha_enviado: '2026-11-16T10:00:00-05:00', created_at: '2026-11-16T10:00:00-05:00',
+  },
+  {
+    id: 'demo-notice-4',
+    titulo: 'Mantenimiento de contenedores',
+    contenido: 'Los contenedores de reciclaje del Sector 2 serán vaciados el sábado por la mañana. El servicio se reanuda con normalidad el lunes.',
+    tipo: 'mantenimiento', para: 'zona', sector: 'Sector 2', leido: false,
+    fecha_enviado: '2026-11-15T09:30:00-05:00', created_at: '2026-11-15T09:30:00-05:00',
+  },
+  {
+    id: 'demo-notice-5',
+    titulo: 'Punto de encuentro de la cuadrilla',
+    contenido: 'La cuadrilla de reciclaje inicia la jornada en la losa deportiva de Cayhuayna a las 06:30. Lleva la balanza calibrada.',
+    tipo: 'otro', para: 'personal', sector: null, leido: false,
+    fecha_enviado: '2026-11-14T19:00:00-05:00', created_at: '2026-11-14T19:00:00-05:00',
+  },
+];
+
+function typeMeta(tipo: string) {
+  return TYPES.find((item) => item.id === tipo) ?? TYPES[TYPES.length - 1];
 }
 
-/**
- * Hook personalizado para cargar notificaciones según el rol
- */
-function useNotifications(userRole: 'ciudadano' | 'conductor' | 'administrativo') {
+function audienceLabel(notification: Notification) {
+  if (notification.para === 'zona') return notification.sector ? `Zona / sector · ${notification.sector}` : 'Zona / sector';
+  if (notification.para === 'personal') return 'Personal operativo y conductores';
+  if (notification.para === 'ciudadano') return 'Ciudadano específico';
+  return 'Todos los vecinos';
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+/** Carga los avisos del rol. Sin tabla o sin red, usa avisos de demostración. */
+function useNotifications(role: 'ciudadano' | 'conductor' | 'administrativo') {
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [demo, setDemo] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    async function loadNotifications() {
+    let active = true;
+    const load = async () => {
       try {
-        let query = supabase
-          .from('notificaciones')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (userRole !== 'administrativo') {
-          query = query.eq('para', 'todos');
-        }
-
+        let query = supabase.from('notificaciones').select('*').order('created_at', { ascending: false });
+        if (role !== 'administrativo') query = query.in('para', role === 'conductor' ? ['todos', 'personal'] : ['todos', 'zona', 'ciudadano']);
         const { data, error } = await query;
-
         if (error) throw error;
-
-        const items = (data || []).map((n: any) => ({
-          id: n.id,
-          titulo: n.titulo,
-          contenido: n.contenido,
-          tipo: n.tipo,
-          para: n.para,
-          sector: n.sector,
-          fecha_enviado: n.fecha_enviado,
-          leido: n.leido,
-          created_at: n.created_at,
-        }));
-
-        setNotifications(items);
-        const unread = items.filter((n) => !n.leido).length;
-        setUnreadCount(unread > 0 ? unread : 0);
-      } catch (err) {
-        console.error('Error cargando notificaciones:', err);
+        if (!active) return;
+        setNotifications((data || []).map((n) => ({
+          id: String(n.id),
+          titulo: String(n.titulo || 'Aviso'),
+          contenido: String(n.contenido || ''),
+          tipo: String(n.tipo || 'otro'),
+          para: (n.para || 'todos') as Audience,
+          sector: n.sector ? String(n.sector) : null,
+          fecha_enviado: n.fecha_enviado || n.created_at || null,
+          leido: n.leido === true,
+          created_at: String(n.created_at || new Date().toISOString()),
+        })));
+        setDemo(false);
+      } catch {
+        if (!active) return;
+        const visible = DEMO_NOTIFICATIONS.filter((item) => (
+          role === 'administrativo'
+            ? true
+            : role === 'conductor'
+              ? item.para === 'personal' || item.para === 'todos'
+              : item.para !== 'personal'
+        ));
+        setNotifications(visible);
+        setDemo(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    }
+    };
+    void load();
+    return () => { active = false; };
+  }, [role, version]);
 
-    loadNotifications();
-  }, [userRole]);
+  const markAsRead = useCallback(async (id: string) => {
+    setNotifications((current) => current.map((item) => item.id === id ? { ...item, leido: true } : item));
+    await supabase.from('notificaciones').update({ leido: true }).eq('id', id).then(() => undefined, () => undefined);
+  }, []);
 
-  const markAsRead = async (notificationId: string) => {
-    try {
-      await supabase.from('notificaciones').update({ leido: true }).eq('id', notificationId);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notificationId ? { ...n, leido: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch (err) {
-      console.error('Error marcando notificación como leída:', err);
-    }
-  };
+  const addLocal = useCallback((notification: Notification) => {
+    setNotifications((current) => [notification, ...current]);
+  }, []);
 
   return {
-    notifications,
-    unreadCount,
-    loading,
-    markAsRead,
-    refresh: () => setLoading(true),
+    notifications, loading, demo, markAsRead, addLocal,
+    unreadCount: notifications.filter((item) => !item.leido).length,
+    refresh: () => { setLoading(true); setVersion((value) => value + 1); },
   };
 }
 
-/** Pantalla de Notificaciones para Ciudadano */
+function NoticeCard({ notification, onRead }: { notification: Notification; onRead: () => void }) {
+  const meta = typeMeta(notification.tipo);
+  return <Card style={styles.noticeCard}>
+    <View style={styles.noticeHead}>
+      <View style={[styles.noticeIcon, { backgroundColor: `${UI.tint}` }]}>
+        <Text style={styles.noticeEmoji}>{meta.icon}</Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Text style={styles.noticeTitle}>{notification.titulo}</Text>
+        <Text type="small" themeColor="textSecondary">{audienceLabel(notification)}</Text>
+      </View>
+      <View style={styles.noticeTags}>
+        <Badge tone={meta.tone}>{meta.label}</Badge>
+        {notification.leido ? <Badge tone="gray">Leído</Badge> : <Badge tone="amber" dot>Nuevo</Badge>}
+      </View>
+    </View>
+    <Text type="small" themeColor="textSecondary" style={styles.noticeBody}>{notification.contenido}</Text>
+    <View style={styles.noticeFoot}>
+      <Text type="small" themeColor="textSecondary">{formatDate(notification.fecha_enviado || notification.created_at)}</Text>
+      {notification.leido ? null : <AppButton compact variant="secondary" title="Marcar leído" onPress={onRead} />}
+    </View>
+  </Card>;
+}
+
+function InboxScreen({ role, emptyIcon }: { role: 'ciudadano' | 'conductor'; emptyIcon: string }) {
+  const { notifications, loading, demo, markAsRead, unreadCount, refresh } = useNotifications(role);
+
+  return <AppScreen title="Notificaciones" subtitle="Pillcomarca · EcoPillco" back={false}>
+    <View style={styles.topRow}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text type="subtitle">{role === 'conductor' ? 'Avisos operativos' : 'Avisos del distrito'}</Text>
+        <Text type="small" themeColor="textSecondary">
+          {role === 'conductor'
+            ? 'Mensajes del equipo administrativo para tu jornada de recolección.'
+            : 'Horarios, alertas y campañas que envía la Municipalidad de Pillcomarca.'}
+        </Text>
+      </View>
+      <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>{unreadCount ? `${unreadCount} sin leer` : 'Todo leído'}</Badge>
+    </View>
+
+    {demo ? <Notice>Avisos de demostración: la tabla notificaciones aún no existe en Supabase. Aplica la migración del Módulo 7 para recibir los avisos reales.</Notice> : null}
+
+    {loading ? <ActivityIndicator color={UI.primary} />
+      : notifications.length ? notifications.map((item) => <NoticeCard key={item.id} notification={item}
+        onRead={() => void markAsRead(item.id)} />)
+        : <EmptyState icon={emptyIcon} title="Sin notificaciones" description="Cuando el distrito envíe un aviso aparecerá en esta bandeja." />}
+
+    <AppButton secondary title="Actualizar avisos" loading={loading} onPress={refresh} />
+  </AppScreen>;
+}
+
 export function CitizenNotificationsScreen() {
-  const { profile } = useSession();
-  const { notifications, unreadCount, loading, markAsRead, refresh } = useNotifications('ciudadano');
-
-  const noReadBadge = unreadCount > 0 ? <Badge tone="amber" dot>{unreadCount} nuevos</Badge> : null;
-
-  return <AppScreen title="Notificaciones" subtitle="Pillcomarca · EcoPillco" back={false}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {loading ? (
-        <View style={styles.loadingState}>
-          <Text type="small" themeColor="textSecondary" style={styles.loadingText}>Cargando notificaciones...</Text>
-        </View>
-      ) : notifications.length === 0 ? (
-        <EmptyState title="Sin notificaciones" description="No tienes avisos nuevos en este momento." icon="📬" />
-      ) : (
-        <>
-          {noReadBadge}
-          <SectionTitle />{notifications.map((n) => (
-            <Card key={n.id} style={styles.notificationCard}>
-              <View style={styles.notificationHeader}>
-                <View style={styles.notificationBadge}>
-                  {n.tipo === 'alerta' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#EF4444' }]}>⚠️</Text>
-                  ) : n.tipo === 'horario' ? (
-                    <Text style={[styles.badgeEmoji, { color: UI.primary }]}>🕐</Text>
-                  ) : n.tipo === 'campaña' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#10B981' }]}>📢</Text>
-                  ) : n.tipo === 'mantenimiento' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#F59E0B' }]}>🔧</Text>
-                  ) : (
-                    <Text style={[styles.badgeEmoji, { color: UI.muted }]}>ℹ️</Text>
-                  )}
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text type="smallBold" style={styles.notificationTitle}>{n.titulo}</Text>
-                  <Text type="small" themeColor="textSecondary" style={styles.notificationSub}>
-                    {n.para === 'todos' ? 'Para todos los vecinos' : n.sector ? `Sector: ${n.sector}` : ''}
-                  </Text>
-                </View>
-                {n.leido ? null : (
-                  <View style={styles.unreadIndicator} />
-                )}
-              </View>
-              <Text type="small" themeColor="textSecondary" style={styles.notificationBody}>
-                {n.contenido}
-              </Text>
-              <View style={styles.notificationFooter}>
-                <Text type="tiny" themeColor="textSecondary">
-                  {n.fecha_enviado ? new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'hour:numeric' }).format(new Date(n.fecha_enviado)) : 'Hoy'}
-                </Text>
-                <AppButton
-                  variant="link"
-                  size="small"
-                  onPress={() => markAsRead(n.id)}
-                >
-                  {n.leido ? 'Leído' : 'Marcar leído'}
-                </AppButton>
-              </View>
-            </Card>
-          ))}
-        </>
-      )}
-    </ScrollView>
-    <AppButton
-      variant="primary"
-      style={{ margin: 16, width: '100%' }}
-      onPress={refresh}
-    >
-      {loading ? 'Actualizando…' : 'Actualizar'}
-    </AppButton>
-  </AppScreen>;
+  return <InboxScreen role="ciudadano" emptyIcon="📬" />;
 }
 
-/** Pantalla de Notificaciones para Conductor/Operativo */
 export function CollectorNotificationsScreen() {
-  const { profile } = useSession();
-  const { notifications, unreadCount, loading, markAsRead, refresh } = useNotifications('conductor');
-
-  const noReadBadge = unreadCount > 0 ? <Badge tone="amber" dot>{unreadCount} nuevos</Badge> : null;
-
-  return <AppScreen title="Notificaciones" subtitle="Pillcomarca · EcoPillco" back={false}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {loading ? (
-        <View style={styles.loadingState}>
-          <Text type="small" themeColor="textSecondary" style={styles.loadingText}>Cargando notificaciones...</Text>
-        </View>
-      ) : notifications.length === 0 ? (
-        <EmptyState title="Sin notificaciones" description="No hay avisos operativos nuevos." icon="🚛" />
-      ) : (
-        <>
-          {noReadBadge}
-          <SectionTitle />{notifications.map((n) => (
-            <Card key={n.id} style={styles.notificationCard}>
-              <View style={styles.notificationHeader}>
-                <View style={styles.notificationBadge}>
-                  {n.tipo === 'alerta' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#EF4444' }]}>⚠️</Text>
-                  ) : n.tipo === 'horario' ? (
-                    <Text style={[styles.badgeEmoji, { color: UI.primary }]}>🕐</Text>
-                  ) : n.tipo === 'campaña' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#10B981' }]}>📢</Text>
-                  ) : n.tipo === 'mantenimiento' ? (
-                    <Text style={[styles.badgeEmoji, { color: '#F59E0B' }]}>🔧</Text>
-                  ) : (
-                    <Text style={[styles.badgeEmoji, { color: UI.muted }]}>ℹ️</Text>
-                  )}
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text type="smallBold" style={styles.notificationTitle}>{n.titulo}</Text>
-                  <Text type="small" themeColor="textSecondary" style={styles.notificationSub}>
-                    {n.para === 'personal' ? 'Personal Operativo' : n.sector ? `Sector: ${n.sector}` : ''}
-                  </Text>
-                </View>
-                {n.leido ? null : (
-                  <View style={styles.unreadIndicator} />
-                )}
-              </View>
-              <Text type="small" themeColor="textSecondary" style={styles.notificationBody}>
-                {n.contenido}
-              </Text>
-              <View style={styles.notificationFooter}>
-                <Text type="tiny" themeColor="textSecondary">
-                  {n.fecha_enviado ? new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'hour:numeric' }).format(new Date(n.fecha_enviado)) : 'Hoy'}
-                </Text>
-                <AppButton
-                  variant="link"
-                  size="small"
-                  onPress={() => markAsRead(n.id)}
-                >
-                  {n.leido ? 'Leído' : 'Marcar leído'}
-                </AppButton>
-              </View>
-            </Card>
-          ))}
-        </>
-      )}
-    </ScrollView>
-    <AppButton
-      variant="primary"
-      style={{ margin: 16, width: '100%' }}
-      onPress={refresh}
-    >
-      {loading ? 'Actualizando…' : 'Actualizar'}
-    </AppButton>
-  </AppScreen>;
+  return <InboxScreen role="conductor" emptyIcon="🚛" />;
 }
 
-/** Pantalla de Redacción y Envío de Avisos Masivos (Solo Administrador) */
 export function AdminNotificationsScreen() {
   const [titulo, setTitulo] = useState('');
   const [contenido, setContenido] = useState('');
-  const [tipo, setTipo] = useState<'horario' | 'alerta' | 'campaña' | 'mantenimiento' | 'otro'>('horario');
-  const [para, setPara] = useState<'todos' | 'zona' | 'personal' | 'ciudadano'>('todos');
+  const [tipo, setTipo] = useState<NoticeType>('horario');
+  const [para, setPara] = useState<Audience>('todos');
   const [sector, setSector] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const { profile } = useSession();
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
+  const { notifications, loading, demo, markAsRead, addLocal, unreadCount, refresh } = useNotifications('administrativo');
 
-  const handleEnviar = async () => {
-    if (!titulo.trim() || !contenido.trim()) {
-      alert('Por favor completa el título y el contenido del aviso.');
-      return;
-    }
+  const send = async () => {
+    setFeedback(''); setFeedbackError('');
+    if (titulo.trim().length < 5) { setFeedbackError('El título debe tener al menos 5 caracteres.'); return; }
+    if (contenido.trim().length < 10) { setFeedbackError('El contenido debe tener al menos 10 caracteres.'); return; }
+    if (para === 'zona' && !sector.trim()) { setFeedbackError('Indica el sector o zona al que va dirigido el aviso.'); return; }
 
-    setEnviando(true);
-    try {
-      const { error } = await supabase.from('notificaciones').insert({
-        titulo,
-        contenido,
-        tipo,
-        para,
-        sector: para === 'zona' && sector ? sector : null,
-        leido: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
+    const now = new Date().toISOString();
+    const optimistic: Notification = {
+      id: `local-${Date.now()}`,
+      titulo: titulo.trim(),
+      contenido: contenido.trim(),
+      tipo,
+      para,
+      sector: para === 'zona' ? sector.trim() : null,
+      fecha_enviado: now,
+      leido: false,
+      created_at: now,
+    };
 
-      if (error) throw error;
-
-      setTitulo('');
-      setContenido('');
-      setTipo('horario');
-      setPara('todos');
-      setSector('');
-
-      alert('Aviso masivo enviado correctamente a los destinatarios seleccionados.');
-    } catch (err: any) {
-      console.error('Error al enviar aviso:', err);
-      alert(`Error al enviar el aviso: ${err.message || 'Inténtalo de nuevo.'}`);
-    } finally {
-      setEnviando(false);
-    }
+    setSending(true);
+    const { error } = await supabase.from('notificaciones').insert({
+      titulo: optimistic.titulo,
+      contenido: optimistic.contenido,
+      tipo,
+      para,
+      sector: optimistic.sector,
+      leido: false,
+      fecha_enviado: now,
+      created_at: now,
+      updated_at: now,
+    });
+    setSending(false);
+    addLocal(optimistic);
+    setTitulo(''); setContenido(''); setSector('');
+    setFeedback(error
+      ? 'El aviso quedó en esta bandeja, pero no se pudo guardar en Supabase. Aplica la migración del Módulo 7 para enviarlo a todos los dispositivos.'
+      : 'Aviso enviado a los destinatarios seleccionados.');
+    setFeedbackError('');
   };
 
-  return <AppScreen title="Avisos Masivos" subtitle="Pillcomarca · EcoPillco" back={false}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <SectionTitle title="Redactar Aviso Masivo" />
-
-      <View style={styles.formGroup}>
-        <Text type="smallBold" themeColor="textSecondary">Título</Text>
-        <RNText
-          style={styles.input}
-          value={titulo}
-          onChangeText={setTitulo}
-          placeholder="Ej: Cambio de horario de recolección selectiva"
-          disabled={enviando}
-        />
+  return <AppScreen title="Avisos masivos" subtitle="Pillcomarca · EcoPillco" back={false}>
+    <View style={styles.topRow}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text type="subtitle">Centro de avisos</Text>
+        <Text type="small" themeColor="textSecondary">
+          Redacta un mensaje y elige quién lo recibe. Llega a la bandeja de la app de cada destinatario.
+        </Text>
       </View>
+      <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>{`${notifications.length} aviso(s)`}</Badge>
+    </View>
 
-      <View style={styles.formGroup}>
-        <Text type="smallBold" themeColor="textSecondary">Contenido</Text>
-        <RNText
-          style={styles.textarea}
-          value={contenido}
-          onChangeText={setContenido}
-          placeholder="Describe el aviso o alerta para los vecinos..."
-          multiline
-          disabled={enviando}
-          rows={4}
-        />
-      </View>
+    {feedback ? <Notice success={!feedback.includes('no se pudo')}>{feedback}</Notice> : null}
+    {feedbackError ? <Notice error>{feedbackError}</Notice> : null}
 
-      <View style={styles.formGroup}>
-        <Text type="smallBold" themeColor="textSecondary">Tipo de Aviso</Text>
-        <Chips
-          values={['Horario', 'Alerta', 'Campaña', 'Mantenimiento', 'Otro']}
-          value={tipo}
-          onChange={setTipo}
-        />
-      </View>
+    <SectionTitle>Redactar aviso</SectionTitle>
 
-      <View style={styles.formGroup}>
-        <Text type="smallBold" themeColor="textSecondary">Dirigido a</Text>
-        <Chips
-          values={['Todos los Vecinos', 'Por Zona/Sector', 'Personal Operativo/Conductores', 'Ciudadanos Específicos']}
-          value={para}
-          onChange={setPara}
-        />
-      </View>
+    <View style={styles.formGroup}>
+      <Field label="Título del aviso" icon="✏️" placeholder="Ej. Cambio de horario de recolección"
+        value={titulo} onChangeText={setTitulo} maxLength={200} />
+    </View>
 
-      {para === 'zona' || para === 'personal' ? (
-        <View style={styles.formGroup}>
-          <Text type="smallBold" themeColor="textSecondary">Sector o Destinatarios</Text>
-          <RNText
-            style={styles.input}
-            value={sector}
-            onChangeText={setSector}
-            placeholder="Ej: Sector 1, Urbanización Las Palmeras..."
-            disabled={enviando}
-          />
-        </View>
-      ) : null}
+    <View style={styles.formGroup}>
+      <Field label="Contenido" multiline placeholder="Explica el aviso con claridad para los vecinos…"
+        value={contenido} onChangeText={setContenido} maxLength={2000} />
+    </View>
 
-      <View style={styles.actions}>
-        <AppButton
-          variant="danger"
-          size="small"
-          style={{ width: '100%', padding: 12, marginRight: 8 }}
-          disabled={enviando || !titulo.trim() || !contenido.trim()}
-          onPress={() => handleEnviar()}
-        >
-          {enviando ? 'Enviando…' : 'Enviar Aviso Masivo'}
-        </AppButton>
-      </View>
-    </ScrollView>
+    <View style={styles.formGroup}>
+      <Text type="smallBold" style={styles.formLabel}>Tipo de aviso</Text>
+      <Chips values={TYPES.map((item) => item.label)} value={typeMeta(tipo).label}
+        onChange={(label) => {
+          const next = TYPES.find((item) => item.label === label);
+          if (next) setTipo(next.id);
+        }} />
+    </View>
+
+    <View style={styles.formGroup}>
+      <Text type="smallBold" style={styles.formLabel}>Dirigido a</Text>
+      <Chips values={AUDIENCES.map((item) => item.label)} value={AUDIENCES.find((item) => item.id === para)?.label ?? 'Todos los vecinos'}
+        onChange={(label) => {
+          const next = AUDIENCES.find((item) => item.label === label);
+          if (next) setPara(next.id);
+        }} />
+      <Text type="small" themeColor="textSecondary" style={styles.hint}>
+        {AUDIENCES.find((item) => item.id === para)?.detail}
+      </Text>
+      {para === 'zona' ? <Field label="Sector o zona" icon="📍" placeholder="Ej. Sector 2, Urbanización Las Palmeras"
+        value={sector} onChangeText={setSector} /> : null}
+    </View>
+
+    <AppButton title={sending ? 'Enviando…' : 'Enviar aviso masivo'} loading={sending}
+      disabled={sending || !titulo.trim() || !contenido.trim()} onPress={() => void send()} />
+
+    <SectionTitle action={<Badge tone="gray">{notifications.length} en total</Badge>}>Bandeja de avisos</SectionTitle>
+    {demo ? <Notice>Avisos de demostración: aplica la migración del Módulo 7 para persistirlos en Supabase y compartirlos con los demás dispositivos.</Notice> : null}
+    {loading ? <ActivityIndicator color={UI.primary} />
+      : notifications.length ? notifications.map((item) => <NoticeCard key={item.id} notification={item}
+        onRead={() => void markAsRead(item.id)} />)
+        : <EmptyState icon="📣" title="Sin avisos enviados" description="Redacta el primer aviso para que aparezca en esta bandeja." />}
+    <AppButton secondary title="Actualizar bandeja" loading={loading} onPress={refresh} />
   </AppScreen>;
 }
-
-const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 40 },
-  formGroup: { marginBottom: 16 },
-  input: {
-    borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    backgroundColor: UI.backgroundElement,
-    marginTop: 4,
-    marginBottom: 4,
-  },
-  textarea: {
-    borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    backgroundColor: UI.backgroundElement,
-    marginTop: 4,
-    marginBottom: 4,
-    minHeight: 100,
-  },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 20,
-    gap: 8,
-  },
-  notificationCard: {
-    backgroundColor: UI.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#0C3A23',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  notificationHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 8,
-  },
-  notificationBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  badgeEmoji: { fontSize: 18, lineHeight: 24 },
-  notificationTitle: { fontSize: 15, fontWeight: '600', color: UI.ink },
-  notificationSub: { fontSize: 11, color: UI.muted },
-  notificationBody: { fontSize: 13, lineHeight: 1.5, color: UI.text },
-  notificationFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 6,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: UI.border,
-  },
-  unreadIndicator: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    backgroundColor: '#EF4444',
-    borderRadius: 999,
-  },
-  loadingState: {
-    padding: 40,
-    textAlign: 'center',
-  },
-  loadingText: { fontSize: 14, color: UI.muted },
-});
 
 /** Ruta /notifications: elige la bandeja según el rol de la sesión. */
 export default function NotificationsScreen() {
@@ -452,3 +345,18 @@ export default function NotificationsScreen() {
   if (profile?.role === 'administrativo') return <AdminNotificationsScreen />;
   return <CitizenNotificationsScreen />;
 }
+
+const styles = StyleSheet.create({
+  topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
+  noticeCard: { gap: 10 },
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  noticeIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  noticeEmoji: { fontSize: 19, lineHeight: 25 },
+  noticeTitle: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: UI.ink },
+  noticeTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
+  noticeBody: { fontSize: 13, lineHeight: 19 },
+  noticeFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  formGroup: { gap: 8 },
+  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  hint: { fontSize: 11.5, lineHeight: 16 },
+});

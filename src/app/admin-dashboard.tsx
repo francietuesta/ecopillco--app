@@ -17,10 +17,16 @@ import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import {
   fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
-  summarizeFieldRecords, wasteLabel,
+  summarizeFieldRecords, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
+import {
+  ADMIN_PERMISSIONS, DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS, type AdminUser,
+} from '@/lib/demo-admin';
 
-type User = { id: string; nombre: string; rol: string; activo: boolean; permisos: string[] };
+type User = AdminUser;
+
+/** Resultado de carga: filas reales o respaldo de demostración. */
+type LoadResult<T> = { items: T[]; demo: boolean };
 
 const TABS = [
   { label: 'Dashboard', icon: '📊' },
@@ -103,19 +109,50 @@ async function fetchUsers(): Promise<User[]> {
     nombre: u.nombre,
     rol: u.rol,
     activo: u.activo !== false,
-    permisos: ['ver_dashboard', 'gestionar_usuarios', 'validar_reportes', 'registrar_pesajes', 'gestionar_rutas'],
+    permisos: ADMIN_PERMISSIONS,
   }));
+}
+
+/* Cada cargador intenta Supabase y, si la tabla aún no existe (PGRST205) o la
+ * consulta falla, devuelve filas de demostración. Así el panel nunca queda en
+ * blanco antes de aplicar las migraciones SQL. */
+
+async function loadUsers(): Promise<LoadResult<User>> {
+  try {
+    return { items: await fetchUsers(), demo: false };
+  } catch {
+    return { items: DEMO_USERS, demo: true };
+  }
+}
+
+async function loadReports(): Promise<LoadResult<Report>> {
+  try {
+    return { items: await fetchReports(), demo: false };
+  } catch {
+    return { items: DEMO_REPORTS, demo: true };
+  }
+}
+
+async function loadFieldRecords(): Promise<LoadResult<FieldRecord>> {
+  try {
+    return { items: await fetchFieldRecords(), demo: false };
+  } catch {
+    return { items: DEMO_FIELD_RECORDS, demo: true };
+  }
 }
 
 export default function AdminDashboardScreen() {
   const [tab, setTab] = useState<TabId>('Monitoreo');
   const { profile } = useSession();
-  const team = useRemoteData(fetchUsers, []);
-  const reportData = useRemoteData(fetchReports, []);
-  const fieldData = useRemoteData(fetchFieldRecords, []);
-  const fieldSummary = summarizeFieldRecords(fieldData.data);
+  const team = useRemoteData(loadUsers, { items: [] as User[], demo: false });
+  const reportData = useRemoteData(loadReports, { items: [] as Report[], demo: false });
+  const fieldData = useRemoteData(loadFieldRecords, { items: [] as FieldRecord[], demo: false });
+  const users = team.data.items;
+  const reports = reportData.data.items;
+  const records = fieldData.data.items;
+  const demoData = team.data.demo || reportData.data.demo || fieldData.data.demo;
+  const fieldSummary = summarizeFieldRecords(records);
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
-  const { data: reports, setData: setReports } = reportData;
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
@@ -123,14 +160,27 @@ export default function AdminDashboardScreen() {
   const isDesktop = dimensions.width >= 1024;
   const pageCopy = PAGE_COPY[tab];
 
-  const dispatch = async (report: Report) => {
+  /** Actualiza un reporte. En modo demostración cambia la lista local; con
+   *  Supabase disponible guarda el estado en la tabla `reportes`. */
+  const updateReport = async (report: Report, estado: 'validado' | 'atendido') => {
     setBusy(report.id); setError('');
+    if (reportData.data.demo) {
+      reportData.setData((current) => ({
+        ...current,
+        items: current.items.map((item) => item.id === report.id ? { ...item, estado } : item),
+      }));
+      setBusy(null);
+      return;
+    }
     try {
-      const { data, error } = await supabase.from('reportes').update({ estado: 'asignado' }).eq('id', report.id).select('*').single();
+      const { data, error } = await supabase.from('reportes').update({ estado }).eq('id', report.id).select('*').single();
       if (error) throw error;
-      setReports((all) => all.map((r) => r.id === report.id ? data : r));
+      reportData.setData((current) => ({
+        ...current,
+        items: current.items.map((item) => item.id === report.id ? (data as Report) : item),
+      }));
     } catch {
-      setError('No se pudo asignar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.');
+      setError('No se pudo actualizar el reporte. Verifica los permisos de la cuenta y la migración de Supabase.');
     } finally {
       setBusy(null);
     }
@@ -138,6 +188,14 @@ export default function AdminDashboardScreen() {
 
   const changeRole = async (userId: string, newRole: string) => {
     setBusy(userId); setError('');
+    if (team.data.demo) {
+      team.setData((current) => ({
+        ...current,
+        items: current.items.map((item) => item.id === userId ? { ...item, rol: newRole } : item),
+      }));
+      setBusy(null);
+      return;
+    }
     try {
       const { error } = await supabase.from('usuarios').update({ rol: newRole }).eq('id', userId);
       if (error) throw error;
@@ -151,6 +209,14 @@ export default function AdminDashboardScreen() {
 
   const toggleStatus = async (user: User) => {
     setBusy(user.id); setError('');
+    if (team.data.demo) {
+      team.setData((current) => ({
+        ...current,
+        items: current.items.map((item) => item.id === user.id ? { ...item, activo: !item.activo } : item),
+      }));
+      setBusy(null);
+      return;
+    }
     try {
       const { error } = await supabase.from('usuarios').update({ activo: !user.activo }).eq('id', user.id);
       if (error) throw error;
@@ -182,7 +248,6 @@ export default function AdminDashboardScreen() {
   const reportsList = (limit?: number) => {
     const items = typeof limit === 'number' ? reports.slice(0, limit) : reports;
     if (reportData.loading) return <ActivityIndicator color={UI.primary} />;
-    if (reportData.error) return <Notice error>No pudimos cargar reportes. Verifica la migración de la base de datos.</Notice>;
     if (!items.length) return <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />;
     return items.map((r) => <Card key={r.id} style={styles.reportCard}>
       <View style={styles.reportRow}>
@@ -199,8 +264,8 @@ export default function AdminDashboardScreen() {
       </View>
       <View style={styles.actionButtons}>
         {r.estado !== 'atendido' ? <>
-          <AppButton compact variant="outline" title="Validar" loading={busy === r.id} onPress={() => void dispatch(r)} />
-          <AppButton compact variant="primary" color="#10B981" title="Despachar" loading={busy === r.id} onPress={() => void dispatch(r)} />
+          <AppButton compact variant="outline" title="Validar" loading={busy === r.id} onPress={() => void updateReport(r, 'validado')} />
+          <AppButton compact variant="primary" color="#10B981" title="Despachar" loading={busy === r.id} onPress={() => void updateReport(r, 'atendido')} />
         </> : null}
       </View>
     </Card>);
@@ -226,7 +291,18 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.navItemText, tab === item.label && styles.navItemTextActive]}>{item.label}</Text>
           </Pressable>)}
         <View style={styles.sidebarFoot}>
-          <Text type="small" themeColor="textSecondary">Municipalidad Distrital de Pillcomarca</Text>
+          <Text style={styles.sidebarTitle}>MÓDULO 7</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')}
+            style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.navItemIcon}>📣</Text>
+            <Text style={styles.navItemText}>Avisos masivos</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/help-tutorials')}
+            style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.navItemIcon}>💡</Text>
+            <Text style={styles.navItemText}>Centro de ayuda</Text>
+          </Pressable>
+          <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
         </View>
       </ScrollView>
@@ -239,6 +315,10 @@ export default function AdminDashboardScreen() {
         </View>
 
         {error ? <Notice error>{error}</Notice> : null}
+
+        {demoData ? <Notice>
+          Datos de demostración: todavía no se aplicaron las tablas del panel en Supabase (carpeta supabase/migrations). Las secciones muestran información de ejemplo y los botones funcionan solo en esta pantalla hasta que las apliques.
+        </Notice> : null}
 
         {tab === 'Monitoreo' ? <>
           <FleetMap reports={reports} />
@@ -284,10 +364,11 @@ export default function AdminDashboardScreen() {
         {tab === 'Programación' ? <RouteProgramming /> : null}
 
         {tab === 'Usuarios y Roles' ? <>
-          <Notice>Los cambios de rol y estado se guardan en Supabase (tabla <Text type="smallBold">usuarios</Text>).</Notice>
-          {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error
-            ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice>
-            : team.data.length ? team.data.map((u) => <Card key={u.id} style={styles.userCard}>
+          <Notice>{team.data.demo
+            ? 'Estás viendo usuarios de demostración porque la tabla usuarios aún no existe en Supabase. Cambia roles y suspende cuentas para probar la pantalla.'
+            : 'Los cambios de rol y estado se guardan en Supabase (tabla usuarios).'}</Notice>
+          {team.loading ? <ActivityIndicator color={UI.primary} />
+            : users.length ? users.map((u) => <Card key={u.id} style={styles.userCard}>
               <View style={styles.userHead}>
                 <View style={styles.avatar}>
                   <Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text>
@@ -322,12 +403,13 @@ export default function AdminDashboardScreen() {
         </> : null}
 
         {tab === 'Registros' ? <>
-          <Notice>Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo. Los datos provienen de Supabase (tabla <Text type="smallBold">registros_campo</Text>).</Notice>
+          <Notice>{fieldData.data.demo
+            ? 'Pesajes de demostración: la tabla registros_campo aún no existe en Supabase. Aplica la migración del Módulo 2 para ver los registros reales de los conductores.'
+            : 'Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo, leídos desde Supabase (tabla registros_campo).'}</Notice>
           {fieldData.loading ? <ActivityIndicator color={UI.primary} /> : null}
-          {fieldData.error ? <Notice error>No pudimos consultar los registros de campo. Aplica la migración del Módulo 2 y revisa las políticas RLS para administradores.</Notice> : null}
-          {!fieldData.loading && !fieldData.error && !fieldSummary.count
+          {!fieldData.loading && !fieldSummary.count
             ? <EmptyState title="Sin registros de campo" description="Cuando los conductores guarden su primer pesaje del Módulo 2 aparecerá aquí." />
-            : !fieldData.error ? <>
+            : !fieldData.loading ? <>
               <View style={styles.grid}>
                 <Stat value={formatKg(fieldSummary.totalKg)} label="kg recolectados" icon="⚖️" />
                 <Stat value={fieldSummary.count} label="registros operativos" icon="📝" />
@@ -368,7 +450,7 @@ export default function AdminDashboardScreen() {
               </Card>) : <Notice>Aún no hay pesajes asociados a un conductor.</Notice>}
 
               <SectionTitle>Historial reciente</SectionTitle>
-              {fieldData.data.slice(0, 10).map((record) => <Card key={record.id}>
+              {records.slice(0, 10).map((record) => <Card key={record.id}>
                 <View style={styles.recordHeader}>
                   <Badge tone={incidenceTone(record.incidencia)}>{incidenceLabel(record.incidencia)}</Badge>
                   <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
@@ -389,9 +471,11 @@ export default function AdminDashboardScreen() {
         {tab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
 
         {tab === 'Equipo' ? <>
-          {team.loading ? <ActivityIndicator color={UI.primary} /> : team.error
-            ? <Notice error>No se pudo consultar usuarios. Verifica los permisos administrativos de tu cuenta.</Notice>
-            : team.data.length ? team.data.map((u) => <Card key={u.id}>
+          <Notice>{team.data.demo
+            ? 'Equipo de demostración: aplica la migración de la tabla usuarios para listar al personal real del distrito.'
+            : 'Personal registrado en EcoPillco y su rol dentro de la operación.'}</Notice>
+          {team.loading ? <ActivityIndicator color={UI.primary} />
+            : users.length ? users.map((u) => <Card key={u.id}>
               <View style={styles.person}>
                 <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View>
                 <View style={{ flex: 1, gap: 6 }}>
