@@ -1,14 +1,6 @@
-import React, { useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ActivityIndicator,
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Text,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
@@ -17,28 +9,23 @@ import { SimulationProvider } from '@/lib/simulation';
 export default function RootLayout() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
-  const { profile } = useSession();
 
-  return <SessionProvider>
-    <ThemeProvider
-      value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}
-    >
-      <StatusBar style="light" />
-      <MobileWrapper>
-        <SimulationProvider
-          key={`${profile?.id || 'guest'}:${profile?.role || ''}`}
-        >
-          <Navigator isDesktop={isDesktop} />
-        </SimulationProvider>
-      </MobileWrapper>
-    </ThemeProvider>
-  </SessionProvider>;
+  return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
+    <StatusBar style="light" />
+    <MobileWrapper><SessionContent isDesktop={isDesktop} /></MobileWrapper>
+  </ThemeProvider></SessionProvider>;
+}
+
+function SessionContent({ isDesktop }: { isDesktop: boolean }) {
+  const { profile } = useSession();
+  return <SimulationProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}><Navigator isDesktop={isDesktop} /></SimulationProvider>;
 }
 
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
-  const { ready } = useSession();
+  const { profile, ready } = useSession();
   if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" /></View>;
 
+  // Si es escritorio (>= 1024px), el único acceso posible es el panel administrativo
   if (isDesktop) {
     return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
@@ -52,6 +39,8 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       </Stack.Protected>
     </Stack>;
   }
+  // Vista móvil: routing normal con todas las rutas (incluye Módulo 7).
+  // Cada pantalla se declara una sola vez, aunque la compartan varios roles.
   return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
