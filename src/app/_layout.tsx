@@ -1,14 +1,6 @@
-import React, { useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ActivityIndicator,
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Text,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
@@ -17,7 +9,6 @@ import { SimulationProvider } from '@/lib/simulation';
 export default function RootLayout() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
-  const { profile } = useSession();
 
   return <SessionProvider>
     <ThemeProvider
