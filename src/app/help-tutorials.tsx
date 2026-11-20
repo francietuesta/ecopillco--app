@@ -1,15 +1,23 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppScreen, Badge, Card, Notice, SectionTitle } from '@/components/ui/app-ui';
+import {
+  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat,
+} from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import {
+  DEMO_SUPPORT_REQUESTS, SUPPORT_CATEGORIES, createSupportRequest,
+  formatRequestDate, loadMySupportRequests, loadSupportRequests, supportCategory, supportStatus,
+  updateSupportRequest, type SupportCategory, type SupportRequest, type SupportStatus,
+} from '@/lib/support-requests';
 
 /**
- * Módulo 7 · Centro de Ayuda y Tutoriales.
+ * Módulo 7 · Centro de Ayuda.
  *
- * Guías rápidas para vecinos (separación de residuos, cronograma, reportes) y
- * para el personal operativo (recorrido, pesaje/tipificación e incidencias).
- * El contenido vive en el código, así que siempre está disponible.
+ * El vecino escribe desde el celular qué necesita; la solicitud aparece en la
+ * bandeja del Centro de ayuda del panel administrativo. Los conductores usan el
+ * mismo formulario y además ven las guías operativas.
  */
 
 type Guide = {
@@ -125,45 +133,274 @@ function GuideCard({ guide }: { guide: Guide }) {
   </Card>;
 }
 
-export default function HelpTutorialsScreen() {
+/* ----------------------------- Vecino / conductor ------------------------- */
+
+function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
   const { profile } = useSession();
-  const isAdmin = profile?.role === 'administrativo';
-  const showCitizen = !profile || profile.role === 'ciudadano' || isAdmin;
-  const showOperative = profile?.role === 'conductor' || isAdmin;
+  const [categoria, setCategoria] = useState<SupportCategory>('recoleccion');
+  const [mensaje, setMensaje] = useState('');
+  const [contacto, setContacto] = useState('');
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState('');
+  const [mine, setMine] = useState<SupportRequest[]>([]);
+  const [loadingMine, setLoadingMine] = useState(true);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void loadMySupportRequests(profile?.id).then((items) => {
+      if (!active) return;
+      setMine(items);
+      setLoadingMine(false);
+    });
+    return () => { active = false; };
+  }, [profile?.id, version]);
+
+  const send = async () => {
+    setFeedback('');
+    setError('');
+    if (mensaje.trim().length < 10) {
+      setError('Cuéntanos un poco más: escribe al menos 10 caracteres sobre lo que necesitas.');
+      return;
+    }
+    setSending(true);
+    const result = await createSupportRequest({
+      usuarioId: profile?.id ?? null,
+      nombre: profile?.name || 'Vecino',
+      contacto,
+      categoria,
+      mensaje,
+    });
+    setSending(false);
+    setMensaje('');
+    setContacto('');
+    setFeedback(result.synced
+      ? 'Solicitud enviada. El equipo municipal la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
+      : 'Solicitud guardada en este dispositivo. El equipo municipal la verá en el panel cuando se sincronice la conexión.');
+    setVersion((value) => value + 1);
+  };
 
   return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · EcoPillco" back={false}>
     <View style={styles.topRow}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text type="subtitle">Tutoriales y guías rápidas</Text>
+        <Text type="subtitle">¿Qué necesitas?</Text>
         <Text type="small" themeColor="textSecondary">
-          Aprende a usar EcoPillco paso a paso. Las guías se adaptan a tu rol en la app.
+          Escríbenos tu consulta o problema. El equipo municipal la lee en el Centro de ayuda del panel administrativo.
         </Text>
       </View>
       <Badge tone="green" dot>{profile?.name || 'Vecino'}</Badge>
     </View>
 
-    {showCitizen ? <>
-      <SectionTitle action={<Badge tone="gray">{CITIZEN_GUIDES.length} guías</Badge>}>
-        Guías para vecinos y ciudadanos
-      </SectionTitle>
-      {CITIZEN_GUIDES.map((guide) => <GuideCard key={guide.id} guide={guide} />)}
-    </> : null}
+    {feedback ? <Notice success>{feedback}</Notice> : null}
+    {error ? <Notice error>{error}</Notice> : null}
 
-    {showOperative ? <>
-      <SectionTitle action={<Badge tone="gray">{OPERATIVE_GUIDES.length} guías</Badge>}>
-        Guías para personal operativo y conductores
-      </SectionTitle>
-      {OPERATIVE_GUIDES.map((guide) => <GuideCard key={guide.id} guide={guide} />)}
-    </> : null}
+    <SectionTitle>Escribe tu solicitud</SectionTitle>
 
-    <Notice>
-      ¿Necesitas soporte adicional? Contacta a la Municipalidad Distrital de Pillcomarca o escribe al equipo administrativo desde la sección de avisos.
-    </Notice>
+    <Card style={styles.formCard}>
+      <View style={styles.formGroup}>
+        <Text type="smallBold" style={styles.formLabel}>¿Sobre qué necesitas ayuda?</Text>
+        <Chips values={SUPPORT_CATEGORIES.map((item) => item.label)}
+          value={supportCategory(categoria).label}
+          onChange={(label) => {
+            const next = SUPPORT_CATEGORIES.find((item) => item.label === label);
+            if (next) setCategoria(next.id);
+          }} />
+      </View>
+
+      <Field label="¿Qué necesitas?" multiline value={mensaje} onChangeText={setMensaje}
+        placeholder="Ej. En mi calle no pasó el camión esta semana y hay bolsas acumuladas…"
+        maxLength={2000} hint={`${mensaje.trim().length}/2000 caracteres`} />
+
+      <Field label="Teléfono o correo para responderte (opcional)" icon="📞" value={contacto}
+        onChangeText={setContacto} placeholder="Ej. 987 654 321" maxLength={120} />
+
+      <AppButton title={sending ? 'Enviando…' : 'Enviar al equipo municipal'} icon="📨"
+        loading={sending} disabled={sending || mensaje.trim().length < 10} onPress={() => void send()} />
+    </Card>
+
+    <SectionTitle action={<Badge tone="gray">{mine.length}</Badge>}>Mis solicitudes</SectionTitle>
+    {loadingMine ? <ActivityIndicator color={UI.primary} />
+      : mine.length ? mine.map((request) => <RequestSummary key={request.id} request={request} />)
+        : <EmptyState icon="📭" title="Aún no enviaste solicitudes"
+          description="Cuando escribas lo que necesitas, verás aquí el estado de tu pedido." />}
+
+    <SectionTitle action={<Badge tone="gray">{role === 'conductor' ? OPERATIVE_GUIDES.length + CITIZEN_GUIDES.length : CITIZEN_GUIDES.length} guías</Badge>}>
+      Guías paso a paso
+    </SectionTitle>
+    {(role === 'conductor' ? OPERATIVE_GUIDES : CITIZEN_GUIDES).map((guide) => <GuideCard key={guide.id} guide={guide} />)}
+    {role === 'conductor' ? CITIZEN_GUIDES.map((guide) => <GuideCard key={guide.id} guide={guide} />) : null}
   </AppScreen>;
+}
+
+function RequestSummary({ request }: { request: SupportRequest }) {
+  const category = supportCategory(request.categoria);
+  const status = supportStatus(request.estado);
+  return <Card style={styles.requestCard}>
+    <View style={styles.requestHead}>
+      <View style={styles.requestIcon}><Text style={styles.requestEmoji}>{category.icon}</Text></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text type="smallBold">{category.label}</Text>
+        <Text type="small" themeColor="textSecondary">{formatRequestDate(request.created_at)}</Text>
+      </View>
+      <Badge tone={status.tone}>{status.label}</Badge>
+    </View>
+    <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
+    {request.respuesta ? <View style={styles.replyBox}>
+      <Text type="smallBold" style={styles.replyTitle}>Respuesta de la municipalidad</Text>
+      <Text type="small" style={styles.replyText}>{request.respuesta}</Text>
+    </View> : null}
+  </Card>;
+}
+
+/* -------------------------------- Administrador --------------------------- */
+
+const FILTERS = ['Pendientes', 'En revisión', 'Atendidas', 'Todas'] as const;
+type Filter = typeof FILTERS[number];
+
+function matchesFilter(request: SupportRequest, filter: Filter) {
+  if (filter === 'Todas') return true;
+  if (filter === 'Pendientes') return request.estado === 'pendiente';
+  if (filter === 'En revisión') return request.estado === 'en_revision';
+  return request.estado === 'atendida';
+}
+
+function AdminRequestCard({ request, onPatch }: {
+  request: SupportRequest;
+  onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
+}) {
+  const category = supportCategory(request.categoria);
+  const status = supportStatus(request.estado);
+  const [reply, setReply] = useState(request.respuesta);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (patch: { estado?: SupportStatus; respuesta?: string }) => {
+    setBusy(true);
+    await onPatch(request.id, patch);
+    setBusy(false);
+  };
+
+  const answer = async () => {
+    if (!reply.trim()) return;
+    await run({ respuesta: reply.trim(), estado: 'atendida' });
+  };
+
+  return <Card style={styles.requestCard}>
+    <View style={styles.requestHead}>
+      <View style={styles.requestIcon}><Text style={styles.requestEmoji}>{category.icon}</Text></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text type="subtitle" style={{ fontSize: 15.5, lineHeight: 21 }}>{request.nombre}</Text>
+        <Text type="small" themeColor="textSecondary">
+          {category.label} · {formatRequestDate(request.created_at)}
+        </Text>
+      </View>
+      <Badge tone={status.tone} dot>{status.label}</Badge>
+    </View>
+
+    {request.contacto ? <Text type="small" themeColor="textSecondary" style={styles.contact}>📞 {request.contacto}</Text> : null}
+
+    <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
+
+    {request.respuesta ? <View style={styles.replyBox}>
+      <Text type="smallBold" style={styles.replyTitle}>Respuesta enviada</Text>
+      <Text type="small" style={styles.replyText}>{request.respuesta}</Text>
+    </View> : null}
+
+    {request.estado === 'atendida'
+      ? <AppButton compact variant="outline" title="Reabrir solicitud" disabled={busy}
+        onPress={() => void run({ estado: 'pendiente' })} />
+      : <>
+        <Field label="Respuesta para el vecino" multiline value={reply} onChangeText={setReply}
+          placeholder="Escribe una respuesta clara: qué hará la municipalidad y en qué plazo…" maxLength={1500} />
+        <View style={styles.requestActions}>
+          {request.estado === 'pendiente' ? <AppButton compact variant="secondary" title="Marcar en revisión"
+            disabled={busy} onPress={() => void run({ estado: 'en_revision' })} /> : null}
+          <AppButton compact title={busy ? 'Guardando…' : 'Responder y cerrar'} loading={busy}
+            disabled={busy || !reply.trim()} onPress={() => void answer()} />
+        </View>
+      </>}
+  </Card>;
+}
+
+function AdminHelpInbox() {
+  const [requests, setRequests] = useState<SupportRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [demo, setDemo] = useState(false);
+  const [filter, setFilter] = useState<Filter>('Pendientes');
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void loadSupportRequests().then((result) => {
+      if (!active) return;
+      setRequests(result.items);
+      setDemo(result.demo);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [version]);
+
+  const patch = async (id: string, changes: { estado?: SupportStatus; respuesta?: string }) => {
+    await updateSupportRequest(id, changes);
+    setRequests((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
+  };
+
+  const count = (estado: SupportStatus) => requests.filter((item) => item.estado === estado).length;
+  const visible = requests.filter((item) => matchesFilter(item, filter));
+
+  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · Panel municipal" back={false}>
+    <View style={styles.topRow}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Text type="subtitle">Lo que los vecinos necesitan</Text>
+        <Text type="small" themeColor="textSecondary">
+          Cada mensaje que un vecino escribe desde el celular llega a esta bandeja. Responde y cierra cada solicitud.
+        </Text>
+      </View>
+      <Badge tone={count('pendiente') ? 'amber' : 'green'} dot={count('pendiente') > 0}>
+        {count('pendiente') ? `${count('pendiente')} pendiente(s)` : 'Sin pendientes'}
+      </Badge>
+    </View>
+
+    {demo ? <Notice>
+      {`Bandeja de demostración: la tabla solicitudes_ayuda aún no existe en Supabase, así que se muestran ${DEMO_SUPPORT_REQUESTS.length} mensajes de ejemplo y los envíos quedan guardados en este dispositivo. Aplica la migración del Módulo 7 para recibirlos desde todos los celulares.`}
+    </Notice> : null}
+
+    <View style={styles.statsRow}>
+      <Stat value={count('pendiente')} label="Pendientes" icon="⏳" />
+      <Stat value={count('en_revision')} label="En revisión" icon="👀" />
+      <Stat value={count('atendida')} label="Atendidas" icon="✅" />
+    </View>
+
+    <Chips values={[...FILTERS]} value={filter} onChange={(value) => setFilter(value as Filter)} />
+
+    {loading ? <ActivityIndicator color={UI.primary} />
+      : visible.length
+        ? visible.map((request) => <AdminRequestCard key={request.id} request={request} onPatch={patch} />)
+        : <EmptyState icon="📭" title="No hay solicitudes en esta vista"
+          description="Cuando un vecino escriba lo que necesita, aparecerá aquí con su nombre y contacto." />}
+
+    <AppButton secondary title="Actualizar bandeja" loading={loading}
+      onPress={() => { setLoading(true); setVersion((value) => value + 1); }} />
+
+    <SectionTitle action={<Badge tone="gray">{CITIZEN_GUIDES.length + OPERATIVE_GUIDES.length} guías</Badge>}>
+      Guías que ve el vecino en su app
+    </SectionTitle>
+    {[...CITIZEN_GUIDES, ...OPERATIVE_GUIDES].map((guide) => <GuideCard key={guide.id} guide={guide} />)}
+  </AppScreen>;
+}
+
+export default function HelpTutorialsScreen() {
+  const { profile } = useSession();
+  if (profile?.role === 'administrativo') return <AdminHelpInbox />;
+  return <CitizenHelpScreen role={profile?.role === 'conductor' ? 'conductor' : 'ciudadano'} />;
 }
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
+  statsRow: { flexDirection: 'row', gap: 10 },
+  formCard: { gap: 14 },
+  formGroup: { gap: 8 },
+  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
   guideCard: { gap: 10 },
   guideHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   guideIconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -174,4 +411,14 @@ const styles = StyleSheet.create({
   stepNumber: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   stepNumberText: { fontSize: 11, lineHeight: 16, fontWeight: '800' },
   stepText: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 18 },
+  requestCard: { gap: 10 },
+  requestHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  requestIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.tint },
+  requestEmoji: { fontSize: 19, lineHeight: 25 },
+  requestMessage: { fontSize: 13, lineHeight: 19, color: UI.ink },
+  contact: { fontSize: 12, lineHeight: 17 },
+  replyBox: { gap: 3, backgroundColor: UI.tint, borderRadius: 12, padding: 11 },
+  replyTitle: { color: UI.primaryDark, fontSize: 12 },
+  replyText: { fontSize: 12.5, lineHeight: 18, color: UI.primaryDark },
+  requestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
 });

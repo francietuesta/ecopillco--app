@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -22,6 +22,7 @@ import {
 import {
   ADMIN_PERMISSIONS, DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS, type AdminUser,
 } from '@/lib/demo-admin';
+import { loadSupportRequests } from '@/lib/support-requests';
 
 type User = AdminUser;
 
@@ -156,9 +157,18 @@ export default function AdminDashboardScreen() {
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
+  const [pendingHelp, setPendingHelp] = useState(0);
   const dimensions = useWindowDimensions();
   const isDesktop = dimensions.width >= 1024;
   const pageCopy = PAGE_COPY[tab];
+
+  useEffect(() => {
+    let active = true;
+    void loadSupportRequests().then(({ items }) => {
+      if (active) setPendingHelp(items.filter((item) => item.estado === 'pendiente').length);
+    });
+    return () => { active = false; };
+  }, []);
 
   /** Actualiza un reporte. En modo demostración cambia la lista local; con
    *  Supabase disponible guarda el estado en la tabla `reportes`. */
@@ -300,9 +310,11 @@ export default function AdminDashboardScreen() {
             <Text style={styles.navItemText}>Avisos masivos</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/help-tutorials')}
+            accessibilityLabel={pendingHelp ? `Centro de ayuda, ${pendingHelp} solicitud(es) pendiente(s)` : 'Centro de ayuda'}
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
             <Text style={styles.navItemIcon}>💡</Text>
-            <Text style={styles.navItemText}>Centro de ayuda</Text>
+            <Text style={[styles.navItemText, { flex: 1 }]}>Centro de ayuda</Text>
+            {pendingHelp ? <Badge tone="amber" dot>{pendingHelp}</Badge> : null}
           </Pressable>
           <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
