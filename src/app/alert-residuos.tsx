@@ -31,11 +31,11 @@ export default function AlertResiduosScreen() {
   // Cargar alertas del usuario al montar
   useEffect(() => {
     if (profile) {
-      loadAlerts();
+      void loadAlerts();
     }
   }, [profile]);
 
-  const loadAlerts = async () => {
+  async function loadAlerts() {
     if (!profile) return;
     try {
       const { data, error } = await supabase
@@ -48,7 +48,7 @@ export default function AlertResiduosScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar tus alertas.');
     }
-  };
+  }
 
   const locate = async () => {
     setLocating(true); setError('');
