@@ -5,6 +5,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const supabaseAnonKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '').trim();
 
+// Sin estas variables el build no puede hablar con Supabase. createClient lanza
+// un error en tiempo de carga del módulo, y ese error deja la app congelada en el
+// splash. Con estos valores de relleno la app arranca y muestra un error de red
+// visible en el inicio de sesión en lugar de quedarse en el logo.
+const clientUrl = supabaseUrl || 'https://missing-config.supabase.co';
+const clientKey = supabaseAnonKey || 'missing-anon-key';
+
 /** Check the public Auth endpoint before creating an account; never writes data. */
 export async function assertRegistrationAvailable() {
   const controller = new AbortController();
@@ -64,7 +71,7 @@ const getStorage = () => {
   return AsyncStorage;
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient(clientUrl, clientKey, {
   auth: {
     storage: getStorage(),
     autoRefreshToken: true,
