@@ -6,7 +6,6 @@ import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroC
 import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { FleetMap } from '@/components/fleet-map';
-import { SessionAction } from '@/components/session-action';
 import { useSession } from '@/lib/session';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
@@ -55,7 +54,7 @@ function HomeScreen() {
         : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de la parada de referencia de la ruta.` };
 
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false}
-    action={<SessionAction />} footer={<CitizenNav active="Inicio" />}
+    action={<CitizenMenu active="Inicio" />} footer={<CitizenNav active="Inicio" />}
     headerExtra={<View style={styles.headerExtra}>
       <View style={{ gap: 6 }}>
         <Text style={styles.greeting}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
@@ -131,8 +130,6 @@ function HomeScreen() {
       </View>
       {unreadCount ? <Badge tone="amber" dot>{unreadCount}</Badge> : <Text style={styles.noticesArrow}>›</Text>}
     </Pressable>
-
-    <CitizenMenu />
 
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>
