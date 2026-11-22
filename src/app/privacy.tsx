@@ -99,7 +99,7 @@ const SECTIONS: Section[] = [
     icon: '🙋',
     title: '9. Tus derechos',
     paragraphs: [
-      'Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) escribiendo a privacidad@ecopillco.com o presentando una solicitud en la mesa de partes de la municipalidad.',
+      'Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) desde el Centro de ayuda de la app o presentando una solicitud en la mesa de partes de la municipalidad.',
       'Responderemos en el plazo que establece la ley. Si consideras que no atendimos tu solicitud, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.',
     ],
   },
@@ -162,8 +162,8 @@ export default function PrivacyScreen() {
         ¿Dudas sobre tus datos personales? Escríbenos y te respondemos.
       </Text>
       <View style={styles.contactRow}>
-        <Text style={styles.contactIcon}>✉️</Text>
-        <Text type="smallBold">privacidad@ecopillco.com</Text>
+        <Text style={styles.contactIcon}>💡</Text>
+        <Text type="smallBold" style={{ flex: 1 }}>Centro de ayuda de la app</Text>
       </View>
       <View style={styles.contactRow}>
         <Text style={styles.contactIcon}>📍</Text>
