@@ -5,6 +5,7 @@ import { ActionTile, AppScreen, Card, CitizenNav, HeroCard, SectionTitle } from 
 import { UI } from '@/constants/theme';
 
 const services: { icon: string; title: string; desc: string; href: Href }[] = [
+  { icon: '🗺️', title: 'Mapa en vivo', desc: 'Sigue el camión en calles o satélite', href: '/citizen-live-map' },
   { icon: '🗓️', title: 'Cronograma distrital', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
   { icon: '🔔', title: 'Avisos del distrito', desc: 'Horarios, alertas y campañas', href: '/notifications' },
   { icon: '💡', title: 'Centro de ayuda', desc: 'Guías paso a paso para usar la app', href: '/help-tutorials' },

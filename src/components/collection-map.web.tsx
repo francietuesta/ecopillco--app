@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { MapFrame } from '@/components/map-frame';
+import { ThemedText as Text } from '@/components/themed-text';
+import { cardShadow, UI } from '@/constants/theme';
 import { MAP_DOCUMENT } from '@/lib/map-document';
 import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
 export { PILLCO, type Coordinate } from '@/lib/georeferencing';
@@ -29,14 +32,43 @@ export function CollectionMap(props: CollectionMapProps) {
     return () => clearTimeout(timer);
   }, [attempt, ready]);
   const [centerVersion, setCenterVersion] = useState(0);
+  const recenterVersion = props.recenterSignal || 0;
   // A viewport key change recenters without reloading the document or its tiles.
   useEffect(() => {
-    if (ready) frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...JSON.parse(scene), viewportKey: `${JSON.parse(scene).viewportKey}:${centerVersion}` } }, '*');
-  }, [centerVersion, ready, scene]);
-  return <MapFrame height={props.height} ready={ready} error={error}
-    retry={() => { setReady(false); setError(''); setAttempt((n) => n + 1); }} recenter={() => setCenterVersion((v) => v + 1)}>
-    <iframe key={attempt} ref={frame} srcDoc={MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
-      sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin"
-      style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />
+    if (!ready) return;
+    const parsed = JSON.parse(scene);
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${parsed.viewportKey}:${centerVersion}:${recenterVersion}` } }, '*');
+  }, [centerVersion, recenterVersion, ready, scene]);
+  useEffect(() => {
+    const target = props.focusCoordinate;
+    if (!ready || !props.focusSignal || !target) return;
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, '*');
+  }, [props.focusSignal, props.focusCoordinate, ready]);
+  const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const map = <iframe key={attempt} ref={frame} srcDoc={MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
+    sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin"
+    style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />;
+  if (props.chrome === 'full') {
+    return <View style={styles.full}>
+      {map}
+      {!ready && !error ? <View pointerEvents="none" style={styles.status}><Text type="small">🗺️  Cargando mapa…</Text></View> : null}
+      {error ? <View style={styles.failure}>
+        <Text type="small" style={{ color: UI.danger }}>{error}</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+          <Text type="smallBold" style={{ color: UI.primaryDark }}>Volver a cargar mapa</Text>
+        </Pressable>
+      </View> : null}
+    </View>;
+  }
+  return <MapFrame height={props.height} ready={ready} error={error} retry={retry}
+    recenter={() => setCenterVersion((v) => v + 1)}>
+    {map}
   </MapFrame>;
 }
+
+const styles = StyleSheet.create({
+  full: { flex: 1, backgroundColor: '#E8EEEB' },
+  status: { position: 'absolute', top: 12, left: 12, right: 12, backgroundColor: UI.surface, padding: 12, borderRadius: 14, ...cardShadow },
+  failure: { position: 'absolute', left: 12, right: 12, bottom: 30, padding: 14, backgroundColor: UI.surface, borderRadius: 16, gap: 8, ...cardShadow },
+  retry: { backgroundColor: UI.tint, minHeight: 44, borderRadius: 12, padding: 10, alignItems: 'center', justifyContent: 'center' },
+});

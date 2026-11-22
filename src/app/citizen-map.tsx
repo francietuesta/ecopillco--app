@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Field, Notice, SectionTitle } from '@/components/ui/app-ui';
@@ -139,6 +140,8 @@ export default function CitizenMapScreen() {
     <SectionTitle action={<Badge tone="gray" dot>Mapa real</Badge>}>Toca el mapa para ubicar</SectionTitle>
     <FleetMap reports={reports} selected={isCoordinate(selected) ? selected : null} onSelect={select}
       home={home ? homeCoordinate(home) : null} />
+    <AppButton icon="🗺️" title="Abrir mapa en pantalla completa" variant="secondary"
+      onPress={() => router.push({ pathname: '/citizen-live-map', params: homeRouteInfo ? { routeId: homeRouteInfo.id } : {} })} />
 
     <Card>
       <View style={styles.intro}>

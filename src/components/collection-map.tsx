@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { MapFrame } from '@/components/map-frame';
+import { ThemedText as Text } from '@/components/themed-text';
+import { cardShadow, UI } from '@/constants/theme';
 import { MAP_DOCUMENT } from '@/lib/map-document';
 import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
 export { PILLCO, type Coordinate } from '@/lib/georeferencing';
@@ -19,18 +22,47 @@ export function CollectionMap(props: CollectionMapProps) {
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
     return () => clearTimeout(timer);
   }, [attempt, ready]);
-  return <MapFrame height={props.height} ready={ready} error={error}
-    retry={() => { setReady(false); setError(''); setAttempt((n) => n + 1); }}
+  useEffect(() => {
+    if (!ready || !props.recenterSignal) return;
+    web.current?.injectJavaScript('window.ecopillcoRecenter && window.ecopillcoRecenter(); true;');
+  }, [props.recenterSignal, ready]);
+  useEffect(() => {
+    const target = props.focusCoordinate;
+    if (!ready || !props.focusSignal || !target) return;
+    web.current?.injectJavaScript(`window.ecopillcoFocus && window.ecopillcoFocus(${target.latitude}, ${target.longitude}); true;`);
+  }, [props.focusSignal, props.focusCoordinate, ready]);
+  const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const map = <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E8EEEB' }}
+    originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
+    onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}
+    onError={() => setError('No se pudo cargar el mapa. Inténtalo de nuevo.')}
+    onMessage={({ nativeEvent }) => {
+      const message = readMapMessage(nativeEvent.data);
+      if (message?.type === 'ready') { setReady(true); setError(''); }
+      if (message?.type === 'error') setError('No se pudo descargar el mapa. Comprueba tu conexión.');
+      if (message?.type === 'select' && message.coordinate) (props.onSelect || props.onLongPress)?.(message.coordinate);
+    }} />;
+  if (props.chrome === 'full') {
+    return <View style={styles.full}>
+      {map}
+      {!ready && !error ? <View pointerEvents="none" style={styles.status}><Text type="small">🗺️  Cargando mapa…</Text></View> : null}
+      {error ? <View style={styles.failure}>
+        <Text type="small" style={{ color: UI.danger }}>{error}</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+          <Text type="smallBold" style={{ color: UI.primaryDark }}>Volver a cargar mapa</Text>
+        </Pressable>
+      </View> : null}
+    </View>;
+  }
+  return <MapFrame height={props.height} ready={ready} error={error} retry={retry}
     recenter={() => web.current?.injectJavaScript('window.ecopillcoRecenter && window.ecopillcoRecenter(); true;')}>
-    <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E8EEEB' }}
-      originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
-      onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}
-      onError={() => setError('No se pudo cargar el mapa. Inténtalo de nuevo.')}
-      onMessage={({ nativeEvent }) => {
-        const message = readMapMessage(nativeEvent.data);
-        if (message?.type === 'ready') { setReady(true); setError(''); }
-        if (message?.type === 'error') setError('No se pudo descargar el mapa. Comprueba tu conexión.');
-        if (message?.type === 'select' && message.coordinate) (props.onSelect || props.onLongPress)?.(message.coordinate);
-      }} />
+    {map}
   </MapFrame>;
 }
+
+const styles = StyleSheet.create({
+  full: { flex: 1, backgroundColor: '#E8EEEB' },
+  status: { position: 'absolute', top: 12, left: 12, right: 12, backgroundColor: UI.surface, padding: 12, borderRadius: 14, ...cardShadow },
+  failure: { position: 'absolute', left: 12, right: 12, bottom: 30, padding: 14, backgroundColor: UI.surface, borderRadius: 16, gap: 8, ...cardShadow },
+  retry: { backgroundColor: UI.tint, minHeight: 44, borderRadius: 12, padding: 10, alignItems: 'center', justifyContent: 'center' },
+});

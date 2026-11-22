@@ -10,6 +10,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
 .leaflet-container{font:12px system-ui,sans-serif}.leaflet-control-attribution{font-size:10px!important}
 .eco-icon{background:transparent;border:0}.eco-pin{width:30px;height:30px;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px #11182740;display:flex;align-items:center;justify-content:center;font-size:19px;color:white;font-weight:700}
 .eco-truck{width:38px;height:38px;border-radius:13px}.eco-stop{background:#111827}.eco-popup{max-width:210px;white-space:normal;line-height:1.5}
+.eco-live .leaflet-top.leaflet-left{display:none}.eco-live .leaflet-bottom{bottom:var(--eco-bottom,16px)}
 #notice{position:absolute;bottom:24px;left:10px;right:10px;z-index:1000;background:white;padding:8px 12px;border-radius:10px;font-size:12px;color:#6b7280;pointer-events:none}
 </style></head><body><div id="map" aria-label="Mapa de rutas en Pillcomarca"></div><div id="notice">Cargando mapa de Pillcomarca…</div>
 <script>
@@ -22,7 +23,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
     var map=L.map('map',{scrollWheelZoom:false}).setView([-9.9615,-76.2442],15);
     var OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
     var staticLayer=L.layerGroup().addTo(map), trucks={},fences={},signature='',viewport='',selectable=false,scene=null,selection=null;
-    var baseLayer=null,googleLayer=null,googleKey='',googleBlocked=false;
+    var baseLayer=null,googleLayer=null,googleKey='',googleFailedType='',baseType='roadmap',tileRequest=0,attemptedType='';
     function notice(text){var el=document.getElementById('notice');if(!el)return;el.style.display='block';el.textContent=text;}
     function hideNotice(){var el=document.getElementById('notice');if(el)el.style.display='none';}
     function osmLayer(){
@@ -35,24 +36,50 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
     // Google tiles use the official Map Tiles API: a session is created with the key that the host
     // reads from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY (never hardcoded here). OSM stays visible until the
     // first Google tile loads and any failure keeps OSM, so the map is never left blank.
-    function applyTiles(config){
-      if(!config||config.provider!=='google'||!config.apiKey||!config.sessionUrl){osmLayer();return;}
-      if(googleBlocked||googleKey===config.apiKey)return;
-      googleKey=config.apiKey;
-      fetch(config.sessionUrl+'?key='+encodeURIComponent(config.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:'roadmap',language:'es-419',region:'PE'})})
+    function satelliteNotice(){
+      notice('La vista satélite no está disponible. Mostrando el mapa de calles.');
+    }
+    function applyTiles(config, type){
+      var wanted=type==='satellite'?'satellite':'roadmap';
+      if(attemptedType!==wanted){attemptedType=wanted;googleFailedType='';}
+      var hasGoogle=!!(config&&config.provider==='google'&&config.apiKey&&config.sessionUrl);
+      if(!hasGoogle){
+        if(googleLayer){map.removeLayer(googleLayer);googleLayer=null;}
+        baseType=wanted;tileRequest++;
+        osmLayer();
+        if(wanted==='satellite')satelliteNotice();
+        return;
+      }
+      if(googleLayer&&baseType===wanted)return;
+      if(googleKey!==config.apiKey){googleKey=config.apiKey;googleFailedType='';}
+      if(googleFailedType===wanted){if(!googleLayer)osmLayer();if(wanted==='satellite')satelliteNotice();return;}
+      baseType=wanted;
+      if(googleLayer){map.removeLayer(googleLayer);googleLayer=null;}
+      if(!baseLayer)osmLayer();
+      var token=++tileRequest;
+      fetch(config.sessionUrl+'?key='+encodeURIComponent(config.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:wanted,language:'es-419',region:'PE'})})
         .then(function(response){if(!response.ok)throw new Error('session');return response.json();})
         .then(function(data){
+          if(token!==tileRequest)return;
           if(!data||typeof data.session!=='string'||!data.session)throw new Error('session');
           var layer=L.tileLayer(config.url+'?session='+encodeURIComponent(data.session)+'&key='+encodeURIComponent(config.apiKey),{maxZoom:22,attribution:config.attribution||''}).addTo(map);
           googleLayer=layer;
           layer.once('tileload',function(){hideNotice();if(baseLayer){map.removeLayer(baseLayer);baseLayer=null;}});
           layer.on('tileerror',function(){
             if(googleLayer!==layer)return;
-            map.removeLayer(layer);googleLayer=null;googleBlocked=true;googleKey='';
-            osmLayer();hideNotice();
+            map.removeLayer(layer);googleLayer=null;googleFailedType=wanted;
+            osmLayer();
+            if(wanted==='satellite')satelliteNotice();else notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');
+            send('tiles');
           });
         })
-        .catch(function(){googleBlocked=true;googleKey='';osmLayer();});
+        .catch(function(){
+          if(token!==tileRequest)return;
+          googleFailedType=wanted;
+          osmLayer();
+          if(wanted==='satellite')satelliteNotice();else notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');
+          send('tiles');
+        });
     }
     osmLayer();
     function xy(p){return[p.latitude,p.longitude];}
@@ -64,12 +91,14 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
     }
     function popup(title){var node=document.createElement('div');node.className='eco-popup';node.textContent=title;return node;}
     function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#059669';}
-    function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',home:'🏠',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
+    function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',home:'🏠',user:'📍',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
       return L.divIcon({className:'eco-icon',html:'<div class="eco-pin '+(kind==='truck'?'eco-truck':'')+'" style="background:'+color(c)+'">'+symbol+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]});}
     window.ecopillcoRender=function(next){
       if(!next||!Array.isArray(next.routes)||!Array.isArray(next.markers)||!Array.isArray(next.vehicles))return;
       scene=next;selectable=next.selectable;
-      applyTiles(next.tiles);
+      applyTiles(next.tiles,next.mapType);
+      var mapElement=document.getElementById('map');
+      if(mapElement){mapElement.classList.toggle('eco-live',next.chrome==='full');mapElement.style.setProperty('--eco-bottom',(next.chromeBottomInset||0)+'px');}
       var nextSignature=JSON.stringify([next.routes,next.markers]);
       if(nextSignature!==signature){
         staticLayer.clearLayers();fences={};
@@ -78,7 +107,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
           if(route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });
-        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#059669':p.kind==='home'?'#0C9B4F':p.kind==='critical'?'#dc2626':'#d97706';
+        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#059669':p.kind==='home'?'#0C9B4F':p.kind==='user'?'#1273A6':p.kind==='critical'?'#dc2626':'#d97706';
           L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);});
         signature=nextSignature;
       }
@@ -100,9 +129,12 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
       }
     };
     map.on('click',selectAt);
-    window.addEventListener('message',function(e){if(e.source!==window.parent)return;var data=e.data;if(data&&data.channel==='ecopillco-map'&&data.type==='scene')window.ecopillcoRender(data.scene);});
+    window.addEventListener('message',function(e){if(e.source!==window.parent)return;var data=e.data;if(!data||data.channel!=='ecopillco-map')return;
+      if(data.type==='scene')window.ecopillcoRender(data.scene);
+      if(data.type==='focus'&&window.ecopillcoFocus)window.ecopillcoFocus(data.latitude,data.longitude);});
     if(window.ResizeObserver)new ResizeObserver(function(){map.invalidateSize();}).observe(document.getElementById('map'));
     window.ecopillcoRecenter=function(){viewport='';if(scene)window.ecopillcoRender(scene);};
+    window.ecopillcoFocus=function(lat,lng){var la=Number(lat),lo=Number(lng);if(!map||!isFinite(la)||!isFinite(lo))return;map.setView([la,lo],17,{animate:true});};
     document.getElementById('notice').style.display='none';send('ready');
   };
 })();

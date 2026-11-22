@@ -72,7 +72,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   },
 ];
 
-export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind: 'critical' | 'recycling' | 'report' | 'selected' | 'home' };
+export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind: 'critical' | 'recycling' | 'report' | 'selected' | 'home' | 'user' };
 export const DEMO_POINTS: MapPoint[] = [
   { id: 'critico-1', kind: 'critical', title: 'Punto crítico de prueba · Cayhuayna', coordinate: point(-9.9617, -76.2470) },
   { id: 'critico-2', kind: 'critical', title: 'Punto crítico de prueba · sector este', coordinate: point(-9.9630, -76.2410) },

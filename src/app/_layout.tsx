@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
+import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
@@ -19,10 +20,10 @@ export default function RootLayout() {
     SplashScreen.hideAsync().catch(() => undefined);
   }, []);
 
-  return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
+  return <AppErrorBoundary><SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
     <StatusBar style="light" />
     <MobileWrapper><SessionContent isDesktop={isDesktop} /></MobileWrapper>
-  </ThemeProvider></SessionProvider>;
+  </ThemeProvider></SessionProvider></AppErrorBoundary>;
 }
 
 function SessionContent({ isDesktop }: { isDesktop: boolean }) {
@@ -50,7 +51,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Protected guard={profile?.role === 'ciudadano'}>
       <Stack.Screen name="news" /><Stack.Screen name="works" />
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
-      <Stack.Screen name="citizen-map" /><Stack.Screen name="explore" />
+      <Stack.Screen name="citizen-map" /><Stack.Screen name="citizen-live-map" /><Stack.Screen name="explore" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="help-tutorials" />

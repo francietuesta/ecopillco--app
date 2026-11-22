@@ -19,6 +19,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Beneficios', icon: '🎁', href: '/promotions' },
   { label: 'Centro de ayuda', icon: '💡', href: '/help-tutorials' },
   { label: 'Mi domicilio y reportes', icon: '🏠', href: '/citizen-map' },
+  { label: 'Mapa en vivo', icon: '🗺️', href: '/citizen-live-map' },
   { label: 'Cronograma distrital', icon: '🗓️', href: '/schedule' },
   { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
 ];
@@ -33,7 +34,7 @@ const ROLE_LABEL: Record<Role, string> = {
  * Botón ☰ del header con el menú desplegable anclado arriba a la derecha.
  * Incluye la tarjeta del perfil del usuario y la opción de cerrar sesión.
  */
-export function CitizenMenu({ active }: { active?: string }) {
+export function CitizenMenu({ active, variant = 'default' }: { active?: string; variant?: 'default' | 'overlay' }) {
   const { profile, signOut } = useSession();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -65,8 +66,8 @@ export function CitizenMenu({ active }: { active?: string }) {
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Abrir menú" hitSlop={8}
       onPress={() => { setError(''); setOpen(true); }}
-      style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}>
-      <Text style={styles.triggerIcon}>☰</Text>
+      style={({ pressed }) => [styles.trigger, variant === 'overlay' && styles.triggerOverlay, pressed && styles.pressed]}>
+      <Text style={[styles.triggerIcon, variant === 'overlay' && styles.triggerIconOverlay]}>☰</Text>
     </Pressable>
 
     <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
@@ -121,6 +122,8 @@ export function CitizenMenu({ active }: { active?: string }) {
 const styles = StyleSheet.create({
   trigger: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', ...softShadow },
   triggerIcon: { fontSize: 20, lineHeight: 26, color: UI.primaryDark, fontWeight: '800' },
+  triggerOverlay: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.primary, ...cardShadow },
+  triggerIconOverlay: { color: '#FFFFFF' },
 
   overlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.35)', alignItems: 'flex-end', paddingHorizontal: 12 },
   panel: {

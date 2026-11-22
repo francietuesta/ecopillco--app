@@ -90,6 +90,8 @@ function HomeScreen() {
     <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
       onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
     <FleetMap routeId={routeId} />
+    <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
+      onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
 
     <Card>
       <View style={styles.stateRow}>
