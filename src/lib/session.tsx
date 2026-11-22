@@ -189,6 +189,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [pending, setPending] = useState<{ email: string; role?: Role } | null>(null);
   useEffect(() => {
     let active = true;
+    // Si la restauración de la sesión tarda o se queda esperando red, liberamos
+    // la pantalla de carga para que la app abra en el inicio de sesión.
+    const failSafe = setTimeout(() => { if (active) setReady(true); }, 7000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT' && active) setProfile(null);
     });
@@ -209,10 +212,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       } catch {
         if (active) setProfile(null);
       } finally {
+        clearTimeout(failSafe);
         if (active) setReady(true);
       }
     })();
-    return () => { active = false; subscription.unsubscribe(); };
+    return () => { active = false; clearTimeout(failSafe); subscription.unsubscribe(); };
   }, []);
 
   const signIn = async (email: string, password: string, selectedRole?: Role): Promise<SignInResult> => {

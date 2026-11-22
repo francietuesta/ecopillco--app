@@ -1,6 +1,8 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
+import { useEffect } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { MobileWrapper } from '@/components/mobile-wrapper';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
@@ -9,6 +11,13 @@ import { SimulationProvider } from '@/lib/simulation';
 export default function RootLayout() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
+
+  // Oculta el splash en cuanto el layout raíz monta. Si la restauración de la
+  // sesión se demora, la app muestra el inicio de sesión en vez de quedarse
+  // congelada en el logo.
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
 
   return <SessionProvider><ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: UI.background, primary: UI.primary, text: UI.ink, card: UI.surface } }}>
     <StatusBar style="light" />
@@ -23,11 +32,7 @@ function SessionContent({ isDesktop }: { isDesktop: boolean }) {
 
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
-  if (!ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" /></View>;
-
-  // Si es escritorio (>= 1024px), el único acceso posible es el panel administrativo
-  if (isDesktop) {
-    return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
+  const stack = isDesktop ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />
       <Stack.Protected guard={profile?.role !== 'administrativo'}><Stack.Screen name="login" /></Stack.Protected>
@@ -38,11 +43,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="help-tutorials" />
       </Stack.Protected>
-    </Stack>;
-  }
-  // Vista móvil: routing normal con todas las rutas (incluye Módulo 7).
-  // Cada pantalla se declara una sola vez, aunque la compartan varios roles.
-  return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
+    </Stack> : <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
     <Stack.Screen name="privacy" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
@@ -67,4 +68,24 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="admin-dashboard" />
     </Stack.Protected>
   </Stack>;
+
+  // El Stack se monta siempre: Expo Router oculta el splash nativo cuando el
+  // navegador está listo. Sin esto, si la sesión tarda en restaurarse el splash
+  // podía quedarse visible indefinidamente.
+  return <>
+    {stack}
+    {ready ? null : <View style={styles.loadingOverlay}>
+      <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" />
+    </View>}
+  </>;
 }
+
+const styles = StyleSheet.create({
+  loadingOverlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: UI.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+});
