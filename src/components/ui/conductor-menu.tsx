@@ -13,6 +13,7 @@ type ConductorMenuOption = { label: string; icon: string; detail: string; href: 
  * tipificación de residuos, registro operativo y política de privacidad.
  */
 export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
+  { label: 'Mi perfil', icon: '👤', detail: 'Tus datos y ruta asignada', href: '/conductor-profile' },
   { label: 'Ruta asignada', icon: '🚛', detail: 'Tu recorrido, camión y avance', href: '/collector-route' },
   { label: 'Mapa', icon: '🗺️', detail: 'Camión y sector en tiempo real', href: '/collector-map' },
   { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo municipal', href: '/notifications' },
@@ -43,7 +44,7 @@ export function ConductorMenu({ active }: { active?: string }) {
   const close = () => { if (!busy) setOpen(false); };
   const go = (option: ConductorMenuOption) => {
     setOpen(false);
-    if (option.href === '/privacy') router.push(option.href);
+    if (option.href === '/privacy' || option.href === '/conductor-profile') router.push(option.href);
     else router.replace(option.href);
   };
   const handleSignOut = async () => {

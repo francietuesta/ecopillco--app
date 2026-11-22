@@ -58,6 +58,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Protected guard={profile?.role === 'conductor'}>
       <Stack.Screen name="collector-route" />
       <Stack.Screen name="collector-map" />
+      <Stack.Screen name="conductor-profile" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" />

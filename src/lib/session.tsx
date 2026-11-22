@@ -4,7 +4,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 export type Role = 'ciudadano' | 'conductor' | 'administrativo';
-type Profile = { id: string; role: Role; name: string };
+type Profile = { id: string; role: Role; name: string; email?: string };
 
 // Cuenta administrativa de demostración para el panel de escritorio.
 // Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
@@ -150,7 +150,7 @@ async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
   if (error || !data) throw new Error(PROFILE_ERROR);
   const role = normalizeRole(data.rol);
   if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la municipalidad.');
-  return { id: user.id, role, name: data.nombre || 'Vecino' };
+  return { id: user.id, role, name: data.nombre || 'Vecino', email: user.email?.trim() || undefined };
 }
 
 type AdminSignInResult =
