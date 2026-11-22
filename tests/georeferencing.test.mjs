@@ -4,6 +4,7 @@ import {
   PILLCO, DEMO_ROUTES, DEMO_POINTS, assignedDemoRoute, initialFleet, advanceFleet,
   vehiclePosition, vehicleOutside, isInsideGeofence, positionAlongRoute, routeLength,
   distanceMeters, stopArrival, isCoordinate, SIMULATION_TIME_SCALE, TRUCK_SPEED_MPS,
+  routeOffset, arrivalTo,
 } from '../src/lib/georeferencing.ts';
 
 test('three distinct routes, trucks, geofences and typed service points near Pillcomarca', () => {
@@ -94,4 +95,22 @@ test('arrival estimates decrease toward reference stop and indicate a truck alre
   assert.ok(approaching.meters < start.meters);
   assert.ok(approaching.minutes <= start.minutes);
   assert.equal(stopArrival({ ...truck, meters: routeLength(DEMO_ROUTES[0].points) }).passed, true);
+});
+
+test('pickup arrival follows the closest route point to the citizen address', () => {
+  const route = DEMO_ROUTES[0];
+  const total = routeLength(route.points);
+  const pickup = route.referenceStop;
+  const offset = routeOffset(route.points, pickup);
+  assert.ok(offset.distance < 5);
+  assert.ok(offset.meters > 0 && offset.meters < total);
+
+  const truck = { routeId: route.id, meters: 0, status: 'en_curso', deviating: false };
+  const start = arrivalTo(truck, pickup);
+  const approaching = arrivalTo({ ...truck, meters: offset.meters / 2 }, pickup);
+  assert.equal(start.passed, false);
+  assert.ok(approaching.meters < start.meters);
+  assert.ok(approaching.minutes <= start.minutes);
+  assert.equal(arrivalTo({ ...truck, meters: total }, pickup).passed, true);
+  assert.ok(arrivalTo(truck, { latitude: NaN, longitude: 0 }).distance >= 0);
 });

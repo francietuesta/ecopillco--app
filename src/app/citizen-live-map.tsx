@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, Badge } from '@/components/ui/app-ui';
+import { AppButton, Badge, Field, Notice } from '@/components/ui/app-ui';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { LiveFleetMap } from '@/components/fleet-map';
 import { routeStatus } from '@/lib/models';
@@ -13,9 +13,9 @@ import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
-import { homeCoordinate, loadHomeAddress, type HomeAddress } from '@/lib/home-address';
+import { homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
 import {
-  DEMO_ROUTES, TRUCK_SPEED_MPS, isCoordinate, type Coordinate,
+  DEMO_ROUTES, TRUCK_SPEED_MPS, arrivalTo, isCoordinate, type Coordinate,
   vehicleOutside, vehiclePosition,
 } from '@/lib/georeferencing';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
@@ -45,22 +45,26 @@ export default function CitizenLiveMapScreen() {
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [home, setHome] = useState<HomeAddress | null>(null);
-  const [myLocation, setMyLocation] = useState<Coordinate | null>(null);
   const [focusCoordinate, setFocusCoordinate] = useState<Coordinate | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const [recenterSignal, setRecenterSignal] = useState(0);
-  const [locating, setLocating] = useState(false);
-  const [hint, setHint] = useState('');
+  const [destOpen, setDestOpen] = useState(false);
+  const [destLabel, setDestLabel] = useState('');
+  const [destPoint, setDestPoint] = useState<Coordinate | null>(null);
+  const [destBusy, setDestBusy] = useState(false);
+  const [destLocating, setDestLocating] = useState(false);
+  const [destError, setDestError] = useState('');
   const [infoOpen, setInfoOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [cardHeight, setCardHeight] = useState(0);
 
-  useEffect(() => {
-    if (!profile?.id) return;
+  const loadHome = useCallback(() => {
+    if (!profile?.id) return () => {};
     let active = true;
     void loadHomeAddress(profile.id).then((value) => { if (active) setHome(value); });
     return () => { active = false; };
-  }, [profile?.id]);
+  }, [profile]);
+  useFocusEffect(loadHome);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
@@ -69,38 +73,58 @@ export default function CitizenLiveMapScreen() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  const goHome = async () => {
-    setHint('');
+  const homeInfo = home ? homeRoute(home) : null;
+  const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
+  const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
+
+  const openDestination = () => {
+    setDestLabel(home?.label ?? '');
+    setDestPoint(home ? homeCoordinate(home) : null);
+    setDestError('');
+    setDestOpen(true);
+  };
+
+  const goHome = () => {
     if (home) {
       setFocusCoordinate(homeCoordinate(home));
       setFocusSignal((n) => n + 1);
       return;
     }
-    setLocating(true);
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') throw new Error('Permite el acceso a tu ubicación o guarda tu casa en “Mi domicilio y reportes”.');
-      const coords = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })).coords;
-      const point = { latitude: coords.latitude, longitude: coords.longitude };
-      setMyLocation(point);
-      setFocusCoordinate(point);
-      setFocusSignal((n) => n + 1);
-    } catch (e) {
-      setHint(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.');
-    } finally {
-      setLocating(false);
-    }
+    openDestination();
   };
 
-  const extraMarkers = myLocation && isCoordinate(myLocation)
-    ? [{ id: 'mi-ubicacion', title: 'Mi ubicación', kind: 'user' as const, coordinate: myLocation }]
-    : [];
+  const locateDestination = async () => {
+    setDestLocating(true); setDestError('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') throw new Error('Permite el acceso a tu ubicación o elige el punto en el mapa.');
+      const coords = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })).coords;
+      setDestPoint({ latitude: coords.latitude, longitude: coords.longitude });
+    } catch (e) {
+      setDestError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.');
+    } finally { setDestLocating(false); }
+  };
+
+  const saveDestination = async () => {
+    if (!profile?.id) { setDestError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!destPoint || !isCoordinate(destPoint)) { setDestError('Primero marca tu ubicación con el GPS o elige el punto en el mapa.'); return; }
+    setDestBusy(true); setDestError('');
+    try {
+      const saved = await saveHomeAddress(profile.id, destLabel, destPoint);
+      setHome(saved);
+      setFocusCoordinate(destPoint);
+      setFocusSignal((n) => n + 1);
+      setDestOpen(false);
+    } catch {
+      setDestError('No pudimos guardar tu ubicación. Inténtalo otra vez.');
+    } finally { setDestBusy(false); }
+  };
+
   const connection = moving ? 'En línea' : truck.status === 'completada' ? 'Finalizado' : 'Desconectado';
 
   return <View style={styles.screen}>
     <StatusBar style="dark" />
     <LiveFleetMap routeId={route.id} reports={reports} home={home ? homeCoordinate(home) : null}
-      extraMarkers={extraMarkers}
       mapType={mapType} showRoutes={showRoutes} viewportKey={`vivo:${route.id}`}
       chromeBottomInset={cardHeight + Math.max(insets.bottom, 12) + 14}
       recenterSignal={recenterSignal} focusSignal={focusSignal} focusCoordinate={focusCoordinate} />
@@ -127,9 +151,9 @@ export default function CitizenLiveMapScreen() {
       </View>
 
       <View pointerEvents="box-none" style={styles.tools}>
-        <Pressable accessibilityRole="button" accessibilityLabel={home ? 'Centrar en mi casa' : 'Centrar en mi ubicación'}
-          disabled={locating} onPress={() => void goHome()}
-          style={({ pressed }) => [styles.tool, pressed && styles.pressed, locating && styles.disabled]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={home ? 'Centrar en mi punto de recolección' : 'Definir mi punto de recolección'}
+          onPress={goHome}
+          style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
           <Text style={styles.toolIcon}>⌂</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Información del mapa"
@@ -138,13 +162,6 @@ export default function CitizenLiveMapScreen() {
           <Text style={styles.toolIcon}>ⓘ</Text>
         </Pressable>
       </View>
-
-      {hint ? <View style={styles.hint}>
-        <Text type="small" style={styles.hintText}>{hint}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Guardar mi casa" onPress={() => router.push('/citizen-map')}>
-          <Text type="smallBold" style={styles.hintAction}>Mi domicilio</Text>
-        </Pressable>
-      </View> : null}
     </View>
 
     <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -158,6 +175,23 @@ export default function CitizenLiveMapScreen() {
           </View>
         </View>
         <Text type="small" themeColor="textSecondary" numberOfLines={1}>{route.name} · {route.sector}</Text>
+
+        <Pressable accessibilityRole="button" onPress={openDestination}
+          accessibilityLabel={home ? 'Cambiar mi punto de recolección' : 'Definir mi punto de recolección'}
+          style={({ pressed }) => [styles.destinationRow, pressed && styles.pressed]}>
+          <View style={styles.destinationIcon}><Text style={styles.destinationEmoji}>📍</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <Text style={styles.destinationTitle} numberOfLines={1}>{home?.label || 'Definir mi ubicación de recolección'}</Text>
+            <Text style={styles.destinationMeta} numberOfLines={1}>
+              {home && homeInfo
+                ? homeArrival
+                  ? (homeArrival.passed ? `La próxima visita sigue el cronograma · ${homeInfo.truck}` : `Llega en ≈ ${homeArrival.minutes} min · ${homeInfo.truck}`)
+                  : `${homeInfo.name} · ${homeInfo.truck}`
+                : 'Toca aquí para que el camión llegue a tu punto'}
+            </Text>
+          </View>
+          <Text style={styles.destinationAction}>{home ? 'Cambiar' : 'Definir'}</Text>
+        </Pressable>
 
         <View style={styles.stats}>
           <View style={styles.stat}>
@@ -216,7 +250,7 @@ export default function CitizenLiveMapScreen() {
             </View>
 
             <View style={styles.legend}>
-              {['🚛 Camión', '🔴 Punto crítico', '♻️ Reciclaje', '🏠 Mi casa', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '🔴 Punto crítico', '♻️ Reciclaje', '📍 Mi punto', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>
@@ -229,6 +263,48 @@ export default function CitizenLiveMapScreen() {
           </ScrollView>
         </View>
       </View>
+    </Modal>
+
+    <Modal visible={destOpen} transparent animationType="slide" statusBarTranslucent
+      onRequestClose={() => { if (!destBusy) setDestOpen(false); }}>
+      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar ubicación" style={StyleSheet.absoluteFill}
+          onPress={() => { if (!destBusy) setDestOpen(false); }} />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={styles.sheetHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+            <Text type="subtitle">Mi punto de recolección</Text>
+            <Text type="small" themeColor="textSecondary">
+              Guarda la dirección exacta donde quieres que el camión recoja tus residuos. Usa tu GPS o elige el punto en el mapa.
+            </Text>
+
+            <Field label="Dirección o referencia" icon="📍" placeholder="Ej. Jr. Los Álamos 145, Cayhuayna"
+              value={destLabel} onChangeText={setDestLabel} editable={!destBusy} maxLength={120} />
+
+            <View style={styles.destPointBox}>
+              <Text style={styles.destPointIcon}>📌</Text>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text type="smallBold">{destPoint && isCoordinate(destPoint) ? 'Punto marcado' : 'Aún no marcas tu punto'}</Text>
+                <Text type="small" themeColor="textSecondary">
+                  {destPoint && isCoordinate(destPoint)
+                    ? `${destPoint.latitude.toFixed(5)}, ${destPoint.longitude.toFixed(5)}`
+                    : 'Usa tu ubicación actual o elige el punto en el mapa.'}
+                </Text>
+              </View>
+            </View>
+
+            <AppButton icon="📍" title={destLocating ? 'Obteniendo ubicación…' : 'Usar mi ubicación actual'}
+              variant="secondary" loading={destLocating} disabled={destBusy} onPress={() => void locateDestination()} />
+            <AppButton icon="🗺️" title="Elegir el punto en el mapa" variant="outline" disabled={destBusy}
+              onPress={() => { setDestOpen(false); router.push('/citizen-map'); }} />
+
+            {destError ? <Notice error>{destError}</Notice> : null}
+            <AppButton icon="✓" title="Guardar mi ubicación" loading={destBusy} disabled={destLocating}
+              onPress={() => void saveDestination()} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   </View>;
 }
@@ -251,11 +327,6 @@ const styles = StyleSheet.create({
   tools: { alignSelf: 'flex-end', gap: 10, marginTop: 2 },
   tool: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border, ...cardShadow },
   toolIcon: { color: UI.primaryDark, fontSize: 23, lineHeight: 28, fontWeight: '800' },
-  disabled: { opacity: 0.55 },
-
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: UI.border, ...cardShadow },
-  hintText: { flex: 1, color: UI.ink },
-  hintAction: { color: UI.primaryDark },
 
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 16, paddingTop: 30, paddingBottom: 14, gap: 8, borderWidth: 1, borderColor: UI.border, ...cardShadow },
@@ -266,6 +337,15 @@ const styles = StyleSheet.create({
   connection: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   connectionDot: { width: 7, height: 7, borderRadius: 4 },
   connectionText: { color: UI.muted, fontSize: 12, lineHeight: 17, fontWeight: '700' },
+
+  destinationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 10, paddingVertical: 9 },
+  destinationIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  destinationEmoji: { fontSize: 16, lineHeight: 22 },
+  destinationTitle: { color: UI.ink, fontSize: 12.5, lineHeight: 17, fontWeight: '800' },
+  destinationMeta: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
+  destinationAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
+  destPointBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
+  destPointIcon: { fontSize: 18, lineHeight: 24 },
 
   stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   stat: { flex: 1, alignItems: 'center', gap: 1 },

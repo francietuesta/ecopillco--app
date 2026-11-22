@@ -11,7 +11,12 @@ function isAdminPath(value: string | null | undefined) {
 }
 
 const subscribeToLocation = () => () => {};
-const getClientPath = () => (typeof window === 'undefined' ? '' : window.location.pathname);
+// En React Native `window` existe, pero `window.location` no. Hay que validar
+// ambos: si no, el primer render lanza "Cannot read property 'pathname'".
+const getClientPath = () => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return '';
+  return window.location?.pathname ?? '';
+};
 const getServerPath = () => '';
 
 export function MobileWrapper({ children }: PropsWithChildren) {

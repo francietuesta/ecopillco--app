@@ -177,3 +177,47 @@ export function stopArrival(vehicle: SimulatedVehicle): { passed: boolean; meter
   const remaining = targetMeters - vehicle.meters;
   return { passed: remaining < -20, meters: Math.max(0, Math.round(remaining)), minutes: Math.max(1, Math.ceil(Math.max(0, remaining) / TRUCK_SPEED_MPS / 60)) };
 }
+
+/**
+ * Punto de la ruta más cercano a una dirección, medido en metros recorridos
+ * desde el inicio. Permite estimar la llegada del camión al punto exacto que
+ * guardó el ciudadano, aunque no esté justo sobre la polilínea.
+ */
+export function routeOffset(points: Coordinate[], target: Coordinate): { meters: number; distance: number } {
+  if (!points.length || !isCoordinate(target)) return { meters: 0, distance: Number.POSITIVE_INFINITY };
+  if (points.length === 1) return { meters: 0, distance: distanceMeters(points[0], target) };
+  // Local planar approximation around the target (adequate for a few kilometres).
+  const latScale = 110540;
+  const lngScale = 110320 * Math.cos(target.latitude * Math.PI / 180);
+  const x = (p: Coordinate) => (p.longitude - target.longitude) * lngScale;
+  const y = (p: Coordinate) => (p.latitude - target.latitude) * latScale;
+  let traveled = 0;
+  let best = { meters: 0, distance: Number.POSITIVE_INFINITY };
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const ax = x(a), ay = y(a), bx = x(b), by = y(b);
+    const dx = bx - ax, dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSq));
+    const distance = Math.hypot(ax + dx * t, ay + dy * t);
+    const segment = distanceMeters(a, b);
+    if (distance < best.distance) best = { meters: traveled + segment * t, distance };
+    traveled += segment;
+  }
+  return best;
+}
+
+export type PickupArrival = { passed: boolean; meters: number; minutes: number; distance: number };
+
+/** Llegada del camión al punto de recolección guardado por el ciudadano. */
+export function arrivalTo(vehicle: SimulatedVehicle, target: Coordinate): PickupArrival {
+  const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId) || DEMO_ROUTES[0];
+  const closest = routeOffset(route.points, target);
+  const remaining = closest.meters - vehicle.meters;
+  return {
+    passed: remaining < -20,
+    meters: Math.max(0, Math.round(remaining)),
+    minutes: Math.max(1, Math.ceil(Math.max(0, remaining) / TRUCK_SPEED_MPS / 60)),
+    distance: Math.round(closest.distance),
+  };
+}

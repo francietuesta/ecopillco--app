@@ -23,7 +23,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [] }: Fleet
   const markers: MapPoint[] = [
     ...DEMO_POINTS,
     ...extraMarkers,
-    ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi casa', kind: 'home' as const, coordinate: home }] : []),
+    ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
     ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({ id: `report-${r.id}`, title: `${r.descripcion} · ${r.estado}`, kind: 'report' as const, coordinate: { latitude: r.lat, longitude: r.lng } })),
   ];
   return { routes, vehicles, markers, outside: vehicles.filter((v) => v.outside) };

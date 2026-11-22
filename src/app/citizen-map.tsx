@@ -44,15 +44,15 @@ export default function CitizenMapScreen() {
   }, [profile?.id]);
   const saveHome = async () => {
     if (!profile?.id) { setHomeError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
-    if (!selected || !isCoordinate(selected)) { setHomeError('Marca tu casa en el mapa o usa tu ubicación actual.'); return; }
+    if (!selected || !isCoordinate(selected)) { setHomeError('Marca tu punto en el mapa o usa tu ubicación actual.'); return; }
     setHomeBusy(true); setHomeError(''); setHomeSuccess('');
     try {
       const saved = await saveHomeAddress(profile.id, homeLabel, selected);
       setHome(saved); setHomeLabel(saved.label); setEditingHome(false);
-      setHomeSuccess('Guardamos tu casa. Tu camión ya está asignado a esa dirección.');
+      setHomeSuccess('Guardamos tu ubicación. El camión ya está asignado a ese punto de recolección.');
       setLat(''); setLng('');
     } catch {
-      setHomeError('No pudimos guardar tu casa. Inténtalo otra vez.');
+      setHomeError('No pudimos guardar tu ubicación. Inténtalo otra vez.');
     } finally { setHomeBusy(false); }
   };
   const removeHome = async () => {
@@ -62,7 +62,7 @@ export default function CitizenMapScreen() {
       await clearHomeAddress(profile.id);
       setHome(null); setHomeLabel(''); setEditingHome(true);
     } catch {
-      setHomeError('No pudimos quitar tu casa. Inténtalo otra vez.');
+      setHomeError('No pudimos quitar tu ubicación. Inténtalo otra vez.');
     } finally { setHomeBusy(false); }
   };
   const locate = async () => {
@@ -88,8 +88,8 @@ export default function CitizenMapScreen() {
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.'); }
     finally { setBusy(false); }
   };
-  return <AppScreen title="Reportes vecinales" subtitle="Una mejor ciudad empieza contigo">
-    <SectionTitle action={home ? <Badge tone="green" dot>Guardada</Badge> : <Badge tone="gray">Sin configurar</Badge>}>Mi casa</SectionTitle>
+  return <AppScreen title="Mi domicilio y reportes" subtitle="Tu punto de recolección y reportes vecinales">
+    <SectionTitle action={home ? <Badge tone="green" dot>Definido</Badge> : <Badge tone="gray">Sin definir</Badge>}>Mi punto de recolección</SectionTitle>
     <Card>
       {home && homeRouteInfo && !editingHome ? <>
         <View style={styles.homeRow}>
@@ -107,13 +107,13 @@ export default function CitizenMapScreen() {
         </View>
         <AppButton icon="✏️" title="Actualizar ubicación" variant="secondary" disabled={homeBusy}
           onPress={() => { setEditingHome(true); setHomeError(''); setHomeSuccess(''); }} />
-        <AppButton icon="🗑️" title="Quitar mi casa" variant="danger" disabled={homeBusy} onPress={() => void removeHome()} />
+        <AppButton icon="🗑️" title="Quitar mi ubicación" variant="danger" disabled={homeBusy} onPress={() => void removeHome()} />
       </> : <>
         <View style={styles.intro}>
           <View style={styles.introIcon}><Text style={styles.introEmoji}>🏠</Text></View>
           <View style={{ flex: 1, gap: 3 }}>
-            <Text type="subtitle">Agrega tu casa</Text>
-            <Text type="small" themeColor="textSecondary">Guarda tu dirección una sola vez y verás qué camión pasa por tu zona y a qué hora.</Text>
+            <Text type="subtitle">¿Dónde recogemos tus residuos?</Text>
+            <Text type="small" themeColor="textSecondary">Marca tu casa o el punto de recojo una sola vez y verás qué camión llega y a qué hora.</Text>
           </View>
         </View>
         <Field label="Dirección o referencia" icon="🏠" placeholder="Ej. Jr. Los Álamos 145, Cayhuayna"
@@ -121,7 +121,7 @@ export default function CitizenMapScreen() {
         <View style={styles.locationBox}>
           <Text style={styles.locationIcon}>📌</Text>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold">{selected && isCoordinate(selected) ? 'Punto elegido para tu casa' : 'Aún no marcas tu casa'}</Text>
+            <Text type="smallBold">{selected && isCoordinate(selected) ? 'Punto elegido para tu recolección' : 'Aún no marcas tu punto'}</Text>
             <Text type="small" themeColor="textSecondary">
               {selected && isCoordinate(selected) ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Toca el mapa o usa tu ubicación actual.'}
             </Text>
@@ -129,7 +129,7 @@ export default function CitizenMapScreen() {
         </View>
         <AppButton icon="📍" title={locating ? 'Obteniendo ubicación…' : 'Usar mi ubicación actual'} variant="secondary"
           loading={locating} disabled={homeBusy} onPress={() => void locate()} />
-        <AppButton icon="🏠" title="Guardar mi casa" loading={homeBusy} disabled={locating} onPress={() => void saveHome()} />
+        <AppButton icon="🏠" title="Guardar mi ubicación" loading={homeBusy} disabled={locating} onPress={() => void saveHome()} />
         {home ? <AppButton title="Cancelar" variant="outline" disabled={homeBusy}
           onPress={() => { setEditingHome(false); setHomeError(''); }} /> : null}
       </>}

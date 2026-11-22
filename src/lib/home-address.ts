@@ -37,7 +37,7 @@ export async function loadHomeAddress(userId: string): Promise<HomeAddress | nul
     if (Math.abs(stored.latitude) > 90 || Math.abs(stored.longitude) > 180) return null;
     const coordinate = { latitude: stored.latitude, longitude: stored.longitude };
     return {
-      label: typeof stored.label === 'string' && stored.label.trim() ? stored.label.trim() : 'Mi casa',
+      label: typeof stored.label === 'string' && stored.label.trim() ? stored.label.trim() : 'Mi punto de recolección',
       latitude: coordinate.latitude,
       longitude: coordinate.longitude,
       routeId: typeof stored.routeId === 'string' ? stored.routeId : routeForCoordinate(coordinate).id,
@@ -50,7 +50,7 @@ export async function loadHomeAddress(userId: string): Promise<HomeAddress | nul
 
 export async function saveHomeAddress(userId: string, label: string, coordinate: Coordinate): Promise<HomeAddress> {
   const home: HomeAddress = {
-    label: label.trim() || 'Mi casa',
+    label: label.trim() || 'Mi punto de recolección',
     latitude: coordinate.latitude,
     longitude: coordinate.longitude,
     routeId: routeForCoordinate(coordinate).id,

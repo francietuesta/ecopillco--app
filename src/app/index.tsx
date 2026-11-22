@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Redirect, router, type Href } from 'expo-router';
+import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
@@ -9,7 +9,8 @@ import { FleetMap } from '@/components/fleet-map';
 import { useSession } from '@/lib/session';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
-import { DEMO_ROUTES, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { DEMO_ROUTES, arrivalTo, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { homeCoordinate, homeRoute, loadHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { useSimulation } from '@/lib/simulation';
 import { useNotifications } from '@/lib/notifications';
 
@@ -39,19 +40,42 @@ function HomeScreen() {
   const { fleet, resetDemo } = useSimulation();
   const { notifications, unreadCount } = useNotifications('ciudadano');
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
+  const [home, setHome] = useState<HomeAddress | null>(null);
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const truck = fleet.find((v) => v.routeId === routeId)!;
-  const arrival = stopArrival(truck);
+  const homeInfo = home ? homeRoute(home) : null;
+  const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
+  const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
+
+  // La dirección puede cambiar en "Mi domicilio y reportes"; se relee al volver.
+  const appliedHomeRoute = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!profile?.id) return;
+    let active = true;
+    void loadHomeAddress(profile.id).then((value) => {
+      if (!active) return;
+      setHome(value);
+      // La primera vez mostramos el camión que sí cubre el punto guardado.
+      if (value && !appliedHomeRoute.current) {
+        appliedHomeRoute.current = true;
+        setRouteId(homeRoute(value).id);
+      }
+    });
+    return () => { active = false; };
+  }, [profile]));
+
+  const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
   const position = vehiclePosition(truck);
   const outside = vehicleOutside(truck);
   const online = truck.status === 'en_curso' && !outside;
+  const arrivalTarget = home && homeInfo?.id === routeId ? 'tu punto' : 'la parada';
   const { title: stateTitle, detail: stateDetail } = truck.status === 'completada'
     ? { title: 'Recorrido de prueba finalizado', detail: 'Puedes reiniciar la simulación para volver a seguir el camión.' }
     : arrival.passed
-      ? { title: 'El camión ya pasó por la parada', detail: 'La próxima visita depende del cronograma de tu zona.' }
+      ? { title: `El camión ya pasó por ${arrivalTarget}`, detail: 'La próxima visita depende del cronograma de tu zona.' }
       : outside
         ? { title: 'Camión fuera del sector', detail: 'La unidad se alejó de la geocerca asignada en esta simulación.' }
-        : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de la parada de referencia de la ruta.` };
+        : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de ${arrivalTarget === 'tu punto' ? 'tu punto de recolección' : 'la parada de referencia de la ruta'}.` };
 
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false}
     action={<CitizenMenu active="Inicio" />} footer={<CitizenNav active="Inicio" />}
@@ -79,12 +103,51 @@ function HomeScreen() {
           <View style={styles.liveDivider} />
           <View style={{ flex: 1 }}>
             <Text style={styles.liveValue}>{arrival.meters} m</Text>
-            <Text style={styles.liveLabel}>Distancia a la parada</Text>
+            <Text style={styles.liveLabel}>{home && homeInfo?.id === routeId ? 'Distancia a tu punto' : 'Distancia a la parada'}</Text>
           </View>
         </View>
         <Text style={styles.liveHint}>{route.sector}</Text>
       </View>
     </View>}>
+
+    <SectionTitle action={home ? <Badge tone="green" dot>Definida</Badge> : <Badge tone="amber">Pendiente</Badge>}>Mi punto de recolección</SectionTitle>
+    <Card>
+      {home && homeInfo && homeArrival ? <>
+        <View style={styles.homeRow}>
+          <View style={styles.homeIcon}><Text style={styles.homeEmoji}>📍</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text type="smallBold">{home.label}</Text>
+            <Text type="small" themeColor="textSecondary">{home.latitude.toFixed(5)}, {home.longitude.toFixed(5)}</Text>
+          </View>
+        </View>
+        <View style={styles.pickupBox}>
+          <Text style={styles.pickupTag}>TU CAMIÓN DE RECOLECCIÓN</Text>
+          <Text type="smallBold">{homeInfo.name} · {homeInfo.truck}</Text>
+          <Text type="small" themeColor="textSecondary">{homeInfo.schedule} · {homeInfo.days}</Text>
+        </View>
+        <View style={styles.etaRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.etaValue}>{homeArrival.passed ? 'Ya pasó' : `≈ ${homeArrival.minutes} min`}</Text>
+            <Text style={styles.etaLabel}>
+              {homeArrival.passed ? 'La próxima visita depende del cronograma' : `${homeArrival.meters} m para llegar a tu punto`}
+            </Text>
+          </View>
+          <Badge tone={homeArrival.passed ? 'gray' : 'green'} dot>{homeArrival.passed ? 'Pasó' : 'En camino'}</Badge>
+        </View>
+        <AppButton icon="✏️" title="Cambiar mi ubicación" variant="secondary" onPress={() => router.push('/citizen-map')} />
+        <AppButton icon="🗺️" title="Ver mi punto en el mapa"
+          onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId: homeInfo.id } })} />
+      </> : <>
+        <View style={styles.intro}>
+          <View style={styles.introIcon}><Text style={styles.introEmoji}>📍</Text></View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text type="subtitle">¿Dónde recogemos tus residuos?</Text>
+            <Text type="small" themeColor="textSecondary">Marca tu casa o el punto de recojo y te avisaremos qué camión llega y a qué hora.</Text>
+          </View>
+        </View>
+        <AppButton icon="📍" title="Definir mi ubicación" onPress={() => router.push('/citizen-map')} />
+      </>}
+    </Card>
 
     <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
     <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
@@ -185,6 +248,18 @@ const styles = StyleSheet.create({
   noticesIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   noticesEmoji: { fontSize: 21, lineHeight: 27 },
   noticesArrow: { fontSize: 24, lineHeight: 28, color: UI.muted, fontWeight: '800' },
+
+  homeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  homeIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  homeEmoji: { fontSize: 23, lineHeight: 29 },
+  pickupBox: { gap: 3, backgroundColor: UI.input, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: UI.border },
+  pickupTag: { color: UI.muted, fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 1.1 },
+  etaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  etaValue: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: UI.ink, letterSpacing: -0.4 },
+  etaLabel: { fontSize: 11.5, lineHeight: 16, color: UI.muted, fontWeight: '600' },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  introIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  introEmoji: { fontSize: 23, lineHeight: 29 },
 
   benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   benefitTag: { color: 'rgba(255,255,255,0.8)', fontSize: 10.5, lineHeight: 15, fontWeight: '800', letterSpacing: 1.2 },
