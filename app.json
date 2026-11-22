@@ -7,7 +7,15 @@
     "icon": "./assets/images/icon.png",
     "scheme": "ecopillcoapp",
     "userInterfaceStyle": "automatic",
-    "ios": {},
+    "ios": {
+      "bundleIdentifier": "com.ecopillco.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "EcoPillco usa la cámara para capturar evidencia del registro operativo en campo.",
+        "NSPhotoLibraryUsageDescription": "EcoPillco usa tus fotos para adjuntar evidencia del registro operativo en campo.",
+        "NSLocationWhenInUseUsageDescription": "EcoPillco usa tu ubicación para marcar tu casa y los puntos que reportas en el mapa."
+      }
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0C9B4F",
@@ -16,7 +24,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.ecopillcoapp"
+      "package": "com.ecopillco.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "output": "static",
