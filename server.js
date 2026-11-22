@@ -3,8 +3,11 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Servir archivos estáticos del build de Expo (modo static)
-app.use(express.static(path.join(__dirname, 'dist')));
+// Servir archivos estáticos del build de Expo (modo static).
+// Con extensions: ['html'] una URL como /admin-dashboard entrega
+// admin-dashboard.html en vez de index.html, para que la hidratación
+// reciba la ruta correcta desde el primer render.
+app.use(express.static(path.join(__dirname, 'dist'), { extensions: ['html'] }));
 
 // Manejo de SPA routing para Expo Router
 app.get('*', (req, res) => {
