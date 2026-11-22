@@ -2,6 +2,7 @@ import { type PropsWithChildren, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { cardShadow, UI } from '@/constants/theme';
+import { useSession } from '@/lib/session';
 
 // El panel administrativo usa todo el ancho de la pantalla en computadora.
 // Se usa includes porque la ruta puede llegar con barra final, subruta o prefijo.
@@ -15,10 +16,13 @@ const getServerPath = () => '';
 
 export function MobileWrapper({ children }: PropsWithChildren) {
   const { width } = useWindowDimensions();
+  const { profile } = useSession();
   const pathname = usePathname();
   // Respaldo: en web se lee la URL real, por si el router aún no reporta la ruta.
   const locationPath = useSyncExternalStore(subscribeToLocation, getClientPath, getServerPath);
-  const adminRoute = isAdminPath(pathname) || isAdminPath(locationPath);
+  // Una sesión administrativa siempre usa el ancho completo. Así el panel no
+  // depende de que el router ya haya reportado /admin-dashboard al hidratar.
+  const adminRoute = profile?.role === 'administrativo' || isAdminPath(pathname) || isAdminPath(locationPath);
   const desktop = Platform.OS === 'web' && width > 520 && !adminRoute;
   return (
     <View style={[styles.outer, adminRoute && styles.fullOuter, desktop && styles.desktop]}>
