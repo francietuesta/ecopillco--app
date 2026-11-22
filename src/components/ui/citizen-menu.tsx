@@ -18,8 +18,9 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Avisos', icon: '🔔', href: '/notifications' },
   { label: 'Beneficios', icon: '🎁', href: '/promotions' },
   { label: 'Centro de ayuda', icon: '💡', href: '/help-tutorials' },
-  { label: 'Reportar un problema', icon: '📍', href: '/citizen-map' },
+  { label: 'Mi domicilio y reportes', icon: '🏠', href: '/citizen-map' },
   { label: 'Cronograma distrital', icon: '🗓️', href: '/schedule' },
+  { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
 ];
 
 const ROLE_LABEL: Record<Role, string> = {

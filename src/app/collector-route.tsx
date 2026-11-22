@@ -8,7 +8,7 @@ import { WeighingControl } from '@/components/weighing-control';
 import { AssignedTaskCard } from '@/components/ui/assigned-task-card';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
-import { SessionAction } from '@/components/session-action';
+import { ConductorMenu } from '@/components/ui/conductor-menu';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
@@ -57,7 +57,7 @@ export default function CollectorRouteScreen() {
   const mergedFieldRecords = [...pending, ...fieldRecords.filter((record) => !pending.some((queued) => queued.id === record.id))];
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
 
-  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<SessionAction />}>
+  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<ConductorMenu active="Ruta asignada" />}>
     <AssignedTaskCard />
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>

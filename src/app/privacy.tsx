@@ -1,0 +1,202 @@
+import { StyleSheet, View } from 'react-native';
+import { ThemedText as Text } from '@/components/themed-text';
+import { AppScreen, Badge, Card, Notice } from '@/components/ui/app-ui';
+import { UI } from '@/constants/theme';
+
+/**
+ * Política de privacidad general de EcoPillco.
+ *
+ * Aplica a los tres perfiles (ciudadano, conductor y administrativo) y también
+ * se enlaza desde la pantalla de acceso, por lo que la ruta queda disponible
+ * sin sesión iniciada.
+ */
+
+type Section = {
+  icon: string;
+  title: string;
+  paragraphs?: string[];
+  bullets?: string[];
+};
+
+const SECTIONS: Section[] = [
+  {
+    icon: '🏛️',
+    title: '1. Responsable del tratamiento',
+    paragraphs: [
+      'EcoPillco es una aplicación de la Municipalidad Distrital de Pillcomarca (Huánuco, Perú) para gestionar la recolección de residuos sólidos, los reportes vecinales y el recorrido de los camiones.',
+      'La municipalidad es la responsable de los datos personales que se tratan en la app, conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.',
+    ],
+  },
+  {
+    icon: '📋',
+    title: '2. Datos que recopilamos',
+    bullets: [
+      'Datos de cuenta: nombre completo, correo electrónico, contraseña cifrada y rol (ciudadano, conductor o administrativo).',
+      'Domicilio: dirección o referencia que agregas como punto de recojo y las coordenadas que marcas en el mapa.',
+      'Reportes: descripción del problema, coordenadas y, si adjuntas evidencia, la fotografía del lugar.',
+      'Actividad operativa: rutas asignadas, pesajes, registros de campo y novedades que reporta el personal municipal.',
+      'Datos técnicos: tipo de dispositivo, sistema operativo y registros de errores necesarios para mantener el servicio funcionando.',
+    ],
+  },
+  {
+    icon: '🎯',
+    title: '3. Para qué usamos tus datos',
+    bullets: [
+      'Asignar a tu domicilio la ruta, el camión y el horario de recolección que le corresponden.',
+      'Atender y dar seguimiento a los reportes vecinales que envías.',
+      'Coordinar el recorrido del personal de limpieza y registrar los pesajes de residuos.',
+      'Enviar avisos operativos, recordatorios de recojo y respuestas a tus solicitudes de ayuda.',
+      'Verificar tu identidad mediante un código enviado a tu correo cuando ingresas como conductor o administrador.',
+      'Elaborar estadísticas internas con datos agregados, sin identificar a personas, para mejorar el servicio.',
+    ],
+  },
+  {
+    icon: '⚖️',
+    title: '4. Base legal',
+    paragraphs: [
+      'Tratamos tus datos porque nos das tu consentimiento al crear la cuenta y usar la app, y porque la municipalidad necesita esa información para cumplir sus funciones de limpieza pública y atención al vecino.',
+      'Puedes retirar tu consentimiento en cualquier momento eliminando tu domicilio, tus reportes o tu cuenta, sin que ello afecte los tratamientos ya realizados.',
+    ],
+  },
+  {
+    icon: '🏠',
+    title: '5. Tu domicilio y tu ubicación',
+    paragraphs: [
+      'La dirección de tu casa se guarda en el almacenamiento local de tu dispositivo, asociada a tu usuario. Solo se usa para mostrarte qué camión pasa por tu zona y a qué hora.',
+      'La ubicación GPS se solicita únicamente cuando tocas "Usar mi ubicación actual" o marcas un punto en el mapa. No hacemos seguimiento de tu ubicación en segundo plano.',
+      'Puedes actualizar o eliminar tu domicilio desde la sección "Mi casa" en Reportes vecinales, y borrar tus reportes desde la misma sección.',
+    ],
+  },
+  {
+    icon: '🤝',
+    title: '6. Con quién compartimos la información',
+    bullets: [
+      'Con el personal municipal autorizado (administrativos y conductores) que atiende rutas, reportes y avisos.',
+      'Con proveedores tecnológicos que alojan la base de datos y el servicio de mapas, quienes tratan la información solo por encargo nuestro y bajo obligaciones de confidencialidad.',
+      'Con autoridades competentes, únicamente cuando exista una obligación legal o un requerimiento válido.',
+      'Nunca vendemos ni alquilamos tus datos personales a terceros con fines publicitarios.',
+    ],
+  },
+  {
+    icon: '🗓️',
+    title: '7. Cuánto tiempo conservamos los datos',
+    paragraphs: [
+      'Los datos de tu cuenta se conservan mientras la cuenta esté activa. Los reportes y registros operativos se mantienen durante el plazo que exige la normativa municipal y luego se eliminan o se anonimizan.',
+      'Si solicitas la eliminación de tu cuenta, borramos tus datos personales salvo aquellos que debamos conservar por obligación legal.',
+    ],
+  },
+  {
+    icon: '🔒',
+    title: '8. Cómo protegemos tu información',
+    bullets: [
+      'Las comunicaciones viajan cifradas mediante HTTPS.',
+      'El acceso a la información está limitado por rol y por reglas de seguridad en la base de datos.',
+      'Las cuentas de conductor y administrador usan verificación en dos pasos con un código enviado al correo.',
+      'Las contraseñas se almacenan cifradas y nunca se muestran en la app.',
+    ],
+  },
+  {
+    icon: '🙋',
+    title: '9. Tus derechos',
+    paragraphs: [
+      'Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) escribiendo a privacidad@ecopillco.com o presentando una solicitud en la mesa de partes de la municipalidad.',
+      'Responderemos en el plazo que establece la ley. Si consideras que no atendimos tu solicitud, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.',
+    ],
+  },
+  {
+    icon: '🧒',
+    title: '10. Menores de edad',
+    paragraphs: [
+      'La app está pensada para personas mayores de edad. Si un adolescente entre 14 y 18 años desea usarla, debe contar con la autorización de su padre, madre o tutor.',
+    ],
+  },
+  {
+    icon: '🍪',
+    title: '11. Cookies y almacenamiento local',
+    paragraphs: [
+      'La versión web usa almacenamiento local y cookies técnicas para mantener tu sesión iniciada. No usamos cookies publicitarias ni de seguimiento entre sitios.',
+      'En el celular, la app guarda tu sesión, tu domicilio y los registros pendientes de sincronizar en el almacenamiento del dispositivo.',
+    ],
+  },
+  {
+    icon: '📝',
+    title: '12. Cambios a esta política',
+    paragraphs: [
+      'Si actualizamos esta política, publicaremos la nueva versión en la app y en ecopillco.com, indicando la fecha de la última actualización. El uso continuo de la app después de un cambio implica que aceptas la versión vigente.',
+    ],
+  },
+];
+
+export default function PrivacyScreen() {
+  return <AppScreen title="Política de privacidad" subtitle="EcoPillco · Municipalidad de Pillcomarca">
+    <Card style={styles.hero}>
+      <View style={styles.heroHead}>
+        <View style={styles.heroIcon}><Text style={styles.heroEmoji}>🛡️</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Text type="subtitle">Tu privacidad nos importa</Text>
+          <Text type="small" themeColor="textSecondary">
+            Te explicamos qué datos usa EcoPillco, para qué los usa y cómo puedes controlarlos.
+          </Text>
+        </View>
+      </View>
+      <Badge tone="green" dot>Última actualización: noviembre de 2026</Badge>
+    </Card>
+
+    {SECTIONS.map((section) => <Card key={section.title} style={styles.section}>
+      <View style={styles.sectionHead}>
+        <View style={styles.sectionIcon}><Text style={styles.sectionEmoji}>{section.icon}</Text></View>
+        <Text type="subtitle" style={styles.sectionTitle}>{section.title}</Text>
+      </View>
+      {section.paragraphs?.map((paragraph) => <Text key={paragraph} type="small" themeColor="textSecondary" style={styles.paragraph}>
+        {paragraph}
+      </Text>)}
+      {section.bullets?.map((bullet) => <View key={bullet} style={styles.bulletRow}>
+        <View style={styles.bulletDot} />
+        <Text type="small" themeColor="textSecondary" style={styles.bulletText}>{bullet}</Text>
+      </View>)}
+    </Card>)}
+
+    <Card style={styles.contact}>
+      <Text type="subtitle">13. Contacto</Text>
+      <Text type="small" themeColor="textSecondary">
+        ¿Dudas sobre tus datos personales? Escríbenos y te respondemos.
+      </Text>
+      <View style={styles.contactRow}>
+        <Text style={styles.contactIcon}>✉️</Text>
+        <Text type="smallBold">privacidad@ecopillco.com</Text>
+      </View>
+      <View style={styles.contactRow}>
+        <Text style={styles.contactIcon}>📍</Text>
+        <Text type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+          Municipalidad Distrital de Pillcomarca, Huánuco, Perú.
+        </Text>
+      </View>
+    </Card>
+
+    <Notice success>
+      Al usar EcoPillco aceptas esta política. Puedes dejar de usar la app y solicitar la eliminación de tu cuenta cuando lo desees.
+    </Notice>
+  </AppScreen>;
+}
+
+const styles = StyleSheet.create({
+  hero: { gap: 12 },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIcon: { width: 52, height: 52, borderRadius: 17, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  heroEmoji: { fontSize: 26, lineHeight: 32 },
+
+  section: { gap: 10 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  sectionEmoji: { fontSize: 17, lineHeight: 23 },
+  sectionTitle: { flex: 1, minWidth: 0, fontSize: 16.5, lineHeight: 23 },
+  paragraph: { lineHeight: 21 },
+
+  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  bulletDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.primary, marginTop: 7 },
+  bulletText: { flex: 1, minWidth: 0, lineHeight: 21 },
+
+  contact: { gap: 9 },
+  contactRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  contactIcon: { fontSize: 16, lineHeight: 22 },
+});

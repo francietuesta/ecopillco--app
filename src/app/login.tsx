@@ -303,6 +303,10 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</Text>
+            <Pressable accessibilityRole="link" accessibilityLabel="Política de privacidad"
+              hitSlop={8} onPress={() => router.push('/privacy')} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+              <Text style={styles.footerLink}>Política de privacidad</Text>
+            </Pressable>
             <Text style={styles.footerLeaf}>🌿</Text>
           </View>
         </ScrollView>
@@ -347,5 +351,6 @@ const styles = StyleSheet.create({
   help: { color: UI.muted, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },
   footer: { alignItems: 'center', gap: 4, marginTop: 26 },
   footerText: { color: UI.muted, textAlign: 'center', fontSize: 9.5, letterSpacing: 1.2, fontWeight: '700' },
+  footerLink: { color: UI.primaryDark, textAlign: 'center', fontSize: 11.5, fontWeight: '700', textDecorationLine: 'underline' },
   footerLeaf: { fontSize: 15, lineHeight: 20 },
 });

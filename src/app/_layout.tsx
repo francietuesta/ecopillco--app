@@ -29,6 +29,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
   if (isDesktop) {
     return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="privacy" />
       <Stack.Protected guard={profile?.role !== 'administrativo'}><Stack.Screen name="login" /></Stack.Protected>
       <Stack.Protected guard={profile?.role === 'administrativo'}>
         <Stack.Screen name="admin-dashboard" />
@@ -43,6 +44,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
   // Cada pantalla se declara una sola vez, aunque la compartan varios roles.
   return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
+    <Stack.Screen name="privacy" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano'}>
       <Stack.Screen name="news" /><Stack.Screen name="works" />
@@ -55,6 +57,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor'}>
       <Stack.Screen name="collector-route" />
+      <Stack.Screen name="collector-map" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" />
