@@ -16,11 +16,16 @@ const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
 const ADMIN_PROFILE: Profile = { id: 'admin-local', role: 'administrativo', name: 'Administrador municipal' };
 
 const SessionContext = createContext<{
-  profile: Profile | null; ready: boolean;
-  signIn: (email: string, password: string, selectedRole?: Role) => Promise<void>;
-  signInAsAdmin: (email: string, password: string) => Promise<void>;
+  profile: Profile | null; ready: boolean; pendingEmail: string | null;
+  signIn: (email: string, password: string, selectedRole?: Role) => Promise<SignInResult>;
+  signInAsAdmin: (email: string, password: string) => Promise<SignInResult>;
+  verifyCode: (code: string) => Promise<void>;
+  cancelCode: () => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
+
+/** Resultado del primer paso del acceso: sesión lista o código enviado al correo. */
+export type SignInResult = { status: 'ok' } | { status: 'code_sent'; email: string };
 
 function signInError(error: { code?: string; status?: number; message?: string; name?: string }): string {
   // Some self-hosted gateways do not expose the API-version header, so Auth
@@ -49,6 +54,29 @@ function signInError(error: { code?: string; status?: number; message?: string; 
   }
   const reference = error.code && /^[a-z0-9_]+$/i.test(error.code) ? error.code : error.status ? `HTTP ${error.status}` : 'AUTH_UNKNOWN';
   return `No pudimos iniciar sesión. Contacta a la administración indicando esta referencia: ${reference}.`;
+}
+
+function codeSendError(error: { code?: string; status?: number; message?: string }): string {
+  const message = error.message || '';
+  if (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit' || /rate limit/i.test(message)) {
+    return 'Se enviaron demasiados códigos en poco tiempo. Espera unos minutos y vuelve a intentarlo.';
+  }
+  if (error.code === 'email_provider_disabled') {
+    return 'El envío de correos está deshabilitado en Supabase. Contacta a la municipalidad.';
+  }
+  if (error.code === 'email_address_not_authorized') {
+    return 'El servidor de correo no tiene autorizada esta dirección. La administración debe revisar el SMTP de Supabase.';
+  }
+  if (/failed to fetch|network request failed|fetch failed/i.test(message)) {
+    return 'No pudimos comunicarnos con el servidor de cuentas. Revisa tu conexión. (AUTH_NETWORK)';
+  }
+  return 'No pudimos enviar el código de verificación a tu correo. Inténtalo de nuevo en unos minutos.';
+}
+
+/** Envía un código de 6 dígitos al correo para el segundo paso del acceso. */
+async function sendEmailCode(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  if (error) throw new Error(codeSendError(error));
 }
 
 function normalizeRole(value: string): Role | null {
@@ -158,6 +186,7 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
 export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
+  const [pending, setPending] = useState<{ email: string; role?: Role } | null>(null);
   useEffect(() => {
     let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
@@ -186,30 +215,49 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  const signIn = async (email: string, password: string, selectedRole?: Role) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  const signIn = async (email: string, password: string, selectedRole?: Role): Promise<SignInResult> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw new Error(signInError(error));
+    // Verificación en dos pasos obligatoria para conductores.
+    if (selectedRole === 'conductor') {
+      try {
+        await sendEmailCode(normalizedEmail);
+      } catch (codeError) {
+        await supabase.auth.signOut().catch(() => undefined);
+        throw codeError;
+      }
+      setPending({ email: normalizedEmail, role: 'conductor' });
+      return { status: 'code_sent', email: normalizedEmail };
+    }
     try {
       const next = await loadProfile(data.user, selectedRole);
       if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
       await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       setProfile(next);
+      return { status: 'ok' };
     } catch (error) {
       await supabase.auth.signOut();
       throw error;
     }
   };
 
-  const signInAsAdmin = async (email: string, password: string) => {
+  const signInAsAdmin = async (email: string, password: string): Promise<SignInResult> => {
     const cleanEmail = email.trim().toLowerCase();
     const demoCredentials = cleanEmail === ADMIN_EMAIL && password === ADMIN_PASSWORD;
 
     // 1) Cuenta real de Supabase: crea un JWT para el panel y el Módulo 3.
     const remote = await signInRemoteAdmin(cleanEmail, password);
     if ('profile' in remote) {
-      await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
-      setProfile(remote.profile);
-      return;
+      // Contraseña y rol correctos: falta el código de verificación por correo.
+      try {
+        await sendEmailCode(cleanEmail);
+      } catch (codeError) {
+        await supabase.auth.signOut().catch(() => undefined);
+        throw codeError;
+      }
+      setPending({ email: cleanEmail, role: 'administrativo' });
+      return { status: 'code_sent', email: cleanEmail };
     }
     if ('roleError' in remote) throw new Error(remote.roleError);
 
@@ -222,15 +270,41 @@ export function SessionProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut().catch(() => undefined);
     await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
     setProfile(ADMIN_PROFILE);
+    return { status: 'ok' };
+  };
+
+  /** Segundo paso: valida el código enviado al correo y abre la sesión. */
+  const verifyCode = async (code: string) => {
+    if (!pending) throw new Error('Vuelve a iniciar sesión para recibir un código nuevo.');
+    const token = code.replace(/\D/g, '');
+    if (token.length < 6) throw new Error('Escribe el código de 6 dígitos que enviamos a tu correo.');
+    const { data, error } = await supabase.auth.verifyOtp({ email: pending.email, token, type: 'email' });
+    if (error || !data.user) {
+      if (error?.status === 429 || error?.code === 'over_request_rate_limit') {
+        throw new Error('Demasiados intentos. Espera unos minutos antes de volver a probar.');
+      }
+      throw new Error('El código no es correcto o ya venció. Revisa tu correo o solicita uno nuevo.');
+    }
+    const next = await loadProfile(data.user, pending.role);
+    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
+    setPending(null);
+    setProfile(next);
+  };
+
+  /** Cancela el segundo paso y cierra la sesión temporal abierta por la contraseña. */
+  const cancelCode = async () => {
+    setPending(null);
+    await supabase.auth.signOut().catch(() => undefined);
   };
 
   const signOut = async () => {
     await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
     const { error } = await supabase.auth.signOut();
     if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+    setPending(null);
     setProfile(null);
   };
-  return <SessionContext.Provider value={{ profile, ready, signIn, signInAsAdmin, signOut }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

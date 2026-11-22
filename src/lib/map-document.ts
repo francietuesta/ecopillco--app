@@ -64,7 +64,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
     }
     function popup(title){var node=document.createElement('div');node.className='eco-popup';node.textContent=title;return node;}
     function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#059669';}
-    function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
+    function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',home:'🏠',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
       return L.divIcon({className:'eco-icon',html:'<div class="eco-pin '+(kind==='truck'?'eco-truck':'')+'" style="background:'+color(c)+'">'+symbol+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]});}
     window.ecopillcoRender=function(next){
       if(!next||!Array.isArray(next.routes)||!Array.isArray(next.markers)||!Array.isArray(next.vehicles))return;
@@ -78,7 +78,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
           if(route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });
-        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#059669':p.kind==='critical'?'#dc2626':'#d97706';
+        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#059669':p.kind==='home'?'#0C9B4F':p.kind==='critical'?'#dc2626':'#d97706';
           L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);});
         signature=nextSignature;
       }

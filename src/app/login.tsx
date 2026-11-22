@@ -52,12 +52,14 @@ const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string 
 const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD}`;
 
 export default function LoginScreen() {
-  const { profile, signIn, signInAsAdmin } = useSession();
+  const { profile, signIn, signInAsAdmin, verifyCode, cancelCode, pendingEmail } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
   const [mode, setMode] = useState<AuthMode>('login');
+  const [step, setStep] = useState<'credentials' | 'code'>('credentials');
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,6 +76,23 @@ export default function LoginScreen() {
   const changeMode = (next: AuthMode) => {
     if (loading) return;
     setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false); setPendingRole(null);
+    setStep('credentials'); setCode('');
+  };
+  const verify = async () => {
+    if (loading) return;
+    setError(''); setLoading(true);
+    try {
+      await verifyCode(code);
+      setSuccess('Verificación correcta. Abriendo tu cuenta…');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos verificar el código.');
+    } finally { setLoading(false); }
+  };
+  const backToCredentials = async () => {
+    if (loading) return;
+    setLoading(true);
+    try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
+    finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
   };
   const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
@@ -87,8 +106,13 @@ export default function LoginScreen() {
       }
       setLoading(true);
       try {
-        await signInAsAdmin(email, password);
-        setSuccess('Acceso concedido. Abriendo el panel municipal…');
+        const result = await signInAsAdmin(email, password);
+        if (result.status === 'code_sent') {
+          setStep('code'); setCode('');
+          setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para entrar al panel.`);
+        } else {
+          setSuccess('Acceso concedido. Abriendo el panel municipal…');
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.');
       } finally {
@@ -106,7 +130,14 @@ export default function LoginScreen() {
     setLoading(true);
     let accountCreated = false;
     try {
-      if (!registering) { await signIn(email, password, selectedRole); return; }
+      if (!registering) {
+        const result = await signIn(email, password, selectedRole);
+        if (result.status === 'code_sent') {
+          setStep('code'); setCode('');
+          setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para completar el acceso.`);
+        }
+        return;
+      }
       await assertRegistrationAvailable();
       const normalizedEmail = email.trim().toLowerCase();
       const { data, error: signupError } = await supabase.auth.signUp({
@@ -134,7 +165,11 @@ export default function LoginScreen() {
       setSuccess('¡Cuenta creada correctamente! Estamos abriendo tu inicio.');
       // The session provider reads usuarios.rol and creates the default profile
       // if the signup trigger did not run, then opens the matching dashboard.
-      await signIn(normalizedEmail, password, selectedRole);
+      const result = await signIn(normalizedEmail, password, selectedRole);
+      if (result.status === 'code_sent') {
+        setStep('code'); setCode('');
+        setSuccess(`¡Cuenta creada! Enviamos un código de 6 dígitos a ${result.email} para confirmar tu acceso.`);
+      }
     } catch (e) {
       if (accountCreated) {
         await supabase.auth.signOut().catch(() => undefined);
@@ -178,6 +213,37 @@ export default function LoginScreen() {
                 </Pressable>)}
             </View>}
 
+            {success ? <Notice success>{success}</Notice> : null}
+
+            {step === 'code' ? <>
+              <View style={{ gap: 5 }}>
+                <Text type="title">Verificación en dos pasos</Text>
+                <Text type="small" themeColor="textSecondary">
+                  Por seguridad, el acceso de conductores y administradores pide un código adicional enviado a tu correo.
+                </Text>
+              </View>
+              <View style={styles.codeBox}>
+                <Text style={styles.codeIcon}>🔐</Text>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text type="smallBold">Código enviado a tu correo</Text>
+                  <Text type="small" themeColor="textSecondary" numberOfLines={1}>{pendingEmail || email}</Text>
+                </View>
+              </View>
+              <Field label="Código de 6 dígitos" icon="✉️" placeholder="123456" value={code}
+                onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad" maxLength={6} editable={!loading}
+                returnKeyType="go" onSubmitEditing={() => void verify()} />
+              {error ? <Notice error>{error}</Notice> : null}
+              <AppButton title="Verificar y entrar" icon="✅" onPress={() => void verify()}
+                loading={loading} disabled={code.length < 6} />
+              <AppButton title="Volver e intentar de nuevo" variant="outline" onPress={() => void backToCredentials()} disabled={loading} />
+              <Text type="small" themeColor="textSecondary" style={styles.help}>
+                Revisa también la carpeta de spam. El código vence en pocos minutos.
+              </Text>
+            </> : null}
+
+            {step === 'code' ? null : <>
+
             <View style={{ gap: 5 }}>
               <Text type="title">{isDesktop ? 'Acceso administrador' : registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
               <Text type="small" themeColor="textSecondary">
@@ -186,8 +252,6 @@ export default function LoginScreen() {
                   : registering ? 'Elige el tipo de cuenta que necesitas y completa tus datos.' : 'Elige cómo quieres entrar a EcoPillco.'}
               </Text>
             </View>
-
-            {success ? <Notice success>{success}</Notice> : null}
 
             {registering && <View style={styles.sectionHead}>
               <View style={styles.sectionIcon}><Text style={styles.sectionIconText}>📋</Text></View>
@@ -234,6 +298,7 @@ export default function LoginScreen() {
                 : registering ? 'La cuenta se creará con el rol que elijas: ciudadano o conductor. Podrás cambiarlo con la municipalidad si te asignan otro rol.' :
                   'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo.'}
             </Text>
+            </>}
           </View>
 
           <View style={styles.footer}>
@@ -273,6 +338,8 @@ const styles = StyleSheet.create({
   sectionIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   sectionIconText: { fontSize: 13, lineHeight: 18 },
   sectionLabel: { color: '#3F5C4C', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  codeBox: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
+  codeIcon: { fontSize: 22, lineHeight: 28 },
 
   roleButtons: { gap: 10 },
   eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },

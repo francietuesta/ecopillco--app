@@ -5,8 +5,8 @@ import { DEMO_POINTS, DEMO_ROUTES, isCoordinate, vehicleOutside, vehiclePosition
 import { useSimulation } from '@/lib/simulation';
 import type { Report } from '@/lib/models';
 
-export function FleetMap({ routeId, reports = [], selected, onSelect }: {
-  routeId?: string; reports?: Report[]; selected?: Coordinate | null; onSelect?: (coordinate: Coordinate) => void;
+export function FleetMap({ routeId, reports = [], selected, onSelect, home }: {
+  routeId?: string; reports?: Report[]; selected?: Coordinate | null; onSelect?: (coordinate: Coordinate) => void; home?: Coordinate | null;
 }) {
   const { fleet } = useSimulation();
   const routes = DEMO_ROUTES.filter((r) => !routeId || r.id === routeId);
@@ -20,6 +20,7 @@ export function FleetMap({ routeId, reports = [], selected, onSelect }: {
     {outside.length > 0 && <Notice error>⚠ Alerta de geocerca: {outside.map((v) => v.id).join(', ')} fuera del sector asignado. Desvío simulado.</Notice>}
     <CollectionMap routes={routes} vehicles={vehicles} markers={[
       ...DEMO_POINTS,
+      ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi casa', kind: 'home' as const, coordinate: home }] : []),
       ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({ id: `report-${r.id}`, title: `${r.descripcion} · ${r.estado}`, kind: 'report' as const, coordinate: { latitude: r.lat, longitude: r.lng } })),
     ]} selected={selected} onSelect={onSelect} viewportKey={`${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} />
   </View>;
