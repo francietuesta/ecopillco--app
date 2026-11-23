@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ecopillco-app",
+    "name": "EcoPillco",
     "slug": "ecopillco-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -19,10 +19,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F62D6",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ecopillco.app",
@@ -55,7 +53,7 @@
         {
           "backgroundColor": "#0F62D6",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 96
+          "imageWidth": 200
         }
       ]
     ],

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -186,7 +186,7 @@ export default function LoginScreen() {
             <View pointerEvents="none" style={styles.heroBlobA} />
             <View pointerEvents="none" style={styles.heroBlobB} />
             <View style={styles.brand}>
-              <View style={styles.logo}><Text style={styles.logoText}>♻</Text></View>
+              <View style={styles.logo}><Image source={require('@/assets/images/logo-mark.png')} style={styles.logoImage} resizeMode="contain" accessibilityLabel="EcoPillco" /></View>
               <View>
                 <Text style={styles.wordmark}>EcoPillco<Text style={{ color: '#FFB15C' }}>.</Text></Text>
                 <Text style={styles.brandSub}>Pillcomarca más limpia</Text>
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   heroBlobB: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: '#F9BE72', opacity: 0.32, bottom: -50, left: 30 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 50, height: 50, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 17, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  logoText: { color: '#FFFFFF', fontSize: 30, lineHeight: 38 },
+  logoImage: { width: 40, height: 40 },
   wordmark: { fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.8, color: '#FFFFFF' },
   brandSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 17, fontWeight: '600' },
   eyebrow: { color: 'rgba(255,255,255,0.78)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6, marginTop: 14 },

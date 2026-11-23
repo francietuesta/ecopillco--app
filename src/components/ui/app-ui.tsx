@@ -1,6 +1,6 @@
 import { type PropsWithChildren, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, TextInput, type TextInputProps, View, type ViewProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,7 +38,9 @@ export function AppScreen({ title, subtitle, children, action, back = true, onBa
             <Text style={s.headerArrow}>←</Text>
           </Pressable>
         ) : (
-          <View accessibilityElementsHidden style={s.headerButton}><Text style={s.headerLogo}>♻</Text></View>
+          <View accessibilityElementsHidden style={s.headerButton}>
+            <Image source={require('@/assets/images/logo-mark.png')} style={s.headerLogo} resizeMode="contain" />
+          </View>
         )}
         <View style={s.headerCenter}>
           <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
@@ -224,7 +226,7 @@ export const s = StyleSheet.create({
   headerButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', ...softShadow },
   headerButtonPressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   headerArrow: { fontSize: 22, lineHeight: 26, fontWeight: '800', color: UI.primaryDark },
-  headerLogo: { fontSize: 21, lineHeight: 26, color: UI.primary },
+  headerLogo: { width: 34, height: 34 },
   headerSpacer: { width: 44, height: 44 },
   headerExtra: { marginTop: 16 },
   blobTop: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: UI.primaryBright, opacity: 0.5, top: -130, right: -60 },
