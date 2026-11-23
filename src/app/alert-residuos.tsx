@@ -1,5 +1,6 @@
-import { useCallback, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View, Platform } from 'react-native';
+import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
@@ -75,9 +76,26 @@ export default function AlertResiduosScreen() {
     }
   };
 
-  const pickImage = async () => {
+  const pickImage = async (source: 'camera' | 'library') => {
+    if (source === 'camera' && Platform.OS === 'web') {
+      setError('La cámara no está disponible en la versión web. Usa "Elegir de galería".');
+      return;
+    }
     try {
-      // On web the browser opens its own file picker; no permission dialog is needed.
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setError('Permite el acceso a la cámara para tomar la foto.');
+          return;
+        }
+        const result = await ImagePicker.launchCameraAsync({
+          quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
+        });
+        if (!result.canceled && result.assets?.[0]) { setImageUri(result.assets[0].uri); setError(''); }
+        return;
+      }
+
+      // En web el navegador abre su propio selector; no hace falta pedir permiso.
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) {
@@ -86,9 +104,9 @@ export default function AlertResiduosScreen() {
         }
       }
       const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'] });
-      if (!result.canceled && result.assets?.[0]) setImageUri(result.assets[0].uri);
+      if (!result.canceled && result.assets?.[0]) { setImageUri(result.assets[0].uri); setError(''); }
     } catch {
-      setError('No pudimos abrir la galería.');
+      setError(source === 'camera' ? 'No pudimos abrir la cámara.' : 'No pudimos abrir la galería.');
     }
   };
 
@@ -106,24 +124,25 @@ export default function AlertResiduosScreen() {
     if (!volume) {
       setError('Ingresa el volumen estimado.'); return;
     }
-    if (!imageUri) {
-      setError('Adjunta una fotografía del punto crítico.'); return;
-    }
 
     setSubmitting(true); setError(''); setSuccess(false);
 
     try {
-      // Subir imagen a Supabase Storage
-      const filePath = `alertas-${profile.id}-${Date.now()}.jpg`;
-      const { error: uploadError, data } = await supabase.storage
-        .from('reportes')
-        .upload(filePath, imageUri);
+      // La foto es opcional: solo se sube si el vecino la adjuntó.
+      let photoUrl: string | null = null;
+      if (imageUri) {
+        const filePath = `alertas-${profile.id}-${Date.now()}.jpg`;
+        const { error: uploadError } = await supabase.storage
+          .from('reportes')
+          .upload(filePath, imageUri);
 
-      if (uploadError) throw uploadError;
+        if (uploadError) throw uploadError;
 
-      const { data: publicUrl } = supabase.storage
-        .from('reportes')
-        .getPublicUrl(filePath);
+        const { data: publicUrl } = supabase.storage
+          .from('reportes')
+          .getPublicUrl(filePath);
+        photoUrl = publicUrl.publicUrl;
+      }
 
       // Guardar reporte en la tabla reportes
       const { error: insertError } = await supabase.from('reportes').insert({
@@ -134,7 +153,7 @@ export default function AlertResiduosScreen() {
         volumen: volume,
         tipo_desecho: wasteType,
         estado: 'pendiente',
-        foto_url: publicUrl.publicUrl,
+        ...(photoUrl ? { foto_url: photoUrl } : {}),
       });
 
       if (insertError) throw insertError;
@@ -152,7 +171,26 @@ export default function AlertResiduosScreen() {
     }
   };
 
-  return <AppScreen title="Alerta Residuos" subtitle="EcoPillco · Pillcomarca">
+  return <AppScreen title="Alerta Ciudadana" subtitle="Reportes y ayuda · Pillcomarca">
+    <Card style={styles.helpCard}>
+      <View style={styles.helpHead}>
+        <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text type="subtitle">Centro de ayuda</Text>
+          <Text type="small" themeColor="textSecondary">
+            Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
+          </Text>
+        </View>
+      </View>
+      <View style={styles.helpTopics}>
+        <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
+        <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
+        <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
+      </View>
+      <AppButton icon="💡" variant="secondary" title="Abrir centro de ayuda"
+        onPress={() => router.push('/help-tutorials')} />
+    </Card>
+
     <SectionTitle>Reportar punto crítico de basura</SectionTitle>
 
     {/* Ubicación */}
@@ -190,9 +228,12 @@ export default function AlertResiduosScreen() {
     {/* Fotografía y descripción */}
     <Card>
       <View style={styles.sectionHeader}>
-        <Text type="subtitle">Evidencia fotográfica</Text>
+        <Text type="subtitle">Foto de referencia (opcional)</Text>
       </View>
       <View style={styles.imageWrapper}>
+        <Text type="small" themeColor="textSecondary" style={styles.photoHint}>
+          Puedes tomar una foto del punto crítico si ayuda a identificarlo. No es obligatoria para enviar la alerta.
+        </Text>
         {imageUri ? (
           <View style={styles.previewContainer}>
             <Image source={{ uri: imageUri }} style={styles.imagePreview} />
@@ -201,13 +242,24 @@ export default function AlertResiduosScreen() {
             </Pressable>
           </View>
         ) : null}
-        <AppButton
-          icon="camera"
-          title={imageUri ? 'Cambiar foto' : 'Tomar o seleccionar foto'}
-          variant="outline"
-          loading={submitting}
-          onPress={() => pickImage()}
-        />
+        <View style={styles.photoButtons}>
+          {Platform.OS !== 'web' ? (
+            <AppButton
+              icon="📷"
+              title={imageUri ? 'Cambiar foto' : 'Tomar foto'}
+              variant="secondary"
+              disabled={submitting}
+              onPress={() => void pickImage('camera')}
+            />
+          ) : null}
+          <AppButton
+            icon="🖼️"
+            title={imageUri ? 'Elegir otra' : 'Elegir de galería'}
+            variant="outline"
+            disabled={submitting}
+            onPress={() => void pickImage('library')}
+          />
+        </View>
       </View>
       <Field
         label="Descripción / referencia de la calle"
@@ -251,7 +303,7 @@ export default function AlertResiduosScreen() {
         icon="→"
         title="Enviar alerta"
         loading={submitting}
-        disabled={locating || !lat.trim() || !lng.trim() || !description.trim() || !wasteType || !volume || !imageUri}
+        disabled={locating || !lat.trim() || !lng.trim() || !description.trim() || !wasteType || !volume}
         onPress={() => void submit()}
         color="#F28A1E"
       />
@@ -309,11 +361,18 @@ const estadoLabel = (estado: string) => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.background },
+  helpCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
+  helpHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  helpIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  helpEmoji: { fontSize: 22, lineHeight: 28 },
+  helpTopics: { gap: 3, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: UI.border },
   sectionHeader: { padding: 12, borderBottomWidth: 1, borderBottomColor: UI.border },
   locationContainer: { padding: 12 },
   locationBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
   locationIcon: { fontSize: 20, lineHeight: 26 },
   imageWrapper: { padding: 12 },
+  photoHint: { marginBottom: 10 },
+  photoButtons: { gap: 8 },
   previewContainer: { alignItems: 'center', marginTop: 8 },
   imagePreview: { width: 150, height: 150, borderRadius: 12, marginBottom: 8 },
   removePreview: { marginTop: 4, alignSelf: 'flex-end', padding: 4 },
