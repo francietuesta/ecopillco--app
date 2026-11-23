@@ -12,9 +12,9 @@ const works = [
 ];
 
 const categoryMeta: Record<string, { icon: string; tint: string }> = {
-  'Pistas y veredas': { icon: '🛣️', tint: '#FEF6E7' },
-  Parques: { icon: '🌳', tint: '#E9F7EE' },
-  Limpieza: { icon: '♻️', tint: '#EAF3FA' },
+  'Pistas y veredas': { icon: '🛣️', tint: '#FEF0DE' },
+  Parques: { icon: '🌳', tint: '#E8F1FE' },
+  Limpieza: { icon: '♻️', tint: '#E9F1FE' },
 };
 
 export default function WorksScreen() {

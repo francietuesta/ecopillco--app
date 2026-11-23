@@ -253,7 +253,7 @@ export default function AlertResiduosScreen() {
         loading={submitting}
         disabled={locating || !lat.trim() || !lng.trim() || !description.trim() || !wasteType || !volume || !imageUri}
         onPress={() => void submit()}
-        color="#10B981"
+        color="#F28A1E"
       />
     </View>
 
@@ -289,12 +289,12 @@ export default function AlertResiduosScreen() {
 
 const statusStyle = (estado: string): TextStyle => {
   const colors: Record<string, string> = {
-    pendiente: '#F59E0B',   // amarillo
-    validado: '#3B82F6',    // azul
-    en_atencion: '#8B5CF6', // morado
-    atendido: '#10B981',    // verde
+    pendiente: '#F28A1E',   // naranja
+    validado: '#0F62D6',    // azul
+    en_atencion: '#1E40AF', // azul profundo
+    atendido: '#0E7490',    // azul petróleo
   };
-  return { backgroundColor: colors[estado] || '#6B7280', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' } as TextStyle;
+  return { backgroundColor: colors[estado] || '#64748B', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' } as TextStyle;
 };
 
 const estadoLabel = (estado: string) => {

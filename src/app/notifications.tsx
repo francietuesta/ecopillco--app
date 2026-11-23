@@ -213,6 +213,6 @@ const styles = StyleSheet.create({
   noticeBody: { fontSize: 13, lineHeight: 19 },
   noticeFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   formGroup: { gap: 8 },
-  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { fontSize: 11.5, lineHeight: 16 },
 });

@@ -152,7 +152,7 @@ export default function CollectorRouteScreen() {
 
     <Card>
       <View style={styles.moduleHead}>
-        <View style={[styles.moduleIcon, { backgroundColor: '#EAF3FA' }]}><Text style={styles.moduleEmoji}>♻️</Text></View>
+        <View style={[styles.moduleIcon, { backgroundColor: '#E9F1FE' }]}><Text style={styles.moduleEmoji}>♻️</Text></View>
         <View style={{ flex: 1, gap: 3 }}>
           <Badge tone="blue" dot>Cuadrilla</Badge>
           <Text type="subtitle">Tipificación de Residuos</Text>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
   pillIcon: { fontSize: 12, lineHeight: 17 },
-  pillText: { color: '#3F5C4C', fontSize: 11, lineHeight: 16, fontWeight: '700' },
+  pillText: { color: '#3B4F68', fontSize: 11, lineHeight: 16, fontWeight: '700' },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   percent: { fontSize: 30, lineHeight: 36, fontWeight: '800', color: UI.primaryDark, letterSpacing: -1 },
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
 
   reportCard: { padding: 14 },
   reportRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF6E7', alignItems: 'center', justifyContent: 'center' },
+  reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF0DE', alignItems: 'center', justifyContent: 'center' },
   reportEmoji: { fontSize: 20, lineHeight: 26 },
 
   modalScreen: { flex: 1, backgroundColor: UI.background },

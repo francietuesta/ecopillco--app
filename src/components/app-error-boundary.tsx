@@ -46,15 +46,15 @@ export class AppErrorBoundary extends Component<PropsWithChildren, State> {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F8F5' },
+  screen: { flex: 1, backgroundColor: '#F4F7FC' },
   content: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 14 },
-  icon: { width: 64, height: 64, borderRadius: 20, backgroundColor: '#0C9B4F', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  icon: { width: 64, height: 64, borderRadius: 20, backgroundColor: '#0F62D6', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   iconText: { color: '#FFFFFF', fontSize: 32, lineHeight: 40 },
-  title: { color: '#12281B', fontSize: 22, lineHeight: 28, fontWeight: '800', textAlign: 'center' },
-  subtitle: { color: '#657C6D', fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  detailBox: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1EBE4', borderRadius: 14, padding: 14 },
+  title: { color: '#0F2137', fontSize: 22, lineHeight: 28, fontWeight: '800', textAlign: 'center' },
+  subtitle: { color: '#64748B', fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  detailBox: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DFE8F4', borderRadius: 14, padding: 14 },
   detail: { color: '#7F1D1D', fontSize: 12, lineHeight: 17, fontFamily: 'monospace' },
-  button: { minHeight: 50, borderRadius: 14, backgroundColor: '#0C9B4F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  button: { minHeight: 50, borderRadius: 14, backgroundColor: '#0F62D6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   pressed: { opacity: 0.85 },
 });

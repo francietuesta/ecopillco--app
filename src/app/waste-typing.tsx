@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   barLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   barIcon: { fontSize: 18, lineHeight: 22 },
-  barTrack: { height: 9, borderRadius: 999, backgroundColor: '#E4EEE7', overflow: 'hidden' },
+  barTrack: { height: 9, borderRadius: 999, backgroundColor: '#E4EBF5', overflow: 'hidden' },
   barFill: { height: 9, borderRadius: 999 },
   stopHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   stopTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

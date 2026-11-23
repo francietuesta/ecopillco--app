@@ -18,12 +18,12 @@ export type MaterialState = 'limpio_seco' | 'mezclado' | 'contaminado';
 export const MATERIAL_TYPES: {
   id: MaterialType; label: string; detail: string; icon: string; color: string;
 }[] = [
-  { id: 'plastico', label: 'Plástico', detail: 'PET / Duro', icon: '♳', color: '#0EA5E9' },
-  { id: 'papel', label: 'Papel', detail: 'Hojas y cuadernos', icon: '▤', color: '#6366F1' },
-  { id: 'carton', label: 'Cartón', detail: 'Cajas y empaques', icon: '▥', color: '#B45309' },
-  { id: 'vidrio', label: 'Vidrio', detail: 'Botellas y frascos', icon: '◇', color: '#059669' },
-  { id: 'metales', label: 'Metales', detail: 'Latas / Chatarra', icon: '⚙', color: '#475569' },
-  { id: 'otros', label: 'Otros', detail: 'Aprovechables', icon: '♻', color: '#10B981' },
+  { id: 'plastico', label: 'Plástico', detail: 'PET / Duro', icon: '♳', color: '#0F62D6' },
+  { id: 'papel', label: 'Papel', detail: 'Hojas y cuadernos', icon: '▤', color: '#4F9CFF' },
+  { id: 'carton', label: 'Cartón', detail: 'Cajas y empaques', icon: '▥', color: '#F28A1E' },
+  { id: 'vidrio', label: 'Vidrio', detail: 'Botellas y frascos', icon: '◇', color: '#0E7490' },
+  { id: 'metales', label: 'Metales', detail: 'Latas / Chatarra', icon: '⚙', color: '#64748B' },
+  { id: 'otros', label: 'Otros', detail: 'Aprovechables', icon: '♻', color: '#F28A1E' },
 ];
 
 export const MATERIAL_STATES: {
@@ -73,7 +73,7 @@ export function materialIcon(id: MaterialType): string {
 }
 
 export function materialColor(id: MaterialType): string {
-  return MATERIAL_TYPES.find((type) => type.id === id)?.color || '#10B981';
+  return MATERIAL_TYPES.find((type) => type.id === id)?.color || '#F28A1E';
 }
 
 export function stateLabel(id: MaterialState): string {

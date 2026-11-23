@@ -123,7 +123,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
             onPress={() => toggleMaterial(type.id)}
             style={({ pressed }) => [styles.material, active && styles.materialActive, pressed && { opacity: 0.75 }]}>
             {active ? <View style={styles.check}><Text style={styles.checkText}>✓</Text></View> : null}
-            <View style={[styles.materialIconWrap, { backgroundColor: active ? `${type.color}18` : '#F3F4F6' }]}>
+            <View style={[styles.materialIconWrap, { backgroundColor: active ? `${type.color}18` : '#F1F5FA' }]}>
               <Text style={[styles.materialIcon, { color: active ? type.color : UI.muted }]}>{type.icon}</Text>
             </View>
             <Text type="smallBold" style={{ textAlign: 'center', color: active ? UI.ink : UI.muted }}>{type.label}</Text>
@@ -226,7 +226,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
 
 const stateColors: Record<MaterialState, { active: { borderColor: string; backgroundColor: string }; text: string }> = {
   limpio_seco: { active: { borderColor: UI.primary, backgroundColor: UI.tint }, text: 'UI.primaryDark' },
-  mezclado: { active: { borderColor: UI.amber, backgroundColor: '#FFFBEB' }, text: UI.amber },
+  mezclado: { active: { borderColor: UI.amber, backgroundColor: '#FFF7ED' }, text: UI.amber },
   contaminado: { active: { borderColor: UI.danger, backgroundColor: UI.dangerTint }, text: UI.danger },
 };
 

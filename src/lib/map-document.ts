@@ -6,12 +6,12 @@ export const MAP_DOCUMENT = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <style>
-html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:system-ui,sans-serif}
+html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:system-ui,sans-serif}
 .leaflet-container{font:12px system-ui,sans-serif}.leaflet-control-attribution{font-size:10px!important}
-.eco-icon{background:transparent;border:0}.eco-pin{width:30px;height:30px;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px #11182740;display:flex;align-items:center;justify-content:center;font-size:19px;color:white;font-weight:700}
-.eco-truck{width:38px;height:38px;border-radius:13px}.eco-stop{background:#111827}.eco-popup{max-width:210px;white-space:normal;line-height:1.5}
+.eco-icon{background:transparent;border:0}.eco-pin{width:30px;height:30px;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px #0F213740;display:flex;align-items:center;justify-content:center;font-size:19px;color:white;font-weight:700}
+.eco-truck{width:38px;height:38px;border-radius:13px}.eco-stop{background:#0F2137}.eco-popup{max-width:210px;white-space:normal;line-height:1.5}
 .eco-live .leaflet-top.leaflet-left{display:none}.eco-live .leaflet-bottom{bottom:var(--eco-bottom,16px)}
-#notice{position:absolute;bottom:24px;left:10px;right:10px;z-index:1000;background:white;padding:8px 12px;border-radius:10px;font-size:12px;color:#6b7280;pointer-events:none}
+#notice{position:absolute;bottom:24px;left:10px;right:10px;z-index:1000;background:white;padding:8px 12px;border-radius:10px;font-size:12px;color:#64748B;pointer-events:none}
 </style></head><body><div id="map" aria-label="Mapa de rutas en Pillcomarca"></div><div id="notice">Cargando mapa de Pillcomarca…</div>
 <script>
 (function(){
@@ -90,7 +90,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
       map.closePopup();send('select',{latitude:e.latlng.lat,longitude:e.latlng.lng});
     }
     function popup(title){var node=document.createElement('div');node.className='eco-popup';node.textContent=title;return node;}
-    function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#059669';}
+    function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#0F62D6';}
     function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',home:'🏠',user:'📍',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
       return L.divIcon({className:'eco-icon',html:'<div class="eco-pin '+(kind==='truck'?'eco-truck':'')+'" style="background:'+color(c)+'">'+symbol+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]});}
     window.ecopillcoRender=function(next){
@@ -107,7 +107,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
           if(route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });
-        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#059669':p.kind==='home'?'#0C9B4F':p.kind==='user'?'#1273A6':p.kind==='critical'?'#dc2626':'#d97706';
+        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#0F62D6':p.kind==='home'?'#0F62D6':p.kind==='user'?'#0B4CA8':p.kind==='critical'?'#dc2626':'#F28A1E';
           L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);});
         signature=nextSignature;
       }
@@ -120,7 +120,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#e8eeeb;font-family:sy
       });
       Object.keys(fences).forEach(function(id){var outside=next.vehicles.some(function(v){return v.routeId===id&&v.outside;});var route=next.routes.find(function(r){return r.id===id;});fences[id].setStyle({color:outside?'#dc2626':color(route.color),fillOpacity:outside?0.13:0.05});});
       if(selection){map.removeLayer(selection);selection=null;}
-      if(next.selected)selection=L.marker(xy(next.selected),{icon:icon('selected','#111827'),title:'Ubicación elegida'}).addTo(map);
+      if(next.selected)selection=L.marker(xy(next.selected),{icon:icon('selected','#0F2137'),title:'Ubicación elegida'}).addTo(map);
       if(viewport!==next.viewportKey){
         var bounds=[];next.routes.forEach(function(r){r.geofence.forEach(function(p){bounds.push(xy(p));});});
         next.vehicles.forEach(function(v){bounds.push(xy(v.coordinate));});

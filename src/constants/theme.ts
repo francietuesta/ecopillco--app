@@ -9,18 +9,18 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#12281B',
-    background: '#F4F8F5',
+    text: '#0F2137',
+    background: '#F4F7FC',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#E7F6ED',
-    textSecondary: '#657C6D',
+    backgroundSelected: '#E8F1FE',
+    textSecondary: '#64748B',
   },
   dark: {
-    text: '#12281B',
-    background: '#F4F8F5',
+    text: '#0F2137',
+    background: '#F4F7FC',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#E7F6ED',
-    textSecondary: '#657C6D',
+    backgroundSelected: '#E8F1FE',
+    textSecondary: '#64748B',
   },
 } as const;
 
@@ -65,23 +65,24 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 480;
 
 /**
- * Green-first palette inspired by the service's brand: deep green headers,
- * soft mint surfaces and white cards with a light outline.
+ * Blue-first palette with a warm orange accent, taken from the municipal
+ * brand reference: deep blue headers, soft blue surfaces, orange highlights
+ * and white cards with a light outline.
  */
 export const UI = {
-  background: '#F4F8F5', surface: '#FFFFFF', ink: '#12281B', muted: '#657C6D',
-  primary: '#0C9B4F', primaryDark: '#077A3D', primaryDeep: '#055E2F', primaryBright: '#38C97D',
-  accent: '#0C9B4F', tint: '#E9F7EE', tintStrong: '#CFEFDC', border: '#E1EBE4',
-  danger: '#C0392B', dangerTint: '#FDECEA', blue: '#1273A6', amber: '#B45309',
-  input: '#F7FBF8', veil: 'rgba(255,255,255,0.18)',
+  background: '#F4F7FC', surface: '#FFFFFF', ink: '#0F2137', muted: '#64748B',
+  primary: '#0F62D6', primaryDark: '#0B4CA8', primaryDeep: '#072F6B', primaryBright: '#4F9CFF',
+  accent: '#F28A1E', accentTint: '#FEF0DE', tint: '#E8F1FE', tintStrong: '#CFE2FD',
+  border: '#DFE8F4', danger: '#C0392B', dangerTint: '#FDECEA', blue: '#0F62D6', amber: '#C2660B',
+  input: '#F7FAFF', veil: 'rgba(255,255,255,0.18)',
 } as const;
 
 export const cardShadow = {
-  shadowColor: '#0C3A23', shadowOffset: { width: 0, height: 6 },
+  shadowColor: '#0B2545', shadowOffset: { width: 0, height: 6 },
   shadowOpacity: 0.07, shadowRadius: 18, elevation: 3,
 };
 
 export const softShadow = {
-  shadowColor: '#0C3A23', shadowOffset: { width: 0, height: 3 },
+  shadowColor: '#0B2545', shadowOffset: { width: 0, height: 3 },
   shadowOpacity: 0.06, shadowRadius: 10, elevation: 2,
 };

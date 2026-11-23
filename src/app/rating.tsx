@@ -31,7 +31,7 @@ export default function RatingScreen() {
         <Badge tone="green" dot>Calificación recibida</Badge>
         <Text type="title" style={styles.center}>¡Gracias por{'\n'}participar!</Text>
         <Text themeColor="textSecondary" style={styles.center}>Tu opinión nos ayuda a construir un mejor servicio para todo el distrito.</Text>
-        <View style={styles.successStars}>{[1, 2, 3, 4, 5].map((n) => <Text key={n} style={[styles.successStar, { color: n <= rating ? '#E7B416' : '#DDE6DF' }]}>{n <= rating ? '★' : '☆'}</Text>)}</View>
+        <View style={styles.successStars}>{[1, 2, 3, 4, 5].map((n) => <Text key={n} style={[styles.successStar, { color: n <= rating ? '#F28A1E' : '#DCE4F0' }]}>{n <= rating ? '★' : '☆'}</Text>)}</View>
         <AppButton title="Enviar otra opinión" variant="secondary" onPress={() => { setSuccess(false); setRating(0); setComment(''); }} />
       </Card>
     </AppScreen>;
@@ -47,7 +47,7 @@ export default function RatingScreen() {
           accessibilityState={{ checked: n === rating }} aria-checked={n === rating} disabled={busy}
           onPress={() => { setRating(n); setError(''); }}
           style={({ pressed }) => [styles.starButton, n <= rating && styles.starButtonActive, pressed && { opacity: 0.8 }]}>
-          <Text style={[styles.star, { color: n <= rating ? '#FFFFFF' : '#A9BCAF' }]}>{n <= rating ? '★' : '☆'}</Text>
+          <Text style={[styles.star, { color: n <= rating ? '#FFFFFF' : '#A9B8CA' }]}>{n <= rating ? '★' : '☆'}</Text>
         </Pressable>)}
       </View>
       <Badge tone={rating ? 'green' : 'gray'} dot>{ratingLabels[rating]}</Badge>
@@ -70,12 +70,12 @@ export default function RatingScreen() {
 
 const styles = StyleSheet.create({
   ratingCard: { alignItems: 'center', paddingVertical: 26, gap: 10 },
-  iconWrap: { width: 66, height: 66, borderRadius: 22, backgroundColor: '#FEF6E7', alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { width: 66, height: 66, borderRadius: 22, backgroundColor: '#FEF0DE', alignItems: 'center', justifyContent: 'center' },
   icon: { fontSize: 34, lineHeight: 42 },
   center: { textAlign: 'center' },
   stars: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   starButton: { width: 50, height: 54, borderRadius: 16, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.input, alignItems: 'center', justifyContent: 'center' },
-  starButtonActive: { backgroundColor: '#F2B705', borderColor: '#F2B705' },
+  starButtonActive: { backgroundColor: '#F28A1E', borderColor: '#F28A1E' },
   star: { fontSize: 28, lineHeight: 36 },
   commentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   optional: { color: UI.muted, fontSize: 11, fontWeight: '700', backgroundColor: UI.input, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },

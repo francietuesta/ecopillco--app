@@ -310,7 +310,7 @@ export default function CitizenLiveMapScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#E8EEEB' },
+  screen: { flex: 1, backgroundColor: '#E9EFF7' },
 
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, gap: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

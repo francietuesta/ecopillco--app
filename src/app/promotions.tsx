@@ -13,7 +13,7 @@ const promotions = [
 type Promotion = typeof promotions[number];
 
 const categoryIcon: Record<string, string> = { Comercios: '🛍️', Servicios: '🧼', Eventos: '🎪' };
-const categoryTint: Record<string, string> = { Comercios: '#E9F7EE', Servicios: '#EAF3FA', Eventos: '#FEF6E7' };
+const categoryTint: Record<string, string> = { Comercios: '#E8F1FE', Servicios: '#E9F1FE', Eventos: '#FEF0DE' };
 
 export default function PromotionsScreen() {
   const [district, setDistrict] = useState('Pillcomarca');
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   heroEmoji: { fontSize: 44, lineHeight: 54 },
   heroPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   heroPillText: { color: '#FFFFFF', fontSize: 11.5, lineHeight: 16, fontWeight: '700' },
-  filterLabel: { color: '#3F5C4C', fontSize: 13 },
+  filterLabel: { color: '#3B4F68', fontSize: 13 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: { flexGrow: 1, flexBasis: '45%', padding: 12, gap: 7 },
@@ -107,13 +107,13 @@ const styles = StyleSheet.create({
   discount: { fontSize: 21, lineHeight: 27, color: UI.primaryDark, fontWeight: '800', letterSpacing: -0.6 },
   store: { fontSize: 13, lineHeight: 18, minHeight: 36 },
   description: { fontSize: 11.5, lineHeight: 16, minHeight: 32 },
-  validity: { color: '#8C9F93', fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
+  validity: { color: '#8A9CB3', fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
 
   ecoNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: UI.tint, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
   ecoNoteIcon: { fontSize: 15, lineHeight: 20 },
   ecoNoteText: { flex: 1, color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '700', textAlign: 'center' },
 
-  overlay: { flex: 1, backgroundColor: 'rgba(9,40,24,0.45)' },
+  overlay: { flex: 1, backgroundColor: 'rgba(10,32,63,0.45)' },
   modalScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   modal: { width: '100%', maxWidth: 440, gap: 16, padding: 22, ...cardShadow },
   modalIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },

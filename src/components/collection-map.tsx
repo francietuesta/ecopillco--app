@@ -32,7 +32,7 @@ export function CollectionMap(props: CollectionMapProps) {
     web.current?.injectJavaScript(`window.ecopillcoFocus && window.ecopillcoFocus(${target.latitude}, ${target.longitude}); true;`);
   }, [props.focusSignal, props.focusCoordinate, ready]);
   const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
-  const map = <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E8EEEB' }}
+  const map = <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E9EFF7' }}
     originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
     onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}
     onError={() => setError('No se pudo cargar el mapa. Inténtalo de nuevo.')}
@@ -61,7 +61,7 @@ export function CollectionMap(props: CollectionMapProps) {
 }
 
 const styles = StyleSheet.create({
-  full: { flex: 1, backgroundColor: '#E8EEEB' },
+  full: { flex: 1, backgroundColor: '#E9EFF7' },
   status: { position: 'absolute', top: 12, left: 12, right: 12, backgroundColor: UI.surface, padding: 12, borderRadius: 14, ...cardShadow },
   failure: { position: 'absolute', left: 12, right: 12, bottom: 30, padding: 14, backgroundColor: UI.surface, borderRadius: 16, gap: 8, ...cardShadow },
   retry: { backgroundColor: UI.tint, minHeight: 44, borderRadius: 12, padding: 10, alignItems: 'center', justifyContent: 'center' },

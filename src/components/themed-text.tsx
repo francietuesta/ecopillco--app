@@ -43,14 +43,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   link: {
-    color: '#059669',
+    color: '#0F62D6',
     lineHeight: 30,
     fontSize: 14,
   },
   linkPrimary: {
     lineHeight: 30,
     fontSize: 14,
-    color: '#059669',
+    color: '#0F62D6',
   },
   code: {
     fontFamily: Fonts.mono,

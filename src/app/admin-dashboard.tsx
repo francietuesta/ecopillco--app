@@ -284,7 +284,7 @@ export default function AdminDashboardScreen() {
       <View style={styles.actionButtons}>
         {r.estado !== 'atendido' ? <>
           <AppButton compact variant="outline" title="Validar" loading={busy === r.id} onPress={() => void updateReport(r, 'validado')} />
-          <AppButton compact variant="primary" color="#10B981" title="Despachar" loading={busy === r.id} onPress={() => void updateReport(r, 'atendido')} />
+          <AppButton compact variant="primary" color="#F28A1E" title="Despachar" loading={busy === r.id} onPress={() => void updateReport(r, 'atendido')} />
         </> : null}
       </View>
     </Card>);
@@ -557,12 +557,12 @@ const styles = StyleSheet.create({
   incidenceCount: { textAlign: 'right' },
   recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  thumbnail: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#E5E7EB' },
+  thumbnail: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#E6EBF3' },
 
   // Reportes
   reportCard: { padding: 14 },
   reportRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF6E7', alignItems: 'center', justifyContent: 'center' },
+  reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF0DE', alignItems: 'center', justifyContent: 'center' },
   reportEmoji: { fontSize: 20, lineHeight: 26 },
 
   // Usuarios y roles

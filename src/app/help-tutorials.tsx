@@ -103,7 +103,7 @@ const OPERATIVE_GUIDES: Guide[] = [
     title: 'Reportar incidencias y evidencias',
     description: 'Documenta obstrucciones, rechazos de material o problemas operativos.',
     icon: '📸',
-    color: '#F59E0B',
+    color: '#F28A1E',
     steps: [
       'Selecciona la incidencia correspondiente en el registro.',
       'Toma una foto clara de la evidencia.',
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: 10 },
   formCard: { gap: 14 },
   formGroup: { gap: 8 },
-  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   guideCard: { gap: 10 },
   guideHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   guideIconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

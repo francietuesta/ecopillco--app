@@ -5,11 +5,11 @@ export type WasteType = 'plastico' | 'papel' | 'carton' | 'vidrio' | 'metales';
 export type IncidenceType = 'normal' | 'obstruccion_vial' | 'rechazo_material' | 'problema_operativo';
 
 export const WASTE_TYPES: { id: WasteType; label: string; icon: string; color: string }[] = [
-  { id: 'plastico', label: 'Plástico', icon: '♳', color: '#0EA5E9' },
-  { id: 'papel', label: 'Papel', icon: '▤', color: '#6366F1' },
-  { id: 'carton', label: 'Cartón', icon: '▥', color: '#B45309' },
-  { id: 'vidrio', label: 'Vidrio', icon: '◇', color: '#059669' },
-  { id: 'metales', label: 'Metales', icon: '⚙', color: '#475569' },
+  { id: 'plastico', label: 'Plástico', icon: '♳', color: '#0F62D6' },
+  { id: 'papel', label: 'Papel', icon: '▤', color: '#4F9CFF' },
+  { id: 'carton', label: 'Cartón', icon: '▥', color: '#F28A1E' },
+  { id: 'vidrio', label: 'Vidrio', icon: '◇', color: '#0E7490' },
+  { id: 'metales', label: 'Metales', icon: '⚙', color: '#64748B' },
 ];
 
 export const INCIDENCES: { id: IncidenceType; label: string; tone: 'green' | 'amber' | 'gray' | 'blue'; icon: string }[] = [

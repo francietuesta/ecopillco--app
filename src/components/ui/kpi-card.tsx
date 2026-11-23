@@ -2,7 +2,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { UI } from '@/constants/theme';
 
 export function KpiCard({ value, label, icon, status, trend }: { value: string | number; label: string; icon: string; status?: 'good' | 'warning' | 'critical'; trend?: 'up' | 'down' | 'neutral' }) {
-  const statusColor = status ? { good: '#10B981', warning: '#F59E0B', critical: '#EF4444' }[status] : UI.primary;
+  const statusColor = status ? { good: UI.primary, warning: UI.accent, critical: '#EF4444' }[status] : UI.primary;
 
   const trendIcon = trend ? { up: '📈', down: '📉', neutral: '•' }[trend] : '•';
 
@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.surface,
     borderRadius: 16,
     padding: 20,
-    shadowColor: '#0C3A23',
+    shadowColor: '#0B2545',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,

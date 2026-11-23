@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
   pillIcon: { fontSize: 12, lineHeight: 17 },
-  pillText: { color: '#3F5C4C', fontSize: 11, lineHeight: 16, fontWeight: '700' },
+  pillText: { color: '#3B4F68', fontSize: 11, lineHeight: 16, fontWeight: '700' },
 
   weekBox: { backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12, gap: 8 },
   weekHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   dayPill: { minWidth: 38, alignItems: 'center', backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   dayPillOn: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
   dayPillToday: { borderColor: UI.primary, borderWidth: 1.5 },
-  dayText: { color: '#93A89B', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  dayText: { color: '#8CA0B8', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
   dayTextOn: { color: UI.primaryDark },
 
   crewBox: { flexDirection: 'row', alignItems: 'center', gap: 10 },

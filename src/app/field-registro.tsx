@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', gap: 8 },
   recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  thumbnail: { width: 58, height: 58, borderRadius: 14, backgroundColor: '#E5E7EB' },
+  thumbnail: { width: 58, height: 58, borderRadius: 14, backgroundColor: '#E6EBF3' },
   thumbEmpty: { width: 58, height: 58, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   thumbEmoji: { fontSize: 24, lineHeight: 30 },
 });

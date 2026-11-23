@@ -39,18 +39,18 @@ export type CampaignDraft = Omit<Campaign, 'id' | 'createdAt' | 'updatedAt'> & {
 
 /** Palette requested for the module. The rest of EcoPillco keeps its tokens. */
 export const CAMPAIGN_UI = {
-  background: '#F4F6F8',
+  background: '#F4F7FC',
   surface: '#FFFFFF',
-  primary: '#10B981',
-  primaryDark: '#059669',
-  ink: '#111827',
-  muted: '#6B7280',
-  border: '#E5E7EB',
-  tint: '#ECFDF5',
-  blue: '#2563EB',
-  blueTint: '#EFF6FF',
+  primary: '#0F62D6',
+  primaryDark: '#0B4CA8',
+  ink: '#0F2137',
+  muted: '#64748B',
+  border: '#E6EBF3',
+  tint: '#E8F1FE',
+  blue: '#0F62D6',
+  blueTint: '#E8F1FE',
   amber: '#B45309',
-  amberTint: '#FEF3C7',
+  amberTint: '#FEF0DE',
   danger: '#DC2626',
   dangerTint: '#FEF2F2',
 } as const;

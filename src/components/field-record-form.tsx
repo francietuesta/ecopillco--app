@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   incidence: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: UI.border, backgroundColor: 'UI.input', justifyContent: 'center' },
   incidenceActive: { borderColor: UI.primary, backgroundColor: UI.tint },
   evidenceRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  thumb: { width: 76, height: 76, borderRadius: 12, backgroundColor: '#E5E7EB' },
+  thumb: { width: 76, height: 76, borderRadius: 12, backgroundColor: '#E6EBF3' },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: UI.border },
   evidenceActions: { flex: 1, gap: 8 },
   help: { color: UI.muted, fontSize: 11, lineHeight: 16 },

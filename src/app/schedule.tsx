@@ -120,7 +120,7 @@ export default function ScheduleScreen() {
 const styles = StyleSheet.create({
   filters: { gap: 14 },
   filterGroup: { gap: 7 },
-  filterLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  filterLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
 
   card: { gap: 11, borderLeftWidth: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 11 },
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   dayPill: { minWidth: 38, alignItems: 'center', backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   dayPillOn: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
   dayPillHighlight: { borderColor: UI.primary, borderWidth: 1.5 },
-  dayText: { color: '#93A89B', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  dayText: { color: '#8CA0B8', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
   dayTextOn: { color: UI.primaryDark },
 
   footRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },

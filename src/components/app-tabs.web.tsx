@@ -65,7 +65,7 @@ export function CustomTabList(props: TabListProps) {
         {props.children}
 
         <Pressable style={styles.reportPressable} onPress={() => router.push('/citizen-map')}>
-          <ThemedText type="link" style={{ color: '#2e7d32', fontWeight: 'bold' }}>Reportes</ThemedText>
+          <ThemedText type="link" style={{ color: '#0F62D6', fontWeight: 'bold' }}>Reportes</ThemedText>
         </Pressable>
       </ThemedView>
     </View>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     marginRight: 'auto',
-    color: '#2e7d32',
+    color: '#0F62D6',
   },
   pressed: {
     opacity: 0.7,
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: Spacing.two,
-    backgroundColor: '#e8f5e9',
+    backgroundColor: '#E8F1FE',
     paddingHorizontal: Spacing.two,
     paddingVertical: 4,
     borderRadius: 6,

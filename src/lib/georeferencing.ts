@@ -48,7 +48,7 @@ export type DemoRoute = {
 export const DEMO_ROUTES: DemoRoute[] = [
   {
     id: 'ruta-verde', name: 'Ruta Verde', sector: 'Cayhuayna · eje Universitaria',
-    color: '#059669', truck: 'EP-01', streets: 'Av. Universitaria y vías del sector Cayhuayna',
+    color: '#0F62D6', truck: 'EP-01', streets: 'Av. Universitaria y vías del sector Cayhuayna',
     schedule: '07:00–09:00', days: 'Lunes · Miércoles · Viernes',
     points: [point(-9.9561, -76.2489), point(-9.9581, -76.2480), point(-9.9603, -76.2471), point(-9.9624, -76.2462), point(-9.9644, -76.2453), point(-9.9661, -76.2446)],
     geofence: [point(-9.9548, -76.2505), point(-9.9548, -76.2427), point(-9.9674, -76.2427), point(-9.9674, -76.2505)],
@@ -56,7 +56,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   },
   {
     id: 'ruta-azul', name: 'Ruta Azul', sector: 'Cayhuayna · eje Juan Velasco',
-    color: '#0284C7', truck: 'EP-02', streets: 'Av. Juan Velasco Alvarado y calles cercanas',
+    color: '#F28A1E', truck: 'EP-02', streets: 'Av. Juan Velasco Alvarado y calles cercanas',
     schedule: '09:00–11:00', days: 'Martes · Jueves · Sábado',
     points: [point(-9.9618, -76.2502), point(-9.9613, -76.2484), point(-9.9608, -76.2466), point(-9.9602, -76.2448), point(-9.9596, -76.2430), point(-9.9590, -76.2412)],
     geofence: [point(-9.9577, -76.2515), point(-9.9577, -76.2398), point(-9.9632, -76.2398), point(-9.9632, -76.2515)],
@@ -64,7 +64,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   },
   {
     id: 'ruta-violeta', name: 'Ruta Violeta', sector: 'Pillcomarca · eje Túpac Amaru',
-    color: '#7C3AED', truck: 'EP-03', streets: 'Av. Túpac Amaru y conexiones de Pillcomarca',
+    color: '#0E7490', truck: 'EP-03', streets: 'Av. Túpac Amaru y conexiones de Pillcomarca',
     schedule: '14:00–16:00', days: 'Lunes · Jueves · Sábado',
     points: [point(-9.9582, -76.2430), point(-9.9600, -76.2422), point(-9.9618, -76.2414), point(-9.9637, -76.2406), point(-9.9656, -76.2398)],
     geofence: [point(-9.9568, -76.2440), point(-9.9568, -76.2383), point(-9.9670, -76.2383), point(-9.9670, -76.2440)],

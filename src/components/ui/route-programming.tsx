@@ -244,7 +244,7 @@ export function RouteProgramming() {
     {view === 'semana' ? <>
       <SectionTitle action={<Badge tone="gray">{crews.length} cuadrilla(s)</Badge>}>Programación semanal</SectionTitle>
       <Text type="small" themeColor="textSecondary">
-        Cada fila es una cuadrilla y cada columna un día. La franja verde marca el día de hoy.
+        Cada fila es una cuadrilla y cada columna un día. La franja azul marca el día de hoy.
       </Text>
       {loading ? <ActivityIndicator color={UI.primary} /> : crews.length ? <>
         <View style={styles.tableScroll}>
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   dayChipActive: { backgroundColor: UI.primary, borderColor: UI.primary },
   dayChipText: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: UI.muted },
   dayChipTextOn: { color: '#FFFFFF' },
-  dayChipCount: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: '#93A89B' },
+  dayChipCount: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: '#8CA0B8' },
 
   shiftBlock: { gap: 10 },
   shiftHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
   cellChip: { backgroundColor: '#FFFFFF', borderRadius: 9, borderWidth: 1, borderColor: UI.border, borderLeftWidth: 3, paddingHorizontal: 6, paddingVertical: 4, gap: 1 },
   cellTime: { fontSize: 11, lineHeight: 15, fontWeight: '800', color: UI.ink },
   cellRoute: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: UI.muted },
-  cellEmpty: { fontSize: 13, lineHeight: 18, textAlign: 'center', color: '#BDCCC2' },
+  cellEmpty: { fontSize: 13, lineHeight: 18, textAlign: 'center', color: '#B9C8DB' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
@@ -558,7 +558,7 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayPill: { minWidth: 38, alignItems: 'center', backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   dayPillOn: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
-  dayText: { color: '#93A89B', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  dayText: { color: '#8CA0B8', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
   dayTextOn: { color: UI.primaryDark },
 
   actionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
   closeButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
   closeIcon: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: UI.muted },
   formGroup: { gap: 9 },
-  formLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { fontSize: 11.5, lineHeight: 16 },
   dayToggle: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border },
   dayToggleOn: { backgroundColor: UI.primary, borderColor: UI.primary },

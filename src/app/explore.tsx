@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.tint, borderColor: UI.tintStrong },
   noteIcon: { fontSize: 24, lineHeight: 30 },
-  footer: { textAlign: 'center', color: '#8C9F93', fontSize: 10, letterSpacing: 0.4, marginTop: 2 },
+  footer: { textAlign: 'center', color: '#8A9CB3', fontSize: 10, letterSpacing: 0.4, marginTop: 2 },
 });

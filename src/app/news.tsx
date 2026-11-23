@@ -12,9 +12,9 @@ const news = [
 ];
 
 const categoryMeta: Record<string, { icon: string; tint: string; tone: 'green' | 'blue' | 'amber' }> = {
-  Noticias: { icon: '📰', tint: '#EAF3FA', tone: 'blue' },
+  Noticias: { icon: '📰', tint: '#E9F1FE', tone: 'blue' },
   Campañas: { icon: '🌿', tint: UI.tint, tone: 'green' },
-  Avisos: { icon: '📢', tint: '#FEF6E7', tone: 'amber' },
+  Avisos: { icon: '📢', tint: '#FEF0DE', tone: 'amber' },
 };
 
 export default function NewsScreen() {
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconText: { fontSize: 23, lineHeight: 29 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  date: { color: '#8C9F93', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  date: { color: '#8A9CB3', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
   title: { fontSize: 16.5, lineHeight: 22 },
   byline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bylineDot: { color: UI.primary, fontSize: 7, lineHeight: 11 },

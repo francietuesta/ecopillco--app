@@ -188,7 +188,7 @@ export default function LoginScreen() {
             <View style={styles.brand}>
               <View style={styles.logo}><Text style={styles.logoText}>♻</Text></View>
               <View>
-                <Text style={styles.wordmark}>EcoPillco<Text style={{ color: '#C3F3D3' }}>.</Text></Text>
+                <Text style={styles.wordmark}>EcoPillco<Text style={{ color: '#FFB15C' }}>.</Text></Text>
                 <Text style={styles.brandSub}>Pillcomarca más limpia</Text>
               </View>
             </View>
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
 
   hero: { backgroundColor: UI.primary, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 46, gap: 10, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
   heroBlobA: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: UI.primaryBright, opacity: 0.5, top: -110, right: -50 },
-  heroBlobB: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: '#A7EFC1', opacity: 0.2, bottom: -50, left: 30 },
+  heroBlobB: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: '#F9BE72', opacity: 0.32, bottom: -50, left: 30 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 50, height: 50, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 17, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   logoText: { color: '#FFFFFF', fontSize: 30, lineHeight: 38 },
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   sectionIconText: { fontSize: 13, lineHeight: 18 },
-  sectionLabel: { color: '#3F5C4C', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
+  sectionLabel: { color: '#3B4F68', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
   codeBox: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
   codeIcon: { fontSize: 22, lineHeight: 28 },
 

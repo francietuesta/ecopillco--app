@@ -223,7 +223,7 @@ export function WeighingForm({ todayTotalKg, todayCount, onCancel, onSaved }: Fo
 
       <View style={styles.bigInputRow}>
         <TextInput accessibilityLabel="Peso total recolectado" aria-label="Peso total recolectado"
-          placeholder="0" placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" inputMode="decimal"
+          placeholder="0" placeholderTextColor="#94A3B8" keyboardType="decimal-pad" inputMode="decimal"
           value={weight} editable={!busy} maxLength={12} selectTextOnFocus
           onChangeText={(value) => { setWeight(value.replace(/[^0-9.,]/g, '')); clearFeedback(); }}
           style={styles.bigInput} />
@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
   unitDetail: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: UI.muted },
   help: { color: UI.muted, fontSize: 11, lineHeight: 16 },
   userToggle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  userIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
+  userIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#F1F5FA', alignItems: 'center', justifyContent: 'center' },
   userIconActive: { backgroundColor: UI.primary },
   userIconText: { fontSize: 20, lineHeight: 26, color: UI.muted, fontWeight: '700' },
   userChevron: { fontSize: 24, lineHeight: 28, color: UI.muted, fontWeight: '700' },

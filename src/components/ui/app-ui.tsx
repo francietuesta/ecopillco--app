@@ -9,8 +9,8 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 
 /**
- * Green header backdrop: a solid brand green plus two soft light blobs that
- * imitate the gradient used across the reference screens.
+ * Brand header backdrop: a solid brand blue plus soft light blobs, including
+ * a warm orange glow that echoes the blue-to-orange reference gradient.
  */
 function HeaderBackdrop() {
   return <>
@@ -77,8 +77,8 @@ export function SectionTitle({ children, action }: PropsWithChildren<{ action?: 
 
 export function Badge({ children, tone = 'green', dot = false }: PropsWithChildren<{ tone?: 'green' | 'blue' | 'amber' | 'gray' | 'red'; dot?: boolean }>) {
   const colors = {
-    green: [UI.tint, UI.primaryDark], blue: ['#EAF3FA', UI.blue],
-    amber: ['#FEF6E7', UI.amber], gray: ['#F1F5F2', UI.muted], red: [UI.dangerTint, UI.danger],
+    green: [UI.tint, UI.primaryDark], blue: [UI.tintStrong, UI.blue],
+    amber: [UI.accentTint, UI.amber], gray: ['#F1F5FA', UI.muted], red: [UI.dangerTint, UI.danger],
   }[tone];
   return <View style={[s.badge, { backgroundColor: colors[0] }]}>
     {dot ? <View style={[s.badgeDot, { backgroundColor: colors[1] }]} /> : null}
@@ -120,7 +120,7 @@ export function Field({ label, icon, right, hint, style, ...props }: TextInputPr
     {label ? <Text type="smallBold" style={s.fieldLabel}>{label}</Text> : null}
     <View style={[s.inputRow, props.multiline && s.inputRowMultiline]}>
       {icon ? <Text style={s.inputIcon}>{icon}</Text> : null}
-      <TextInput accessibilityLabel={label} aria-label={label} placeholderTextColor="#93A89B"
+      <TextInput accessibilityLabel={label} aria-label={label} placeholderTextColor="#8CA0B8"
         {...props} style={[s.input, props.multiline && s.multiline, style]} />
       {right}
     </View>
@@ -129,7 +129,7 @@ export function Field({ label, icon, right, hint, style, ...props }: TextInputPr
 }
 
 export function Notice({ children, error = false, success = false }: PropsWithChildren<{ error?: boolean; success?: boolean }>) {
-  const tone = error ? UI.danger : success ? UI.primaryDark : '#3E6350';
+  const tone = error ? UI.danger : success ? UI.primaryDark : '#47566E';
   return <View accessibilityLiveRegion="polite" style={[s.notice, error && { backgroundColor: UI.dangerTint }]}>
     <View style={[s.noticeIconWrap, error && { backgroundColor: '#FADBD7' }]}>
       <Text style={[s.noticeIcon, { color: tone }]}>{error ? '!' : success ? '✓' : 'i'}</Text>
@@ -159,7 +159,7 @@ export function SearchBar({ value, onChangeText, placeholder = 'Buscar…' }: {
 }) {
   return <View style={s.search}>
     <Text style={s.searchIcon}>🔍</Text>
-    <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#93A89B"
+    <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#8CA0B8"
       accessibilityLabel={placeholder} style={s.searchInput} returnKeyType="search" />
   </View>;
 }
@@ -205,9 +205,9 @@ export function CitizenNav({ active }: { active: string }) {
       accessibilityState={{ selected }} onPress={() => router.replace(t.href)}
       style={({ pressed }) => [s.navItem, pressed && s.pressed]}>
       <View style={[s.navIconWrap, selected && s.navIconWrapActive]}>
-        <Text style={[s.navIcon, { color: selected ? UI.primary : '#8FA396' }]}>{t.icon}</Text>
+        <Text style={[s.navIcon, { color: selected ? UI.primary : '#8CA0B8' }]}>{t.icon}</Text>
       </View>
-      <Text style={{ fontSize: 10.5, lineHeight: 15, fontWeight: '700', color: selected ? UI.primaryDark : '#8FA396' }}>{t.label}</Text>
+      <Text style={{ fontSize: 10.5, lineHeight: 15, fontWeight: '700', color: selected ? UI.primaryDark : '#8CA0B8' }}>{t.label}</Text>
     </Pressable>;
   })}</View>;
 }
@@ -228,7 +228,7 @@ export const s = StyleSheet.create({
   headerSpacer: { width: 44, height: 44 },
   headerExtra: { marginTop: 16 },
   blobTop: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: UI.primaryBright, opacity: 0.5, top: -130, right: -60 },
-  blobSide: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: '#8FE6AE', opacity: 0.22, top: -30, right: 70 },
+  blobSide: { position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: UI.accent, opacity: 0.45, top: -40, right: 40 },
   blobBottom: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: UI.primaryDeep, opacity: 0.18, bottom: -120, left: -50 },
 
   content: { padding: 20, paddingTop: 20, paddingBottom: 36, gap: 18 },
@@ -237,7 +237,7 @@ export const s = StyleSheet.create({
   card: { backgroundColor: UI.surface, borderRadius: 20, padding: 18, gap: 12, borderWidth: 1, borderColor: UI.border, ...cardShadow },
   heroCard: { borderRadius: 22, padding: 20, gap: 10, overflow: 'hidden' },
   heroBlobA: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: UI.primaryBright, opacity: 0.55, top: -90, right: -40 },
-  heroBlobB: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: '#A7EFC1', opacity: 0.22, bottom: -60, right: 40 },
+  heroBlobB: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: '#F9BE72', opacity: 0.32, bottom: -60, right: 40 },
 
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2 },
   section: { flex: 1, minWidth: 0 },
@@ -255,7 +255,7 @@ export const s = StyleSheet.create({
   disabled: { opacity: 0.5 }, pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
 
   field: { gap: 7 },
-  fieldLabel: { color: '#446054', fontSize: 12.5, letterSpacing: 0.2 },
+  fieldLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 54, borderWidth: 1, borderColor: UI.border, borderRadius: 16, paddingHorizontal: 14, backgroundColor: UI.input },
   inputRowMultiline: { alignItems: 'flex-start', paddingVertical: 12 },
   inputIcon: { fontSize: 16, lineHeight: 22 },
@@ -294,7 +294,7 @@ export const s = StyleSheet.create({
   statValue: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: UI.ink, letterSpacing: -0.6 },
   statLabel: { color: UI.muted, fontSize: 11.5, lineHeight: 16 },
 
-  progressTrack: { height: 9, borderRadius: 999, backgroundColor: '#E4EEE7', overflow: 'hidden' },
+  progressTrack: { height: 9, borderRadius: 999, backgroundColor: '#E4EBF5', overflow: 'hidden' },
   progressFill: { height: 9, borderRadius: 999 },
 
   nav: { flexDirection: 'row', backgroundColor: UI.surface, marginHorizontal: 12, marginBottom: 8, paddingVertical: 7, paddingHorizontal: 6, borderRadius: 24, borderWidth: 1, borderColor: UI.border, ...cardShadow },
