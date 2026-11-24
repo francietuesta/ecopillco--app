@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "EcoPillco usa la cámara para capturar evidencia del registro operativo en campo.",
+        "NSCameraUsageDescription": "EcoPillco usa la cámara para escanear códigos QR de segregación y capturar evidencia del registro operativo en campo.",
         "NSPhotoLibraryUsageDescription": "EcoPillco usa tus fotos para adjuntar evidencia del registro operativo en campo.",
         "NSLocationWhenInUseUsageDescription": "EcoPillco usa tu ubicación para marcar tu casa y los puntos que reportas en el mapa."
       }
@@ -40,6 +40,14 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "EcoPillco usa la cámara para escanear códigos QR de segregación.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
       [
         "expo-image-picker",
         {

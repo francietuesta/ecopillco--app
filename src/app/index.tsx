@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
+import { CitizenBalanceCard } from '@/components/citizen-balance-card';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { FleetMap } from '@/components/fleet-map';
 import { useSession } from '@/lib/session';
@@ -13,6 +14,7 @@ import { DEMO_ROUTES, arrivalTo, stopArrival, vehicleOutside, vehiclePosition } 
 import { homeCoordinate, homeRoute, loadHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { useSimulation } from '@/lib/simulation';
 import { useNotifications } from '@/lib/notifications';
+import { cachedCitizenTourSeen, hasSeenCitizenTour } from '@/lib/citizen-tour';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
@@ -32,6 +34,28 @@ export default function EntryScreen() {
   if (isDesktop) return <Redirect href={profile.role === 'administrativo' ? '/admin-dashboard' : '/login'} />;
   if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
   if (profile.role === 'administrativo') return <Redirect href="/admin-dashboard" />;
+  return <CitizenHome />;
+}
+
+/**
+ * Puerta del inicio ciudadano: la primera vez que la cuenta entra se muestra
+ * la guía de bienvenida; después se recuerda en el dispositivo.
+ */
+function CitizenHome() {
+  const { profile } = useSession();
+  const [tourSeen, setTourSeen] = useState<boolean | null>(() => cachedCitizenTourSeen(profile?.id));
+
+  useEffect(() => {
+    if (!profile?.id || tourSeen !== null) return;
+    let active = true;
+    void hasSeenCitizenTour(profile.id).then((seen) => { if (active) setTourSeen(seen); });
+    return () => { active = false; };
+  }, [profile?.id, tourSeen]);
+
+  if (tourSeen === null) return <View style={styles.tourGate}>
+    <ActivityIndicator color={UI.primary} accessibilityLabel="Preparando la guía de bienvenida" />
+  </View>;
+  if (!tourSeen) return <Redirect href="/citizen-tour" />;
   return <HomeScreen />;
 }
 
@@ -149,6 +173,9 @@ function HomeScreen() {
       </>}
     </Card>
 
+    <SectionTitle>Tu saldo ecológico</SectionTitle>
+    <CitizenBalanceCard userId={profile?.id} />
+
     <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
     <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
       onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
@@ -196,6 +223,19 @@ function HomeScreen() {
       {unreadCount ? <Badge tone="amber" dot>{unreadCount}</Badge> : <Text style={styles.noticesArrow}>›</Text>}
     </Pressable>
 
+    <Pressable accessibilityRole="button" accessibilityLabel="Abrir tutoriales de convivencia"
+      onPress={() => router.push('/tutorials')}
+      style={({ pressed }) => [styles.tutorialsCard, pressed && { opacity: 0.9 }]}>
+      <View style={styles.tutorialsIcon}><Text style={styles.tutorialsEmoji}>📚</Text></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text type="smallBold">Aprende a cuidar tu barrio</Text>
+        <Text type="small" themeColor="textSecondary" numberOfLines={1}>
+          Tutoriales cortos de reciclaje y convivencia.
+        </Text>
+      </View>
+      <Text style={styles.noticesArrow}>›</Text>
+    </Pressable>
+
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>
       {shortcuts.map((item) => <ActionTile key={item.title} icon={item.icon} title={item.title}
@@ -218,6 +258,7 @@ function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  tourGate: { flex: 1, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center' },
   headerExtra: { gap: 16 },
   greeting: { color: 'rgba(255,255,255,0.9)', fontSize: 13.5, lineHeight: 19, fontWeight: '700' },
   heroTitle: { color: '#FFFFFF', fontSize: 28, lineHeight: 35, fontWeight: '800', letterSpacing: -0.8 },
@@ -248,6 +289,12 @@ const styles = StyleSheet.create({
   noticesIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   noticesEmoji: { fontSize: 21, lineHeight: 27 },
   noticesArrow: { fontSize: 24, lineHeight: 28, color: UI.muted, fontWeight: '800' },
+  tutorialsCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.tint,
+    borderRadius: 18, borderWidth: 1, borderColor: UI.tintStrong, padding: 14,
+  },
+  tutorialsIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.surface, alignItems: 'center', justifyContent: 'center' },
+  tutorialsEmoji: { fontSize: 21, lineHeight: 27 },
 
   homeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   homeIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { WasteTypingForm } from '@/components/waste-typing-form';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
@@ -8,7 +8,7 @@ import { useRemoteData } from '@/hooks/use-remote-data';
 import {
   fetchWasteTyping, formatKg, formatRecordDate, groupWasteTyping, materialColor, materialIcon,
   materialLabel, pendingWasteTyping, stateLabel, stateTone, summarizeWasteTyping,
-  syncPendingWasteTyping, type WasteTypingRow,
+  syncPendingWasteTyping, typingKindLabel, type WasteTypingRow,
 } from '@/lib/waste-typing';
 import { useSession } from '@/lib/session';
 
@@ -98,6 +98,9 @@ export default function WasteTypingScreen() {
     <SectionTitle action={<Badge tone="gray" dot>{stops.length}</Badge>}>Últimas paradas tipificadas</SectionTitle>
     {loading && !merged.length ? <ActivityIndicator color={UI.primary} /> : stops.length ? stops.slice(0, 20).map((stop) => <Card key={stop.tipificacion_id}>
       <View style={styles.stopHead}>
+        <Badge tone={stop.tipo_registro === 'segregacion' ? 'blue' : 'gray'}>
+          {typingKindLabel(stop.tipo_registro)}
+        </Badge>
         <Badge tone="green" dot>{stop.items.length} material(es)</Badge>
         {stop.pending ? <Badge tone="amber">Pendiente local</Badge> : null}
         <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(stop.created_at)}</Text>
@@ -107,6 +110,15 @@ export default function WasteTypingScreen() {
         <Text style={styles.stopKg}>{formatKg(stop.totalKg)} kg</Text>
       </View>
       <Text type="small" themeColor="textSecondary">{stop.conductor_nombre || 'Cuadrilla'}</Text>
+      {stop.tipo_registro === 'segregacion' ? <View style={styles.segBox}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text type="smallBold">Código de segregación</Text>
+          <Text type="small" themeColor="textSecondary">{stop.codigo_segregacion || 'Sin código'}</Text>
+        </View>
+        {stop.evidencia_url
+          ? <Image source={{ uri: stop.evidencia_url }} style={styles.evidence} accessibilityLabel="Evidencia de segregación" />
+          : <Badge tone="gray">Sin foto</Badge>}
+      </View> : null}
       {stop.items.map((item) => <View key={item.id} style={styles.itemRow}>
         <Text style={[styles.itemIcon, { color: materialColor(item.material) }]}>{materialIcon(item.material)}</Text>
         <Text type="smallBold" style={{ flex: 1 }}>{materialLabel(item.material)}</Text>
@@ -129,6 +141,8 @@ const styles = StyleSheet.create({
   stopHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   stopTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   stopKg: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: UI.primaryDark },
+  segBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 12, padding: 10 },
+  evidence: { width: 54, height: 54, borderRadius: 10, backgroundColor: '#E6EBF3' },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32, borderTopWidth: 1, borderTopColor: UI.border, paddingTop: 6 },
   itemIcon: { fontSize: 18, lineHeight: 22, width: 22, textAlign: 'center' },
   itemKg: { minWidth: 58, textAlign: 'right' },

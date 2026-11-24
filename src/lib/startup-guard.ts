@@ -30,6 +30,17 @@ function describeError(error: unknown): string {
   }
 }
 
+/**
+ * Expo Router divide las pantallas en trozos (chunks) durante el desarrollo web.
+ * Antes de descargar un trozo intenta requerirlo de forma síncrona, y Metro
+ * informa ese tanteo como error fatal "Requiring unknown module <id>" aunque el
+ * trozo se cargue enseguida. No es un fallo de la app: es ruido esperado.
+ */
+function isMetroChunkProbe(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /^Requiring unknown module "\d+"\./.test(message);
+}
+
 function reportStartupError(error: unknown): void {
   const detail = describeError(error);
   // Queda en el log nativo (adb logcat) además del aviso en pantalla.
@@ -53,8 +64,24 @@ const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
 if (errorUtils?.setGlobalHandler) {
   const previous = errorUtils.getGlobalHandler?.();
   errorUtils.setGlobalHandler((error, isFatal) => {
-    reportStartupError(error);
-    // Los errores no fatales siguen su curso normal (p. ej. promesas rechazadas).
-    if (!isFatal && previous) previous(error, isFatal);
+    // El tanteo de chunks de Expo Router se registra como error fatal y luego se
+    // recupera solo; avisar aquí llenaría la pantalla de avisos que no son fallos.
+    if (isMetroChunkProbe(error)) {
+      console.debug('[EcoPillco · arranque] Metro cargó una pantalla en diferido.');
+    } else if (isFatal) {
+      reportStartupError(error);
+    } else {
+      // Fallos no fatales (promesas rechazadas, avisos de librerías): sólo log.
+      console.warn('[EcoPillco · arranque]', describeError(error));
+    }
+    // En desarrollo devolvemos el control a LogBox para no ocultar fallos reales.
+    // En un APK de release se mantiene el aviso en pantalla en lugar de cerrar.
+    if (__DEV__) {
+      try {
+        previous?.(error, isFatal);
+      } catch {
+        // Si el manejador anterior vuelve a lanzar, el aviso ya quedó registrado.
+      }
+    }
   });
 }

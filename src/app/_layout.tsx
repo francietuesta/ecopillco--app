@@ -52,6 +52,8 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="news" /><Stack.Screen name="works" />
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
       <Stack.Screen name="citizen-map" /><Stack.Screen name="citizen-live-map" /><Stack.Screen name="explore" />
+      <Stack.Screen name="citizen-tour" />
+      <Stack.Screen name="tutorials" />
       <Stack.Screen name="alert-residuos" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo'}>
@@ -61,6 +63,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Protected guard={profile?.role === 'conductor'}>
       <Stack.Screen name="collector-route" />
       <Stack.Screen name="collector-map" />
+      <Stack.Screen name="collector-live-map" />
       <Stack.Screen name="conductor-profile" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}>

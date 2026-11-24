@@ -22,6 +22,8 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Mi domicilio', icon: '🏠', href: '/citizen-map' },
   { label: 'Mapa en vivo', icon: '🗺️', href: '/citizen-live-map' },
   { label: 'Cronograma distrital', icon: '🗓️', href: '/schedule' },
+  { label: 'Cómo funciona la app', icon: '🎓', href: { pathname: '/citizen-tour', params: { replay: '1' } } },
+  { label: 'Tutoriales', icon: '📚', href: '/tutorials' },
   { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
 ];
 

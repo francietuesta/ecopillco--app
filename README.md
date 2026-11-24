@@ -15,8 +15,10 @@
 - `src/app/waste-typing.tsx` es la vista del módulo y `src/components/waste-typing-form.tsx` el formulario reutilizable. Se abre desde «Mi recorrido» y desde «Registro Operativo».
 - Una misma parada puede clasificar Plástico (PET/Duro), Papel, Cartón, Vidrio, Metales (Latas/Chatarra) y Otros Aprovechables. Cada categoría seleccionada registra su peso estimado en kg y un estado: Limpio/Seco, Mezclado o Contaminado.
 - Antes de confirmar se muestra el desglose por material, el total estimado y el número de categorías. La tipificación se guarda en `registros_residuos` con una fila detallada por material, agrupadas por `tipificacion_id`.
+- **Segregación en origen:** al elegir ese tipo de tipificación se habilita el escaneo del QR del vecino (`ECO-SEG-0000`) o la escritura manual del código, además de tomar una foto o subir una imagen como evidencia. Los códigos válidos se leen de `codigos_segregacion` y quedan cacheados para operar sin conexión; si la foto no puede subirse en el momento, se conserva localmente y se reintenta durante la sincronización.
 - Si la tabla o la conexión no están disponibles, las filas quedan en una cola local del dispositivo y se reintentan automáticamente, igual que el Módulo 2.
-- La migración `202611170007_waste_typing.sql` crea la tabla, índices y políticas RLS. Debe aplicarse después del Módulo 2 porque reutiliza `ecopillco_is_field_operator()`.
+- La migración `202611170007_waste_typing.sql` crea la tabla, índices y políticas RLS. Debe aplicarse después del Módulo 2 porque reutiliza `ecopillco_is_field_operator()`. La migración `202611240002_segregation_qr.sql` agrega `tipo_registro`, `codigo_segregacion`, `evidencia_url` y el padrón `codigos_segregacion` con 12 códigos de demostración.
+- El escáner QR usa `expo-camera`, incluido en Expo Go. Un development build o APK ya instalado debe reconstruirse para incorporar el módulo nativo.
 
 
 ## Módulo 1: georreferenciación y pruebas por rol

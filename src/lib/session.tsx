@@ -1,6 +1,7 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
+import { resetCampaignSession } from '@/lib/campaigns';
 import { supabase } from '@/lib/supabase';
 
 export type Role = 'ciudadano' | 'conductor' | 'administrativo';
@@ -73,9 +74,13 @@ function codeSendError(error: { code?: string; status?: number; message?: string
   return 'No pudimos enviar el código de verificación a tu correo. Inténtalo de nuevo en unos minutos.';
 }
 
-/** Envía un código de 6 dígitos al correo para el segundo paso del acceso. */
-async function sendEmailCode(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+/**
+ * Envía un código de 6 dígitos al correo para el segundo paso del acceso.
+ * `allowCreate` se usa solo con la cuenta de demostración cuando todavía no
+ * existe en Supabase Auth: el código confirma el correo al verificarlo.
+ */
+async function sendEmailCode(email: string, allowCreate = false) {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: allowCreate } });
   if (error) throw new Error(codeSendError(error));
 }
 
@@ -186,7 +191,7 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
 export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
-  const [pending, setPending] = useState<{ email: string; role?: Role } | null>(null);
+  const [pending, setPending] = useState<{ email: string; role?: Role; demo?: boolean } | null>(null);
   useEffect(() => {
     let active = true;
     // Si la restauración de la sesión tarda o se queda esperando red, liberamos
@@ -238,6 +243,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const next = await loadProfile(data.user, selectedRole);
       if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
       await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
+      resetCampaignSession();
       setProfile(next);
       return { status: 'ok' };
     } catch (error) {
@@ -253,11 +259,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
     // 1) Cuenta real de Supabase: crea un JWT para el panel y el Módulo 3.
     const remote = await signInRemoteAdmin(cleanEmail, password);
     if ('profile' in remote) {
-      // Contraseña y rol correctos: falta el código de verificación por correo.
+      // La contraseña y el rol son correctos, pero el panel no se abre todavía:
+      // se cierra la sesión de contraseña y se exige el código enviado al correo.
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
       try {
         await sendEmailCode(cleanEmail);
       } catch (codeError) {
-        await supabase.auth.signOut().catch(() => undefined);
         throw codeError;
       }
       setPending({ email: cleanEmail, role: 'administrativo' });
@@ -266,15 +273,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
     if ('roleError' in remote) throw new Error(remote.roleError);
 
     // 2) Respaldo local de demostración, solo con las credenciales configuradas.
+    // También exige el código por correo: si la cuenta demo aún no existe en
+    // Supabase Auth, se crea al enviar el código y este confirma el correo.
     if (!demoCredentials) {
       const error = remote.authError as { code?: string; status?: number; message?: string; name?: string } | null;
       if (error) throw new Error(signInError(error));
       throw new Error('Correo o contraseña de administrador incorrectos. Verifica los datos e inténtalo otra vez.');
     }
-    await supabase.auth.signOut().catch(() => undefined);
-    await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
-    setProfile(ADMIN_PROFILE);
-    return { status: 'ok' };
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    try {
+      await sendEmailCode(cleanEmail, true);
+    } catch (codeError) {
+      throw codeError;
+    }
+    setPending({ email: cleanEmail, role: 'administrativo', demo: true });
+    return { status: 'code_sent', email: cleanEmail };
   };
 
   /** Segundo paso: valida el código enviado al correo y abre la sesión. */
@@ -288,6 +301,15 @@ export function SessionProvider({ children }: PropsWithChildren) {
         throw new Error('Demasiados intentos. Espera unos minutos antes de volver a probar.');
       }
       throw new Error('El código no es correcto o ya venció. Revisa tu correo o solicita uno nuevo.');
+    }
+    if (pending.demo) {
+      // El código fue validado. La demo sigue siendo local (igual que antes),
+      // así que se cierra la sesión de Supabase y se conserva el acceso local.
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
+      setPending(null);
+      setProfile(ADMIN_PROFILE);
+      return;
     }
     const next = await loadProfile(data.user, pending.role);
     await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
@@ -306,6 +328,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const { error } = await supabase.auth.signOut();
     if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
     setPending(null);
+    resetCampaignSession();
     setProfile(null);
   };
   return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut }}>{children}</SessionContext.Provider>;

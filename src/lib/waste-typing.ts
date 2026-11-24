@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { formatKg, formatRecordDate } from '@/lib/field-records';
+import { formatKg, formatRecordDate, uploadEvidence } from '@/lib/field-records';
 
 /**
  * Módulo de Tipificación de Residuos.
@@ -14,6 +14,15 @@ import { formatKg, formatRecordDate } from '@/lib/field-records';
 
 export type MaterialType = 'plastico' | 'papel' | 'carton' | 'vidrio' | 'metales' | 'otros';
 export type MaterialState = 'limpio_seco' | 'mezclado' | 'contaminado';
+/** Recolección general or source-separation (segregación) with a QR code. */
+export type WasteTypingKind = 'recoleccion' | 'segregacion';
+
+export const WASTE_TYPING_KINDS: {
+  id: WasteTypingKind; label: string; detail: string; icon: string;
+}[] = [
+  { id: 'recoleccion', label: 'Recolección general', detail: 'Residuos recogidos en la parada.', icon: '🚛' },
+  { id: 'segregacion', label: 'Segregación', detail: 'Material separado en origen; escanea el QR del vecino.', icon: '♻️' },
+];
 
 export const MATERIAL_TYPES: {
   id: MaterialType; label: string; detail: string; icon: string; color: string;
@@ -47,10 +56,15 @@ export type WasteTypingRow = {
   material: MaterialType;
   kg: number;
   state: MaterialState;
+  tipo_registro: WasteTypingKind;
+  codigo_segregacion: string;
+  evidencia_url: string | null;
   observacion: string;
   created_at: string;
   /** True when the row is still queued in this device and not yet in Supabase. */
   pending?: boolean;
+  /** Local photo that still needs to be uploaded before the row can sync. */
+  evidencia_local?: string | null;
 };
 
 export type NewWasteTyping = {
@@ -59,6 +73,10 @@ export type NewWasteTyping = {
   ruta_id: string;
   sector: string;
   observacion: string;
+  tipo_registro: WasteTypingKind;
+  codigo_segregacion: string;
+  /** Local image URI; it is uploaded to the evidencias bucket during save/sync. */
+  evidencia_local?: string | null;
   items: WasteTypingItem[];
 };
 
@@ -84,7 +102,15 @@ export function stateTone(id: MaterialState): 'green' | 'amber' | 'gray' {
   return MATERIAL_STATES.find((state) => state.id === id)?.tone || 'green';
 }
 
+export function typingKindLabel(id: WasteTypingKind): string {
+  return WASTE_TYPING_KINDS.find((kind) => kind.id === id)?.label || 'Recolección general';
+}
+
 export { formatKg, formatRecordDate };
+
+function normalizeKind(value: unknown): WasteTypingKind {
+  return value === 'segregacion' ? 'segregacion' : 'recoleccion';
+}
 
 function normalizeMaterial(value: unknown): MaterialType {
   return MATERIAL_TYPES.some((type) => type.id === value) ? value as MaterialType : 'otros';
@@ -114,9 +140,17 @@ function normalizeRow(row: Record<string, unknown>, pending = false): WasteTypin
     material: normalizeMaterial(row.material ?? row.tipo_material),
     kg: Number(row.kg ?? row.peso_kg) || 0,
     state: normalizeState(row.state ?? row.estado_material),
+    tipo_registro: normalizeKind(row.tipo_registro ?? row.tipoRegistro),
+    codigo_segregacion: String(row.codigo_segregacion ?? row.codigoSegregacion ?? ''),
+    evidencia_url: typeof (row.evidencia_url ?? row.evidenciaUrl) === 'string' && (row.evidencia_url ?? row.evidenciaUrl)
+      ? String(row.evidencia_url ?? row.evidenciaUrl)
+      : null,
     observacion: String(row.observacion || ''),
     created_at: String(row.created_at || new Date().toISOString()),
     ...(pending ? { pending: true } : {}),
+    ...(typeof row.evidencia_local === 'string' && row.evidencia_local
+      ? { evidencia_local: row.evidencia_local }
+      : {}),
   };
 }
 
@@ -131,6 +165,9 @@ function toRow(row: WasteTypingRow) {
     tipo_material: row.material,
     peso_kg: row.kg,
     estado_material: row.state,
+    tipo_registro: row.tipo_registro,
+    codigo_segregacion: row.codigo_segregacion,
+    evidencia_url: row.evidencia_url,
     observacion: row.observacion,
     created_at: row.created_at,
   };
@@ -173,10 +210,23 @@ export async function pendingWasteTyping(): Promise<WasteTypingRow[]> {
 }
 
 export async function saveWasteTyping(input: NewWasteTyping): Promise<{
-  rows: WasteTypingRow[]; synced: boolean; tipificacionId: string;
+  rows: WasteTypingRow[]; synced: boolean; tipificacionId: string; evidenciaUrl: string | null;
 }> {
   const tipificacionId = localId();
   const createdAt = new Date().toISOString();
+  const codigoSegregacion = input.codigo_segregacion.trim().toUpperCase();
+  const localPhoto = input.tipo_registro === 'segregacion' ? (input.evidencia_local?.trim() || null) : null;
+
+  // Upload the segregation evidence before inserting. If it cannot be uploaded
+  // (offline or missing bucket), the rows stay queued with the local URI and a
+  // later sync retries the upload instead of losing the photo.
+  let evidenciaUrl: string | null = null;
+  let pendingPhoto = localPhoto;
+  if (localPhoto) {
+    evidenciaUrl = await uploadEvidence(localPhoto, input.conductor_id);
+    if (evidenciaUrl) pendingPhoto = null;
+  }
+
   const rows: WasteTypingRow[] = input.items.map((item) => ({
     id: localId(),
     tipificacion_id: tipificacionId,
@@ -187,14 +237,30 @@ export async function saveWasteTyping(input: NewWasteTyping): Promise<{
     material: item.material,
     kg: item.kg,
     state: item.state,
+    tipo_registro: input.tipo_registro,
+    codigo_segregacion: input.tipo_registro === 'segregacion' ? codigoSegregacion : '',
+    evidencia_url: input.tipo_registro === 'segregacion' ? evidenciaUrl : null,
     observacion: input.observacion,
     created_at: createdAt,
     pending: true,
+    ...(pendingPhoto ? { evidencia_local: pendingPhoto } : {}),
   }));
+
+  if (pendingPhoto) {
+    const queued = await readPending();
+    const ids = new Set(rows.map((row) => row.id));
+    await writePending([...rows, ...queued.filter((item) => !ids.has(item.id))]);
+    return { rows, synced: false, tipificacionId, evidenciaUrl };
+  }
 
   const { data, error } = await supabase.from('registros_residuos').insert(rows.map(toRow)).select('*');
   if (!error && data?.length) {
-    return { rows: data.map((row) => normalizeRow(row as Record<string, unknown>)), synced: true, tipificacionId };
+    return {
+      rows: data.map((row) => normalizeRow(row as Record<string, unknown>)),
+      synced: true,
+      tipificacionId,
+      evidenciaUrl,
+    };
   }
 
   // Missing migration, offline device or pending RLS: never lose the field
@@ -202,7 +268,7 @@ export async function saveWasteTyping(input: NewWasteTyping): Promise<{
   const queued = await readPending();
   const ids = new Set(rows.map((row) => row.id));
   await writePending([...rows, ...queued.filter((item) => !ids.has(item.id))]);
-  return { rows, synced: false, tipificacionId };
+  return { rows, synced: false, tipificacionId, evidenciaUrl };
 }
 
 /** Retry local rows. Returns how many were accepted by Supabase. */
@@ -210,13 +276,23 @@ export async function syncPendingWasteTyping(): Promise<number> {
   const queued = await readPending();
   if (!queued.length) return 0;
   const remaining: WasteTypingRow[] = [];
+  const uploaded = new Map<string, string | null>();
   let synced = 0;
   for (const row of queued) {
-    const { error } = await supabase.from('registros_residuos').insert(toRow(row));
+    let next = row;
+    if (row.evidencia_local && !row.evidencia_url) {
+      if (!uploaded.has(row.evidencia_local)) {
+        uploaded.set(row.evidencia_local, await uploadEvidence(row.evidencia_local, row.conductor_id));
+      }
+      const url = uploaded.get(row.evidencia_local) ?? null;
+      if (!url) { remaining.push(row); continue; }
+      next = { ...row, evidencia_url: url, evidencia_local: null };
+    }
+    const { error } = await supabase.from('registros_residuos').insert(toRow(next));
     // 23505 means a previous attempt already reached the server. The unique
     // (tipificacion_id, tipo_material) constraint makes retries idempotent.
     if (!error || error.code === '23505') synced += 1;
-    else remaining.push(row);
+    else remaining.push(next);
   }
   await writePending(remaining);
   return synced;
@@ -228,6 +304,9 @@ export type WasteTypingStop = {
   conductor_nombre: string;
   created_at: string;
   totalKg: number;
+  tipo_registro: WasteTypingKind;
+  codigo_segregacion: string;
+  evidencia_url: string | null;
   items: WasteTypingRow[];
   pending: boolean;
 };
@@ -242,6 +321,8 @@ export function groupWasteTyping(rows: WasteTypingRow[]): WasteTypingStop[] {
       current.totalKg += row.kg;
       if (row.pending) current.pending = true;
       if (row.created_at > current.created_at) current.created_at = row.created_at;
+      if (!current.codigo_segregacion && row.codigo_segregacion) current.codigo_segregacion = row.codigo_segregacion;
+      if (!current.evidencia_url && row.evidencia_url) current.evidencia_url = row.evidencia_url;
     } else {
       map.set(row.tipificacion_id, {
         tipificacion_id: row.tipificacion_id,
@@ -249,6 +330,9 @@ export function groupWasteTyping(rows: WasteTypingRow[]): WasteTypingStop[] {
         conductor_nombre: row.conductor_nombre,
         created_at: row.created_at,
         totalKg: row.kg,
+        tipo_registro: row.tipo_registro,
+        codigo_segregacion: row.codigo_segregacion,
+        evidencia_url: row.evidencia_url,
         items: [row],
         pending: !!row.pending,
       });

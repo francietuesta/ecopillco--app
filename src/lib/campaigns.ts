@@ -11,7 +11,17 @@ import { supabase } from '@/lib/supabase';
  * ------------------------------------------------------------------------- */
 
 export type CampaignType = 'institucional' | 'educativo' | 'comercial';
-export type CampaignFrequency = 'diaria' | 'sesion';
+/**
+ * How often a citizen sees the popup:
+ * - `apertura`: every time the app starts (the recommended default).
+ * - `diaria`: once per local calendar day.
+ * - `intervalo`: every N minutes, configured by the administrator.
+ * - `semanal`: once every 7 days.
+ * - `unica`: one single time per citizen, ever.
+ *
+ * `sesion` is kept as a legacy alias and normalizes to `apertura`.
+ */
+export type CampaignFrequency = 'apertura' | 'diaria' | 'intervalo' | 'semanal' | 'unica';
 export type CampaignStatus = 'activa' | 'programada' | 'vencida' | 'desactivada';
 
 export type Campaign = {
@@ -21,6 +31,8 @@ export type Campaign = {
   type: CampaignType;
   imageUrl: string | null;
   frequency: CampaignFrequency;
+  /** Minutes between displays when `frequency === 'intervalo'`. */
+  intervalMinutes: number;
   /** Local calendar date in YYYY-MM-DD format. */
   startDate: string;
   /** Local calendar date in YYYY-MM-DD format; inclusive. */
@@ -71,9 +83,37 @@ export const CAMPAIGN_FREQUENCIES: {
   label: string;
   hint: string;
 }[] = [
-  { id: 'diaria', label: 'Una vez al día', hint: 'Se muestra una vez cada día calendario.' },
-  { id: 'sesion', label: 'En cada inicio de sesión', hint: 'Se muestra cada vez que la persona abre la app.' },
+  {
+    id: 'apertura',
+    label: 'Cada vez que abre la app',
+    hint: 'Se muestra cada vez que el ciudadano inicia o vuelve a la app. Es la opción recomendada para avisos importantes.',
+  },
+  {
+    id: 'diaria',
+    label: 'Una vez al día',
+    hint: 'Se muestra una sola vez cada día calendario, sin importar cuántas veces abra la app.',
+  },
+  {
+    id: 'intervalo',
+    label: 'Cada cierto tiempo',
+    hint: 'Se muestra cada X minutos mientras la campaña esté vigente. Elige el intervalo debajo.',
+  },
+  {
+    id: 'semanal',
+    label: 'Una vez por semana',
+    hint: 'Se muestra una vez cada 7 días por ciudadano.',
+  },
+  {
+    id: 'unica',
+    label: 'Solo una vez',
+    hint: 'Se muestra una única vez a cada ciudadano y después no vuelve a aparecer.',
+  },
 ];
+
+/** Allowed range for the "every N minutes" frequency. */
+export const CAMPAIGN_INTERVAL_MIN = 1;
+export const CAMPAIGN_INTERVAL_MAX = 10080; // 7 days
+export const CAMPAIGN_INTERVAL_DEFAULT = 60;
 
 const TYPE_META: Record<CampaignType, { label: string; icon: string; tone: 'green' | 'blue' | 'amber'; tint: string; color: string }> = {
   institucional: { label: 'Institucional', icon: '🏛️', tone: 'green', tint: CAMPAIGN_UI.tint, color: CAMPAIGN_UI.primaryDark },
@@ -89,8 +129,29 @@ export function campaignTypeLabel(type: CampaignType): string {
   return campaignTypeMeta(type).label;
 }
 
-export function frequencyLabel(frequency: CampaignFrequency): string {
-  return CAMPAIGN_FREQUENCIES.find((item) => item.id === frequency)?.label ?? 'Una vez al día';
+export function frequencyLabel(frequency: CampaignFrequency, intervalMinutes = CAMPAIGN_INTERVAL_DEFAULT): string {
+  if (frequency === 'intervalo') return `Cada ${formatInterval(intervalMinutes)}`;
+  return CAMPAIGN_FREQUENCIES.find((item) => item.id === frequency)?.label ?? 'Cada vez que abre la app';
+}
+
+/** Human readable interval: "30 min", "2 h", "1 día". */
+export function formatInterval(minutes: number): string {
+  const value = clampIntervalMinutes(minutes);
+  if (value >= 1440 && value % 1440 === 0) {
+    const days = value / 1440;
+    return days === 1 ? '1 día' : `${days} días`;
+  }
+  if (value >= 60 && value % 60 === 0) {
+    const hours = value / 60;
+    return hours === 1 ? '1 hora' : `${hours} horas`;
+  }
+  return `${value} min`;
+}
+
+export function clampIntervalMinutes(value: unknown): number {
+  const numeric = typeof value === 'number' ? value : Number.parseInt(String(value ?? ''), 10);
+  if (!Number.isFinite(numeric)) return CAMPAIGN_INTERVAL_DEFAULT;
+  return Math.min(CAMPAIGN_INTERVAL_MAX, Math.max(CAMPAIGN_INTERVAL_MIN, Math.round(numeric)));
 }
 
 /* --------------------------------- Dates --------------------------------- */
@@ -159,6 +220,12 @@ export function validateCampaignDraft(draft: CampaignDraft): string | null {
   if (content.length > 1200) return 'El contenido no puede superar los 1200 caracteres.';
   if (!CAMPAIGN_TYPES.some((item) => item.id === draft.type)) return 'Selecciona un tipo de campaña válido.';
   if (!CAMPAIGN_FREQUENCIES.some((item) => item.id === draft.frequency)) return 'Selecciona una frecuencia de visualización válida.';
+  if (draft.frequency === 'intervalo') {
+    const minutes = Number(draft.intervalMinutes);
+    if (!Number.isInteger(minutes) || minutes < CAMPAIGN_INTERVAL_MIN || minutes > CAMPAIGN_INTERVAL_MAX) {
+      return `Indica cada cuántos minutos debe mostrarse la campaña (entre ${CAMPAIGN_INTERVAL_MIN} y ${CAMPAIGN_INTERVAL_MAX}).`;
+    }
+  }
   if (!isValidCampaignDate(draft.startDate)) return 'La fecha de inicio debe usar el formato AAAA-MM-DD.';
   if (!isValidCampaignDate(draft.endDate)) return 'La fecha de fin debe usar el formato AAAA-MM-DD.';
   if (draft.endDate < draft.startDate) return 'La fecha de fin debe ser igual o posterior a la fecha de inicio.';
@@ -183,7 +250,8 @@ export function emptyCampaignDraft(): CampaignDraft {
     content: '',
     type: 'institucional',
     imageUrl: null,
-    frequency: 'diaria',
+    frequency: 'apertura',
+    intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
     startDate: campaignDateStamp(),
     endDate: addDaysToStamp(30),
     ctaLabel: '',
@@ -200,6 +268,7 @@ export function draftFromCampaign(campaign: Campaign): CampaignDraft {
     type: campaign.type,
     imageUrl: campaign.imageUrl,
     frequency: campaign.frequency,
+    intervalMinutes: campaign.intervalMinutes,
     startDate: campaign.startDate,
     endDate: campaign.endDate,
     ctaLabel: campaign.ctaLabel,
@@ -228,8 +297,23 @@ function normalizeType(value: unknown): CampaignType {
   return CAMPAIGN_TYPES.some((item) => item.id === value) ? value as CampaignType : 'institucional';
 }
 
+const FREQUENCY_ALIASES: Record<string, CampaignFrequency> = {
+  apertura: 'apertura', sesion: 'apertura', session: 'apertura', cada_sesion: 'apertura',
+  app: 'apertura', inicio: 'apertura', siempre: 'apertura',
+  diaria: 'diaria', dia: 'diaria', daily: 'diaria',
+  intervalo: 'intervalo', interval: 'intervalo', minutos: 'intervalo', cada_minutos: 'intervalo',
+  semanal: 'semanal', weekly: 'semanal', semana: 'semanal',
+  unica: 'unica', una_vez: 'unica', vez: 'unica', once: 'unica',
+};
+
 function normalizeFrequency(value: unknown): CampaignFrequency {
-  return value === 'sesion' || value === 'session' || value === 'cada_sesion' ? 'sesion' : 'diaria';
+  if (typeof value !== 'string') return 'apertura';
+  return FREQUENCY_ALIASES[value.trim().toLowerCase()] ?? 'apertura';
+}
+
+function normalizeInterval(value: unknown): number {
+  if (value === null || value === undefined || value === '') return CAMPAIGN_INTERVAL_DEFAULT;
+  return clampIntervalMinutes(value);
 }
 
 function normalizeDate(value: unknown): string {
@@ -251,6 +335,7 @@ function normalizeCampaign(row: Record<string, unknown>): Campaign {
       ? String(row.imagen_url ?? row.imageUrl)
       : null,
     frequency: normalizeFrequency(row.frecuencia ?? row.frequency),
+    intervalMinutes: normalizeInterval(row.intervalo_minutos ?? row.intervalMinutes ?? row.frequency_minutes),
     startDate: normalizeDate(row.fecha_inicio ?? row.startDate),
     endDate: normalizeDate(row.fecha_fin ?? row.endDate),
     ctaLabel: text(row.boton_texto ?? row.ctaLabel),
@@ -269,6 +354,7 @@ function toRow(campaign: Campaign) {
     tipo: campaign.type,
     imagen_url: campaign.imageUrl,
     frecuencia: campaign.frequency,
+    intervalo_minutos: campaign.intervalMinutes,
     fecha_inicio: campaign.startDate,
     fecha_fin: campaign.endDate,
     boton_texto: campaign.ctaLabel,
@@ -343,7 +429,8 @@ function seedCampaigns(): Campaign[] {
       content: 'Tu municipalidad ahora te acompaña con horarios, reportes y campañas ambientales en un solo lugar. Revisa el cronograma de tu zona y suma tu granito de arena.',
       type: 'institucional',
       imageUrl: null,
-      frequency: 'diaria',
+      frequency: 'apertura',
+      intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(-7),
       endDate: addDaysToStamp(30),
       ctaLabel: 'Ver cronograma',
@@ -358,7 +445,8 @@ function seedCampaigns(): Campaign[] {
       content: 'Aprende a transformar tus residuos orgánicos en abono para tu huerto. Inscripciones abiertas en la oficina de medio ambiente de Pillcomarca.',
       type: 'educativo',
       imageUrl: null,
-      frequency: 'sesion',
+      frequency: 'apertura',
+      intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(5),
       endDate: addDaysToStamp(25),
       ctaLabel: '',
@@ -374,6 +462,7 @@ function seedCampaigns(): Campaign[] {
       type: 'comercial',
       imageUrl: null,
       frequency: 'diaria',
+      intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(-30),
       endDate: addDaysToStamp(-2),
       ctaLabel: '',
@@ -401,12 +490,46 @@ export async function fetchRemoteCampaigns(): Promise<Campaign[] | null> {
 
 export type CampaignSource = 'supabase' | 'local' | 'demo';
 
+/** Demo campaigns that used "once a day" before the frequency options existed. */
+const LEGACY_WELCOME_IDS = new Set([
+  '44444444-4444-4444-8444-444444444401',
+  '44444444-4444-4444-8444-444444444402',
+]);
+const FREQUENCY_MIGRATION_KEY = 'ecopillco:campanas-frecuencia-v2';
+
+/**
+ * One-time migration of devices that cached the demo welcome campaign as
+ * "diaria": it now behaves as "apertura" (shows on every app start), as the
+ * administrator requested. The flag keeps later explicit edits untouched.
+ */
+async function migrateLegacyWelcomeFrequency(): Promise<void> {
+  try {
+    if (await AsyncStorage.getItem(FREQUENCY_MIGRATION_KEY)) return;
+    const cache = await readCampaignList(CACHE_KEY);
+    if (cache) {
+      let changed = false;
+      const next = cache.map((item) => {
+        if (LEGACY_WELCOME_IDS.has(item.id) && item.frequency === 'diaria') {
+          changed = true;
+          return { ...item, frequency: 'apertura' as const };
+        }
+        return item;
+      });
+      if (changed) await writeCampaignList(CACHE_KEY, next);
+    }
+    await AsyncStorage.setItem(FREQUENCY_MIGRATION_KEY, '1');
+  } catch {
+    // Frecuencia no crítica: si falla, se conserva la copia existente.
+  }
+}
+
 /**
  * Supabase is authoritative, with local pending edits over it. When the table
  * does not exist (or the device is offline) the local copy and demo seeds keep
  * the module fully usable.
  */
 export async function loadCampaigns(): Promise<{ campaigns: Campaign[]; source: CampaignSource }> {
+  await migrateLegacyWelcomeFrequency();
   const [remote, cache, pending, hidden] = await Promise.all([
     fetchRemoteCampaigns(),
     readCampaignList(CACHE_KEY),
@@ -448,6 +571,7 @@ export async function saveCampaign(input: CampaignDraft): Promise<{ campaign: Ca
     type: input.type,
     imageUrl: input.imageUrl?.trim() || null,
     frequency: input.frequency,
+    intervalMinutes: normalizeInterval(input.intervalMinutes),
     startDate: input.startDate,
     endDate: input.endDate,
     ctaLabel: input.ctaLabel.trim(),
@@ -519,17 +643,60 @@ function beginCampaignSession(userId: string) {
   sessionCampaigns = new Set();
 }
 
-async function readSeen(userId: string): Promise<Record<string, string>> {
+/**
+ * Starts a new display session (for example after a login) so campaigns with
+ * frequency `apertura` are shown again on the next check.
+ */
+export function resetCampaignSession() {
+  sessionCampaigns = new Set();
+}
+
+/** Last time the citizen saw each campaign, in epoch milliseconds. */
+type SeenMap = Record<string, number>;
+
+function seenTimestamp(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value !== 'string' || !value) return 0;
+  // Older versions stored the local date stamp (YYYY-MM-DD) instead of a time.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])).getTime();
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+async function readSeen(userId: string): Promise<SeenMap> {
   try {
     const raw = await AsyncStorage.getItem(`${SEEN_PREFIX}${userId}`);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const entries = Object.entries(parsed as Record<string, unknown>)
-      .filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+      .map(([id, value]) => [id, seenTimestamp(value)] as const)
+      .filter(([, timestamp]) => timestamp > 0);
     return Object.fromEntries(entries);
   } catch {
     return {};
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Applies the configured frequency rule for one campaign. */
+export function isCampaignDue(
+  campaign: Campaign,
+  lastShown: number | undefined,
+  sessionSeen: Set<string>,
+  now = new Date(),
+): boolean {
+  if (campaign.frequency === 'apertura') return !sessionSeen.has(campaign.id);
+  if (campaign.frequency === 'unica') return !lastShown;
+  if (!lastShown) return true;
+  if (campaign.frequency === 'diaria') {
+    return campaignDateStamp(now) !== campaignDateStamp(new Date(lastShown));
+  }
+  if (campaign.frequency === 'semanal') return now.getTime() - lastShown >= 7 * DAY_MS;
+  return now.getTime() - lastShown >= clampIntervalMinutes(campaign.intervalMinutes) * 60 * 1000;
 }
 
 /** First campaign that the citizen should see, respecting date range and frequency. */
@@ -540,11 +707,7 @@ export async function pickCampaignForUser(userId: string, campaigns: Campaign[])
   const live = sortCampaigns(campaigns.filter((campaign) => isCampaignLive(campaign, today)));
 
   for (const campaign of live) {
-    if (campaign.frequency === 'sesion') {
-      if (!sessionCampaigns.has(campaign.id)) return campaign;
-    } else if (seen[campaign.id] !== today) {
-      return campaign;
-    }
+    if (isCampaignDue(campaign, seen[campaign.id], sessionCampaigns)) return campaign;
   }
   return null;
 }
@@ -552,15 +715,13 @@ export async function pickCampaignForUser(userId: string, campaigns: Campaign[])
 /** Marks the campaign at display time, so closing the app does not repeat it. */
 export async function markCampaignShown(userId: string, campaign: Campaign): Promise<void> {
   beginCampaignSession(userId);
-  if (campaign.frequency === 'sesion') {
+  if (campaign.frequency === 'apertura') {
     sessionCampaigns.add(campaign.id);
     return;
   }
   const seen = await readSeen(userId);
-  seen[campaign.id] = campaignDateStamp();
-  const cutoff = addDaysToStamp(-62);
-  for (const [id, date] of Object.entries(seen)) {
-    if (!date || date < cutoff) delete seen[id];
-  }
-  await AsyncStorage.setItem(`${SEEN_PREFIX}${userId}`, JSON.stringify(seen));
+  seen[campaign.id] = Date.now();
+  // Keep the history bounded; the newest entries win.
+  const entries = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 250);
+  await AsyncStorage.setItem(`${SEEN_PREFIX}${userId}`, JSON.stringify(Object.fromEntries(entries)));
 }

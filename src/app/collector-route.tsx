@@ -98,6 +98,8 @@ export default function CollectorRouteScreen() {
 
     <SectionTitle action={<Badge tone="amber" dot>GPS simulado</Badge>}>Ruta en el mapa</SectionTitle>
     <FleetMap routeId={route.id} reports={reports} />
+    <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
+      onPress={() => router.push('/collector-live-map')} />
 
     <Card>
       <View style={styles.progressRow}>
@@ -158,7 +160,7 @@ export default function CollectorRouteScreen() {
           <Text type="subtitle">Tipificación de Residuos</Text>
         </View>
       </View>
-      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. Registra el peso estimado y el estado de cada uno antes de guardar.</Text>
+      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación puedes escanear el QR del vecino y adjuntar una foto de evidencia.</Text>
       <View style={styles.materialPreview}>
         {MATERIAL_TYPES.map((type) => <View key={type.id} style={[styles.materialChip, { backgroundColor: `${type.color}14` }]} accessibilityLabel={type.label}>
           <Text style={{ color: type.color, fontSize: 21, lineHeight: 26 }}>{type.icon}</Text>

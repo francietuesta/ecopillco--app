@@ -7,11 +7,9 @@ import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
-import { AppButton, AppScreen, Card, EmptyState, Field, Notice, SectionTitle, Chips } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Card, EmptyState, Field, Notice, Chips } from '@/components/ui/app-ui';
 import type { TextStyle } from 'react-native';
 
-import { useRemoteData } from '@/hooks/use-remote-data';
-import { isCoordinate, Coordinate, PILLCO } from '@/lib/georeferencing';
 import type { Report } from '@/lib/models';
 
 export default function AlertResiduosScreen() {
@@ -22,12 +20,13 @@ export default function AlertResiduosScreen() {
   const [volume, setVolume] = useState<string>('');
   const [wasteType, setWasteType] = useState<string>('');
   const [imageUri, setImageUri] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState(false);
   const [alerts, setAlerts] = useState<Report[]>([]);
   const [locating, setLocating] = useState(false);
+  // Sección unificada: el vecino elige entre reportar un punto crítico o recibir ayuda.
+  const [mode, setMode] = useState<'report' | 'help'>('report');
 
   // Cargar alertas del usuario al montar
   useEffect(() => {
@@ -77,10 +76,6 @@ export default function AlertResiduosScreen() {
   };
 
   const pickImage = async (source: 'camera' | 'library') => {
-    if (source === 'camera' && Platform.OS === 'web') {
-      setError('La cámara no está disponible en la versión web. Usa "Elegir de galería".');
-      return;
-    }
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -131,10 +126,16 @@ export default function AlertResiduosScreen() {
       // La foto es opcional: solo se sube si el vecino la adjuntó.
       let photoUrl: string | null = null;
       if (imageUri) {
-        const filePath = `alertas-${profile.id}-${Date.now()}.jpg`;
+        // En web la imagen llega como data/blob URI y en móvil como file://.
+        // Se convierte a Blob para que el archivo se suba como imagen real.
+        const response = await fetch(imageUri);
+        const blob = await response.blob();
+        const mime = blob.type || 'image/jpeg';
+        const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+        const filePath = `alertas-${profile.id}-${Date.now()}.${extension}`;
         const { error: uploadError } = await supabase.storage
           .from('reportes')
-          .upload(filePath, imageUri);
+          .upload(filePath, blob, { contentType: mime, upsert: false });
 
         if (uploadError) throw uploadError;
 
@@ -172,27 +173,56 @@ export default function AlertResiduosScreen() {
   };
 
   return <AppScreen title="Alerta Ciudadana" subtitle="Reportes y ayuda · Pillcomarca">
-    <Card style={styles.helpCard}>
-      <View style={styles.helpHead}>
-        <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text type="subtitle">Centro de ayuda</Text>
-          <Text type="small" themeColor="textSecondary">
-            Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
-          </Text>
-        </View>
+    {/* Sección única: el vecino elige qué quiere hacer */}
+    <Card style={styles.choiceCard}>
+      <View style={{ gap: 3 }}>
+        <Text type="subtitle">¿Qué quieres hacer?</Text>
+        <Text type="small" themeColor="textSecondary">
+          Elige una opción y te mostramos los pasos justo aquí abajo.
+        </Text>
       </View>
-      <View style={styles.helpTopics}>
-        <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
-        <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
-        <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
+      <View style={styles.choiceRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'report' }}
+          onPress={() => setMode('report')}
+          style={[styles.choice, mode === 'report' && styles.choiceActive]}
+        >
+          <View style={[styles.choiceIcon, mode === 'report' && styles.choiceIconActive]}>
+            <Text style={styles.choiceEmoji}>🚨</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text type="smallBold" style={mode === 'report' ? styles.choiceLabelActive : styles.choiceLabel}>
+              Reportar punto crítico
+            </Text>
+            <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
+              Foto, ubicación y tipo de desecho
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'help' }}
+          onPress={() => setMode('help')}
+          style={[styles.choice, mode === 'help' && styles.choiceActive]}
+        >
+          <View style={[styles.choiceIcon, mode === 'help' && styles.choiceIconActive]}>
+            <Text style={styles.choiceEmoji}>💡</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text type="smallBold" style={mode === 'help' ? styles.choiceLabelActive : styles.choiceLabel}>
+              Centro de ayuda
+            </Text>
+            <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
+              Guías, cronograma y solicitudes
+            </Text>
+          </View>
+        </Pressable>
       </View>
-      <AppButton icon="💡" variant="secondary" title="Abrir centro de ayuda"
-        onPress={() => router.push('/help-tutorials')} />
     </Card>
 
-    <SectionTitle>Reportar punto crítico de basura</SectionTitle>
-
+    {mode === 'report' && <>
     {/* Ubicación */}
     <Card>
       <View style={styles.sectionHeader}>
@@ -221,7 +251,6 @@ export default function AlertResiduosScreen() {
           disabled={submitting}
           onPress={() => void locate()}
         />
-        {error && <Notice error>{error}</Notice>}
       </View>
     </Card>
 
@@ -232,7 +261,7 @@ export default function AlertResiduosScreen() {
       </View>
       <View style={styles.imageWrapper}>
         <Text type="small" themeColor="textSecondary" style={styles.photoHint}>
-          Puedes tomar una foto del punto crítico si ayuda a identificarlo. No es obligatoria para enviar la alerta.
+          Adjunta una foto del punto crítico si ayuda a identificarlo. Puedes tomarla en el momento o elegir una de tu galería. No es obligatoria.
         </Text>
         {imageUri ? (
           <View style={styles.previewContainer}>
@@ -243,15 +272,13 @@ export default function AlertResiduosScreen() {
           </View>
         ) : null}
         <View style={styles.photoButtons}>
-          {Platform.OS !== 'web' ? (
-            <AppButton
-              icon="📷"
-              title={imageUri ? 'Cambiar foto' : 'Tomar foto'}
-              variant="secondary"
-              disabled={submitting}
-              onPress={() => void pickImage('camera')}
-            />
-          ) : null}
+          <AppButton
+            icon="📷"
+            title={imageUri ? 'Cambiar foto' : 'Tomar foto'}
+            variant="secondary"
+            disabled={submitting}
+            onPress={() => void pickImage('camera')}
+          />
           <AppButton
             icon="🖼️"
             title={imageUri ? 'Elegir otra' : 'Elegir de galería'}
@@ -336,6 +363,30 @@ export default function AlertResiduosScreen() {
         </Card>
       ))}
     </Card>
+    </>}
+
+    {mode === 'help' && <>
+      <Card style={styles.helpCard}>
+        <View style={styles.helpHead}>
+          <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text type="subtitle">Centro de ayuda</Text>
+            <Text type="small" themeColor="textSecondary">
+              Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
+            </Text>
+          </View>
+        </View>
+        <View style={styles.helpTopics}>
+          <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
+          <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
+          <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
+        </View>
+        <AppButton icon="💡" title="Abrir centro de ayuda"
+          onPress={() => router.push('/help-tutorials')} />
+        <AppButton icon="🚨" variant="secondary" title="Volver al reporte"
+          onPress={() => setMode('report')} />
+      </Card>
+    </>}
   </AppScreen>;
 }
 
@@ -361,7 +412,23 @@ const estadoLabel = (estado: string) => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.background },
-  helpCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
+  choiceCard: { padding: 12, gap: 12 },
+  choiceRow: { gap: 8 },
+  choice: {
+    flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12,
+    borderRadius: 16, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.input,
+  },
+  choiceActive: { borderColor: UI.primary, backgroundColor: UI.tint, borderWidth: 2 },
+  choiceIcon: {
+    width: 42, height: 42, borderRadius: 13, backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border,
+  },
+  choiceIconActive: { backgroundColor: UI.primary, borderColor: UI.primary },
+  choiceEmoji: { fontSize: 20, lineHeight: 26 },
+  choiceLabel: { color: UI.ink },
+  choiceLabelActive: { color: UI.primaryDark },
+  choiceHint: { lineHeight: 17 },
+  helpCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong, padding: 12, gap: 10 },
   helpHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   helpIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   helpEmoji: { fontSize: 22, lineHeight: 28 },

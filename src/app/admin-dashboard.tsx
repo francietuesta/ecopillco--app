@@ -5,6 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat, Chips } from '@/components/ui/app-ui';
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
+import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { type Report, routeStatus } from '@/lib/models';
@@ -36,6 +37,7 @@ const TABS = [
   { label: 'Usuarios y Roles', icon: '👥' },
   { label: 'Reportes', icon: '⚑' },
   { label: 'Registros', icon: '▤' },
+  { label: 'Segregación', icon: '♻️' },
   { label: 'Campañas y Pop-ups', icon: '📣' },
   { label: 'Equipo', icon: '◍' },
 ] as const;
@@ -78,6 +80,11 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Módulo 2 · trabajo de campo',
     title: 'Pesajes e incidencias',
     subtitle: 'Resumen de lo que registran los conductores durante la jornada de recolección.',
+  },
+  Segregación: {
+    badge: 'Módulo 8 · segregación en origen',
+    title: 'Vecinos empadronados',
+    subtitle: 'Agrega, da de baja o quita a los vecinos que separan residuos en casa y reciben un código QR.',
   },
   'Campañas y Pop-ups': {
     badge: 'Publicidad y comunicación',
@@ -490,6 +497,8 @@ export default function AdminDashboardScreen() {
         </> : null}
 
         {tab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
+
+        {tab === 'Segregación' ? <SegregationRegistry /> : null}
 
         {tab === 'Equipo' ? <>
           <Notice>{team.data.demo

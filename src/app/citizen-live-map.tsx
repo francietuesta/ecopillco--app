@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +57,17 @@ export default function CitizenLiveMapScreen() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [cardHeight, setCardHeight] = useState(0);
+  const [cardCollapsed, setCardCollapsed] = useState(false);
+
+  /** Deslizar la tarjeta hacia abajo la minimiza; deslizar el resumen hacia arriba la expande. */
+  const collapsePan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderRelease: (_, gesture) => { if (gesture.dy > 26) setCardCollapsed(true); },
+  }), []);
+  const expandPan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy < -6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderRelease: (_, gesture) => { if (gesture.dy < -26) setCardCollapsed(false); },
+  }), []);
 
   const loadHome = useCallback(() => {
     if (!profile?.id) return () => {};
@@ -165,48 +176,74 @@ export default function CitizenLiveMapScreen() {
     </View>
 
     <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <View style={styles.card} onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}>
-        <View style={styles.cardIcon}><Text style={styles.cardEmoji}>🚛</Text></View>
-        <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{truck ? route.truck : 'Sin camión'}</Text>
-          <View style={styles.connection}>
-            <View style={[styles.connectionDot, { backgroundColor: moving ? UI.primary : UI.muted }]} />
-            <Text style={styles.connectionText}>{connection}</Text>
-          </View>
-        </View>
-        <Text type="small" themeColor="textSecondary" numberOfLines={1}>{route.name} · {route.sector}</Text>
+      <View onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}>
+        {cardCollapsed ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Expandir tarjeta del camión"
+            accessibilityHint="También puedes deslizarla hacia arriba"
+            onPress={() => setCardCollapsed(false)} {...expandPan.panHandlers}
+            style={({ pressed }) => [styles.collapsedCard, pressed && styles.pressed]}>
+            <View style={styles.collapsedIcon}><Text style={styles.cardEmoji}>🚛</Text></View>
+            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+              <Text style={styles.collapsedTitle} numberOfLines={1}>{truck ? route.truck : 'Sin camión'}</Text>
+              <Text style={styles.collapsedMeta} numberOfLines={1}>{connection} · {route.name}</Text>
+            </View>
+            <View style={styles.collapsedExpand}>
+              <Text style={styles.collapsedChevron}>⌃</Text>
+              <Text style={styles.collapsedExpandText}>Ver</Text>
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.card} {...collapsePan.panHandlers}>
+            <View style={styles.cardIcon}><Text style={styles.cardEmoji}>🚛</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Minimizar tarjeta"
+              accessibilityHint="También puedes deslizar la tarjeta hacia abajo" hitSlop={10}
+              onPress={() => setCardCollapsed(true)}
+              style={({ pressed }) => [styles.collapseButton, pressed && styles.pressed]}>
+              <Text style={styles.collapseIcon}>⌄</Text>
+            </Pressable>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{truck ? route.truck : 'Sin camión'}</Text>
+              <View style={styles.connection}>
+                <View style={[styles.connectionDot, { backgroundColor: moving ? UI.primary : UI.muted }]} />
+                <Text style={styles.connectionText}>{connection}</Text>
+              </View>
+            </View>
+            <Text type="small" themeColor="textSecondary" numberOfLines={1}>{route.name} · {route.sector}</Text>
 
-        <Pressable accessibilityRole="button" onPress={openDestination}
-          accessibilityLabel={home ? 'Cambiar mi punto de recolección' : 'Definir mi punto de recolección'}
-          style={({ pressed }) => [styles.destinationRow, pressed && styles.pressed]}>
-          <View style={styles.destinationIcon}><Text style={styles.destinationEmoji}>📍</Text></View>
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={styles.destinationTitle} numberOfLines={1}>{home?.label || 'Definir mi ubicación de recolección'}</Text>
-            <Text style={styles.destinationMeta} numberOfLines={1}>
-              {home && homeInfo
-                ? homeArrival
-                  ? (homeArrival.passed ? `La próxima visita sigue el cronograma · ${homeInfo.truck}` : `Llega en ≈ ${homeArrival.minutes} min · ${homeInfo.truck}`)
-                  : `${homeInfo.name} · ${homeInfo.truck}`
-                : 'Toca aquí para que el camión llegue a tu punto'}
-            </Text>
-          </View>
-          <Text style={styles.destinationAction}>{home ? 'Cambiar' : 'Definir'}</Text>
-        </Pressable>
+            <Pressable accessibilityRole="button" onPress={openDestination}
+              accessibilityLabel={home ? 'Cambiar mi punto de recolección' : 'Definir mi punto de recolección'}
+              style={({ pressed }) => [styles.destinationRow, pressed && styles.pressed]}>
+              <View style={styles.destinationIcon}><Text style={styles.destinationEmoji}>📍</Text></View>
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <Text style={styles.destinationTitle} numberOfLines={1}>{home?.label || 'Definir mi ubicación de recolección'}</Text>
+                <Text style={styles.destinationMeta} numberOfLines={1}>
+                  {home && homeInfo
+                    ? homeArrival
+                      ? (homeArrival.passed ? `La próxima visita sigue el cronograma · ${homeInfo.truck}` : `Llega en ≈ ${homeArrival.minutes} min · ${homeInfo.truck}`)
+                      : `${homeInfo.name} · ${homeInfo.truck}`
+                    : 'Toca aquí para que el camión llegue a tu punto'}
+                </Text>
+              </View>
+              <Text style={styles.destinationAction}>{home ? 'Cambiar' : 'Definir'}</Text>
+            </Pressable>
 
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{moving ? (TRUCK_SPEED_MPS * 3.6).toFixed(1) : '0.0'} km/h</Text>
-            <Text style={styles.statLabel}>Velocidad</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{clock(now)}</Text>
-            <Text style={styles.statLabel}>Última vez</Text>
-          </View>
-        </View>
+            <View style={styles.stats}>
+              <View style={styles.stat}>
+                <Text style={styles.statValue}>{moving ? (TRUCK_SPEED_MPS * 3.6).toFixed(1) : '0.0'} km/h</Text>
+                <Text style={styles.statLabel}>Velocidad</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.stat}>
+                <Text style={styles.statValue}>{clock(now)}</Text>
+                <Text style={styles.statLabel}>Última vez</Text>
+              </View>
+            </View>
 
-        <AppButton title={showRoutes ? 'Ocultar ruta del mapa' : 'Mostrar ruta del mapa'}
-          variant={showRoutes ? 'danger' : 'primary'} onPress={() => setShowRoutes((value) => !value)} />
+            <AppButton title={showRoutes ? 'Ocultar ruta del mapa' : 'Mostrar ruta del mapa'}
+              variant={showRoutes ? 'danger' : 'primary'} onPress={() => setShowRoutes((value) => !value)} />
+            <Text style={styles.collapseHint}>Toca ⌄ o desliza la tarjeta hacia abajo para minimizarla</Text>
+          </View>
+        )}
       </View>
     </View>
 
@@ -330,6 +367,16 @@ const styles = StyleSheet.create({
 
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 16, paddingTop: 30, paddingBottom: 14, gap: 8, borderWidth: 1, borderColor: UI.border, ...cardShadow },
+  collapseButton: { position: 'absolute', top: 10, right: 10, width: 36, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border },
+  collapseIcon: { color: UI.primaryDark, fontSize: 18, lineHeight: 20, fontWeight: '800' },
+  collapseHint: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600', textAlign: 'center', marginTop: -2 },
+  collapsedCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: UI.border, ...cardShadow },
+  collapsedIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center', ...softShadow },
+  collapsedTitle: { color: UI.ink, fontSize: 15, lineHeight: 20, fontWeight: '800', letterSpacing: -0.2 },
+  collapsedMeta: { color: UI.muted, fontSize: 11.5, lineHeight: 16, fontWeight: '600' },
+  collapsedExpand: { flexDirection: 'row', alignItems: 'center', gap: 1, paddingHorizontal: 4 },
+  collapsedChevron: { color: UI.primaryDark, fontSize: 20, lineHeight: 24, fontWeight: '800' },
+  collapsedExpandText: { color: UI.primaryDark, fontSize: 11, lineHeight: 16, fontWeight: '800' },
   cardIcon: { position: 'absolute', top: -25, alignSelf: 'center', width: 50, height: 50, borderRadius: 25, backgroundColor: UI.primary, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', ...softShadow },
   cardEmoji: { fontSize: 22, lineHeight: 28 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

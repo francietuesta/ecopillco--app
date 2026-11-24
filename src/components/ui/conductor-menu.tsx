@@ -16,6 +16,7 @@ export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
   { label: 'Mi perfil', icon: '👤', detail: 'Tus datos y ruta asignada', href: '/conductor-profile' },
   { label: 'Ruta asignada', icon: '🚛', detail: 'Tu recorrido, camión y avance', href: '/collector-route' },
   { label: 'Mapa', icon: '🗺️', detail: 'Camión y sector en tiempo real', href: '/collector-map' },
+  { label: 'Mapa en vivo', icon: '🧭', detail: 'Pantalla completa del recorrido', href: '/collector-live-map' },
   { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo municipal', href: '/notifications' },
   { label: 'Ayuda', icon: '💡', detail: 'Guías y soporte para tu jornada', href: '/help-tutorials' },
   { label: 'Tipificación de residuos', icon: '♻️', detail: 'Clasificación y pesajes', href: '/waste-typing' },

@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe de avance de servicio — 1er entregable — EcoPillco</title>
+<style>
+  @page { size: A4; margin: 17mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; font-size: 10.2pt; line-height: 1.45; color: #1e293b; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2, h3, h4 { color: #0b4ca8; margin: 0 0 6px; line-height: 1.2; }
+  h1 { font-size: 23pt; }
+  h2 { font-size: 15pt; border-bottom: 2px solid #0f62d6; padding-bottom: 4px; margin-top: 18px; }
+  h3 { font-size: 12pt; margin-top: 12px; }
+  p { margin: 0 0 8px; text-align: justify; }
+  ul, ol { margin: 4px 0 9px 18px; padding: 0; }
+  li { margin-bottom: 3px; }
+  strong { color: #0b3f8f; }
+  .muted { color: #64748b; }
+  .small { font-size: 9pt; }
+  .cover { height: 257mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+  .cover-top { border-top: 8px solid #0f62d6; padding-top: 14px; }
+  .cover-logo { width: 78mm; border-radius: 4px; margin: 6px 0 18px; }
+  .cover h1 { font-size: 27pt; letter-spacing: -0.5px; }
+  .cover h2 { border: 0; color: #f28a1e; font-size: 15pt; margin-top: 4px; }
+  .cover .project { font-size: 16pt; font-weight: 700; color: #0b4ca8; margin-top: 18px; }
+  .cover .meta { border-left: 4px solid #f28a1e; padding-left: 12px; margin-top: 22px; font-size: 10.5pt; }
+  .cover .meta div { margin-bottom: 5px; }
+  .cover-bottom { border-top: 1px solid #dfe8f4; padding-top: 10px; font-size: 9pt; color: #64748b; }
+  .page-break { page-break-before: always; }
+  .no-break { page-break-inside: avoid; }
+  .toc { margin-top: 8px; }
+  .toc div { display: flex; justify-content: space-between; border-bottom: 1px dotted #cbd5e1; padding: 5px 0; font-size: 10.5pt; }
+  .toc span:first-child { color: #0b4ca8; font-weight: 600; }
+  .callout { background: #e8f1fe; border-left: 5px solid #0f62d6; border-radius: 4px; padding: 10px 12px; margin: 10px 0; page-break-inside: avoid; }
+  .callout.orange { background: #fef0de; border-left-color: #f28a1e; }
+  .callout.gray { background: #f1f5fa; border-left-color: #64748b; }
+  .grid-two { display: flex; gap: 12px; }
+  .grid-two > div { flex: 1; }
+  .kpi { background: #ffffff; border: 1px solid #dfe8f4; border-radius: 8px; padding: 10px; text-align: center; }
+  .kpi b { display: block; color: #0f62d6; font-size: 17pt; }
+  .kpi span { font-size: 8.5pt; color: #64748b; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.2pt; page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  th { background: #0f62d6; color: #ffffff; text-align: left; padding: 7px 8px; font-weight: 700; }
+  td { border: 1px solid #dfe8f4; padding: 6px 8px; vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #f7faff; }
+  .status-ok { color: #0e7490; font-weight: 700; }
+  .status-mid { color: #b45309; font-weight: 700; }
+  figure { margin: 10px 0 14px; page-break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid #dfe8f4; border-radius: 5px; background: #ffffff; }
+  figure.narrow img { width: 72%; margin: 0 auto; }
+  figure.mid img { width: 88%; margin: 0 auto; }
+  figure.phone img { width: 52%; margin: 0 auto; }
+  .annex-c figure img { width: 52%; margin: 0 auto; }
+  figcaption { font-size: 8.8pt; color: #475569; margin-top: 5px; text-align: center; }
+  figcaption b { color: #0b4ca8; }
+  .figure-note { font-size: 9pt; color: #475569; margin-top: -6px; }
+  .signature { margin-top: 30px; display: flex; justify-content: space-between; gap: 30px; }
+  .signature div { flex: 1; border-top: 1px solid #64748b; padding-top: 6px; text-align: center; font-size: 9pt; color: #475569; }
+  .footer-note { margin-top: 18px; border-top: 1px solid #dfe8f4; padding-top: 8px; font-size: 8.5pt; color: #64748b; }
+  .checklist li { list-style: none; margin-left: -14px; }
+  .checklist li::before { content: '✔ '; color: #0e7490; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ================= PORTADA ================= -->
+<div class="cover">
+  <div class="cover-top">
+    <div class="muted small" style="letter-spacing:1.5px;font-weight:700;color:#0f62d6;">MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</div>
+    <img class="cover-logo" src="../../assets/images/ecopillco-logo.png" alt="Logo EcoPillco">
+    <h1>Informe de avance de servicio</h1>
+    <h2>1er entregable · Servicio de Sistemas</h2>
+    <div class="project">EcoPillco · Plataforma de gestión integral de residuos sólidos</div>
+    <p class="muted" style="max-width:150mm;margin-top:8px;">Avance de construcción de la plataforma híbrida/nativa para la ciudadanía y para el cuerpo operativo y administrativo del distrito.</p>
+  </div>
+  <div>
+    <div class="meta">
+      <div><strong>Informe:</strong> Avance de servicio — 1er entregable</div>
+      <div><strong>Fecha de corte:</strong> 23 de noviembre de 2026</div>
+      <div><strong>Elaborado por:</strong> Equipo de desarrollo del servicio de sistemas</div>
+      <div><strong>Destinatario:</strong> Municipalidad Distrital de Pillcomarca</div>
+      <div><strong>Versión:</strong> 1.0</div>
+    </div>
+    <div class="cover-bottom">
+      Documento de sustento de los trabajos realizados: arquitectura base, georreferenciación, registro operativo en campo, módulos complementarios, identidad visual y despliegue.
+    </div>
+  </div>
+</div>
+
+<!-- ================= ÍNDICE ================= -->
+<h2>Índice</h2>
+<div class="toc">
+  <div><span>1. Resumen ejecutivo</span><span>3</span></div>
+  <div><span>2. Objetivo y alcance del entregable</span><span>3</span></div>
+  <div><span>3. Arquitectura base y doble interfaz</span><span>4</span></div>
+  <div><span>4. Módulo 1: Georreferenciación y seguimiento en vivo</span><span>7</span></div>
+  <div><span>5. Módulo 2: Registro operativo en campo</span><span>11</span></div>
+  <div><span>6. Módulos complementarios implementados</span><span>13</span></div>
+  <div><span>7. Identidad visual, experiencia de uso y despliegue</span><span>17</span></div>
+  <div><span>8. Estado de entregables y verificaciones</span><span>19</span></div>
+  <div><span>9. Seguridad, calidad y arquitectura técnica</span><span>20</span></div>
+  <div><span>10. Conclusiones y próximos pasos</span><span>21</span></div>
+  <div><span>Anexo A. Índice de capturas y evidencia</span><span>22</span></div>
+  <div><span>Anexo B. Comandos de compilación y despliegue</span><span>22</span></div>
+  <div><span>Anexo C. App del Ciudadano</span><span>23</span></div>
+  <div><span>Anexo D. App del Conductor</span><span>40</span></div>
+</div>
+
+<!-- ================= 1 y 2 ================= -->
+<h2 class="page-break">1. Resumen ejecutivo</h2>
+<p>El presente informe documenta el avance del <strong>primer entregable</strong> del servicio de desarrollo de software para la gestión de residuos sólidos del distrito de Pillcomarca. El trabajo se organizó en tres frentes: <strong>arquitectura base y doble interfaz</strong>, <strong>Módulo 1 de georreferenciación y seguimiento en vivo</strong> y <strong>Módulo 2 de registro operativo en campo</strong>. Adicionalmente, se implementaron módulos complementarios que fortalecen la operación municipal y la experiencia ciudadana.</p>
+<p>La plataforma se construyó como una aplicación <strong>híbrida/nativa</strong> con Expo y React Native, publicada tanto para web como para Android, con una única base de código y dos experiencias diferenciadas: una interfaz masiva para la ciudadanía y un entorno interno para conductores, cuadrillas, supervisores y administración municipal. La información se centraliza en Supabase (autenticación, base de datos PostgreSQL, almacenamiento de evidencias y políticas de seguridad por rol).</p>
+<div class="grid-two">
+  <div class="kpi"><b>3</b><span>roles operativos: ciudadano, conductor y administrativo</span></div>
+  <div class="kpi"><b>2</b><span>experiencias: modo masivo ciudadano y modo interno operativo</span></div>
+  <div class="kpi"><b>2</b><span>módulos principales entregados: georreferenciación y registro de campo</span></div>
+  <div class="kpi"><b>7+</b><span>módulos y servicios complementarios implementados</span></div>
+</div>
+<p>Como resultado del avance, la aplicación cuenta con navegación completa, autenticación con verificación en dos pasos para perfiles internos, mapas interactivos, seguimiento simulado de flota, geocercas, reportes ciudadanos georreferenciados, control de pesaje, tipificación de residuos, evidencias fotográficas, notificaciones, campañas, centro de ayuda, panel administrativo de escritorio y una identidad visual renovada.</p>
+
+<h2>2. Objetivo y alcance del entregable</h2>
+<p><strong>Objetivo general:</strong> construir la base tecnológica y funcional de EcoPillco para digitalizar la operación de recolección, el reporte ciudadano y la supervisión municipal, con una plataforma escalable, segura y usable desde teléfonos móviles y computadoras.</p>
+<p><strong>Alcance de este primer entregable:</strong></p>
+<ul>
+  <li>Arquitectura general de la plataforma y doble interfaz (ciudadanía / operación interna).</li>
+  <li>Autenticación, roles, permisos y verificación en dos pasos para perfiles internos.</li>
+  <li>Cartografía interactiva del distrito, rutas, vehículos, geocercas y puntos críticos.</li>
+  <li>Registro operativo en campo: tipificación de residuos, pesaje, incidencias y evidencias.</li>
+  <li>Panel administrativo de escritorio con indicadores, reportes, usuarios, programación y campañas.</li>
+  <li>Identidad visual, íconos, splash, publicación web y APK de previsualización.</li>
+</ul>
+
+<!-- ================= 3 ================= -->
+<h2 class="page-break">3. Arquitectura base y doble interfaz</h2>
+<p>La plataforma se diseñó con una <strong>arquitectura cliente-servidor</strong> en la que el cliente es una aplicación Expo/React Native y el backend es Supabase. Esta combinación permite publicar la misma aplicación en web y Android, reutilizar componentes y mantener una sola lógica de negocio para ambos canales. La aplicación se organiza por rutas y por roles, de modo que cada perfil ve únicamente las pantallas y acciones que le corresponden.</p>
+<h3>3.1 Estructura tecnológica</h3>
+<table>
+  <thead><tr><th style="width:26%">Componente</th><th>Tecnología / implementación</th><th style="width:30%">Función en la plataforma</th></tr></thead>
+  <tbody>
+    <tr><td>Aplicación móvil y web</td><td>Expo SDK 58, React Native 0.88, React 19, TypeScript</td><td>Una sola base de código para Android y web, con componentes nativos y adaptables.</td></tr>
+    <tr><td>Navegación</td><td>Expo Router</td><td>Rutas por archivo, pantallas protegidas por rol y navegación entre módulos.</td></tr>
+    <tr><td>Backend y datos</td><td>Supabase: Auth, PostgreSQL, Storage y RLS</td><td>Cuentas, perfiles, reportes, registros, campañas, avisos, solicitudes y evidencias.</td></tr>
+    <tr><td>Mapas</td><td>Leaflet 1.9.4 dentro de WebView / iframe, teselas Google/OpenStreetMap</td><td>Cartografía interactiva, rutas, geocercas y marcadores de puntos críticos.</td></tr>
+    <tr><td>Compilación y despliegue</td><td>EAS Build, exportación web estática, Dokploy</td><td>APK de Android y publicación de la versión web en el dominio municipal.</td></tr>
+    <tr><td>Almacenamiento local</td><td>AsyncStorage</td><td>Respaldo de sesión, cola de registros sin conexión y preferencias.</td></tr>
+  </tbody>
+</table>
+
+<h3>3.2 Modo masivo: interfaz para la ciudadanía</h3>
+<p>La interfaz ciudadana prioriza la simplicidad: inicio con estado del camión, cronograma, avisos, beneficios, reportes y ayuda. El ciudadano puede definir su domicilio o punto de recolección, consultar la ruta que le corresponde, ver el avance del vehículo en el mapa y enviar alertas georreferenciadas. La navegación se resolvió con una barra inferior y un menú lateral que agrupa los servicios.</p>
+<figure class="narrow">
+  <img src="capturas/00-login-mobile.jpg" alt="Pantalla de acceso de la app ciudadana">
+  <figcaption><b>Figura 1.</b> Acceso de la aplicación ciudadana. Se observa la identidad visual renovada (azul y naranja), el logo de EcoPillco y la selección de acceso como ciudadano o conductor.</figcaption>
+</figure>
+<p class="figure-note">La pantalla de acceso permite iniciar sesión o crear una cuenta. El registro solicita nombre, correo y contraseña, y permite elegir el rol ciudadano o conductor. Los perfiles internos (conductor y administrativo) pasan por un segundo factor de verificación.</p>
+
+<h3>3.3 Modo interno: operación y administración</h3>
+<p>El modo interno está orientado a conductores, cuadrillas, supervisores y personal administrativo. Se accede con credenciales y verificación en dos pasos. El panel administrativo está restringido a computadoras de escritorio, mientras que los conductores utilizan la aplicación móvil para su recorrido, pesajes y registros de campo. Esta separación reduce la exposición de funciones críticas y ordena la experiencia según el rol.</p>
+<figure class="narrow">
+  <img src="capturas/00-login-admin.jpg" alt="Acceso administrativo con verificación en dos pasos">
+  <figcaption><b>Figura 2.</b> Acceso administrativo desde computadora. Además de la contraseña, el sistema envía un código de verificación al correo registrado antes de abrir el panel municipal.</figcaption>
+</figure>
+<p class="figure-note">El acceso administrativo se habilita únicamente en escritorio. La sesión se valida contra Supabase y el rol se consulta en la tabla <em>usuarios</em>; las políticas RLS impiden que un usuario modifique su propio rol o acceda a información fuera de su alcance.</p>
+
+<div class="callout">
+  <strong>Doble interfaz, una sola plataforma.</strong> La misma aplicación resuelve dos públicos con necesidades distintas: una experiencia liviana y guiada para el vecino y una consola de operación con control de flota, reportes, registros, programación y comunicación para el personal municipal.
+</div>
+
+<!-- ================= 4 ================= -->
+<h2 class="page-break">4. Módulo 1: Georreferenciación y seguimiento en vivo</h2>
+<p>El Módulo 1 incorpora la cartografía digital del distrito y la visualización de la operación de recolección. El mapa se construyó con Leaflet y se integra en la aplicación mediante WebView en Android y un iframe en web. Sobre esa base se dibujan rutas, vehículos, geocercas y puntos críticos reportados por la ciudadanía.</p>
+
+<h3>4.1 Cartografía interactiva de Pillcomarca</h3>
+<p>La cartografía toma como centro el distrito de Pillcomarca y permite desplazarse, ampliar y seleccionar puntos. En el mapa se distinguen los camiones, los puntos críticos, los puntos de reciclaje y las geocercas. Los <strong>puntos críticos se identifican con un signo de exclamación dentro de un círculo rojo</strong>, lo que permite reconocerlos de inmediato en el mapa del ciudadano, en el mapa del conductor y en el panel de monitoreo. La capa de mapa puede utilizar teselas de Google Maps o de OpenStreetMap como respaldo, lo que facilita la continuidad del servicio ante cambios de proveedor.</p>
+<figure class="mid">
+  <img src="capturas/02-monitoreo.jpg" alt="Módulo de monitoreo con mapa interactivo">
+  <figcaption><b>Figura 3.</b> Módulo de monitoreo del panel municipal. La tarjeta superior contiene el mapa interactivo y la leyenda de camiones, puntos críticos (señalados con el signo de exclamación en rojo), reciclaje y geocercas; debajo se muestran el modo de pruebas y el estado de la flota.</figcaption>
+</figure>
+<p class="figure-note">La captura se realizó en un entorno de revisión sin acceso a los servidores de teselas; en un dispositivo con Internet el mapa carga las capas completas. El contenedor, la leyenda, los controles y la integración con los datos de la flota quedaron implementados.</p>
+
+<h3>4.2 Registro de vehículos y seguimiento GPS</h3>
+<p>Se registraron tres unidades de demostración (EP-01, EP-02 y EP-03) asociadas a las rutas Verde, Azul y Violeta. Cada unidad tiene una ruta, un horario, un sector y una geocerca. En la maqueta, el movimiento se simula con un avance acelerado ×5; la arquitectura queda preparada para conectar un proveedor GPS real y un canal de baja latencia en una siguiente etapa.</p>
+<figure>
+  <img src="capturas/02b-flota.jpg" alt="Estado de la flota simulada">
+  <figcaption><b>Figura 4.</b> Estado de la flota simulada. Se listan las tres unidades con su ruta, sector, estado (completada), coordenadas y color de identificación. Los botones permiten reiniciar la simulación y probar un desvío de geocerca.</figcaption>
+</figure>
+<p class="figure-note">El panel muestra la posición de cada vehículo y el estado del recorrido. La simulación es local a la sesión, de modo que las pruebas no alteran datos reales ni comparten movimientos entre dispositivos.</p>
+
+<h3>4.3 Control de rutas, horarios y geocercas</h3>
+<p>La programación permite asignar cuadrillas, rutas, días y horarios. El sistema compara la posición del vehículo con el polígono de la geocerca y genera una alerta cuando la unidad sale del sector asignado. Esta lógica se refleja en el panel administrativo y en la vista del conductor.</p>
+<figure>
+  <img src="capturas/03-programacion.jpg" alt="Programación de rutas y cuadrillas">
+  <figcaption><b>Figura 5.</b> Módulo de programación. Permite crear cuadrillas, asignar rutas y horarios, y visualizar la programación por día, semana o listado. La programación alimenta el cronograma ciudadano y la vista del conductor.</figcaption>
+</figure>
+<p class="figure-note">La pantalla incluye indicadores de cuadrillas activas, rutas programadas y zonas cubiertas, además de un selector de día y una vista semanal. En producción, la programación se sincroniza con la tabla de asignaciones y las políticas por rol.</p>
+
+<h3>4.4 Mapeo de puntos críticos y reportes ciudadanos</h3>
+<p>Los reportes enviados por los vecinos se almacenan con coordenadas, descripción, tipo de residuo, volumen, estado y evidencia fotográfica. Los reportes georreferenciados se dibujan como marcadores en el mapa y se listan en el panel administrativo para su validación y despacho. El flujo de estados contempla pendiente, validado, en atención y atendido.</p>
+<p>En todos los mapas de la plataforma, los <strong>puntos críticos se señalan con un signo de exclamación (!) dentro de un círculo rojo</strong>. Este marcador identifica una acumulación reportada, una alerta pendiente o un punto que requiere atención del equipo municipal. El símbolo se mantiene visible tanto en el mapa en vivo del ciudadano como en el mapa de mi ruta del conductor y en el monitoreo del panel administrativo.</p>
+<div class="callout gray">
+  <strong>Leyenda de los mapas.</strong> 🚛 Camión · ❗ Punto crítico · ♻️ Reciclaje · Geocerca (polígono de línea discontinua). Los puntos críticos se representan con el signo de exclamación en rojo.
+</div>
+<figure>
+  <img src="capturas/04-reportes.jpg" alt="Reportes ciudadanos en el panel administrativo">
+  <figcaption><b>Figura 6.</b> Bandeja de reportes ciudadanos. Cada tarjeta muestra la descripción, la fecha, el tipo de residuo, el volumen y el estado. Los botones “Validar” y “Despachar” permiten gestionar la atención de la alerta.</figcaption>
+</figure>
+<p class="figure-note">Los nuevos reportes llegan con estado “pendiente” desde la app. La misma información alimenta los marcadores del mapa y los indicadores del tablero. En la captura se observan datos de demostración porque las tablas del panel aún no se habían migrado al entorno de producción.</p>
+
+<div class="callout orange">
+  <strong>Valor para la gestión municipal:</strong> el módulo convierte los reportes dispersos de los vecinos en una bandeja trazable, con ubicación, evidencia y estado, lo que permite priorizar la atención y medir la respuesta del servicio.
+</div>
+
+<!-- ================= 5 ================= -->
+<h2 class="page-break">5. Módulo 2: Registro operativo en campo</h2>
+<p>El Módulo 2 digitaliza el trabajo diario de los conductores y cuadrillas. Sustituye formatos manuales por formularios guiados que registran el material recolectado, los kilogramos, el sector, las incidencias y la evidencia fotográfica. Los registros se guardan en Supabase y, cuando no hay conexión, quedan en una cola local que se sincroniza automáticamente al recuperar la red.</p>
+
+<h3>5.1 Tipificación de residuos</h3>
+<p>La tipificación permite clasificar los residuos aprovechables en categorías como plástico, papel, cartón, vidrio y metales, además de otros materiales. Para cada material se registra el estado (limpio/seco o mezclado), el peso estimado y las observaciones. La interfaz utiliza colores y tarjetas para facilitar la selección rápida en campo.</p>
+<p>Cuando la tipificación corresponde a <b>segregación en origen</b>, el conductor escanea el código QR de la tarjeta del vecino o lo escribe manualmente, el sistema valida el código contra el padrón de segregación y permite adjuntar una foto o subir una imagen como evidencia. El código, la evidencia y el tipo de registro se guardan junto con la parada y se sincronizan con la cola local cuando no hay conexión.</p>
+<h3>5.2 Control digital de pesaje</h3>
+<p>El control de pesaje guía al conductor en dos pasos: selección del material y confirmación del peso. El sistema valida que el valor sea numérico y consistente, registra el sector y la ruta, y asocia el pesaje al usuario autenticado. Los totales alimentan los indicadores de kilogramos valorizados del panel administrativo.</p>
+<h3>5.3 Evidencia fotográfica e incidencias</h3>
+<p>El conductor puede adjuntar una fotografía del material, del punto de recolección o de una incidencia. También puede reportar obstrucciones viales, rechazo de material o problemas operativos. La foto se almacena en Supabase Storage y el registro queda vinculado al reporte. En la versión ciudadana de Alerta Ciudadana, la foto es opcional y se puede tomar con la cámara o elegir de la galería.</p>
+<figure>
+  <img src="capturas/05-registros.jpg" alt="Resumen de pesajes e incidencias en el panel administrativo">
+  <figcaption><b>Figura 7.</b> Resumen de pesajes e incidencias del Módulo 2. Se muestran los kilogramos recolectados, el número de registros, las incidencias reportadas y la distribución por tipo de material (plástico, papel, cartón y vidrio).</figcaption>
+</figure>
+<p class="figure-note">Los datos de la captura provienen del respaldo de demostración mientras se aplican las migraciones del Módulo 2 en Supabase. La estructura y los cálculos ya están implementados; al activar la base real, el panel mostrará los registros de los conductores en tiempo real.</p>
+
+<h3>5.4 Sincronización y trabajo sin conexión</h3>
+<p>Los registros de campo y la tipificación utilizan una cola local. Si el dispositivo pierde conexión, el formulario no se bloquea: el registro se guarda en el almacenamiento del teléfono y se reintenta de forma automática. Esta decisión es importante para zonas con cobertura intermitente y para evitar la pérdida de información durante la jornada.</p>
+
+<div class="callout">
+  <strong>Resultado del módulo:</strong> el personal operativo cuenta con un flujo único para tipificar, pesar, adjuntar evidencia y reportar incidencias, con trazabilidad por usuario, ruta y sector.
+</div>
+
+<!-- ================= 6 ================= -->
+<h2 class="page-break">6. Módulos complementarios implementados</h2>
+<p>Además de los módulos solicitados en el primer entregable, se implementaron componentes que completan el ecosistema y que resultan necesarios para operar la plataforma en un entorno municipal. Estos avances no estaban detallados en las indicaciones iniciales y se incorporan como valor agregado del servicio.</p>
+
+<h3>6.1 Gestión de usuarios, roles y permisos</h3>
+<p>El sistema distingue tres roles: ciudadano, conductor y administrativo. Cada rol tiene rutas y acciones permitidas. El panel administrativo permite consultar usuarios, cambiar roles, activar o suspender cuentas y revisar el equipo municipal. Las políticas RLS de Supabase refuerzan la seguridad en el servidor, de modo que las restricciones no dependen únicamente de la interfaz.</p>
+<figure>
+  <img src="capturas/06-usuarios.jpg" alt="Gestión de usuarios y roles">
+  <figcaption><b>Figura 8.</b> Gestión de usuarios y roles. Cada tarjeta muestra el nombre, el rol actual, el estado de la cuenta y los controles para asignar un rol o suspender el acceso.</figcaption>
+</figure>
+
+<h3>6.2 Avisos, notificaciones y centro de ayuda</h3>
+<p>Se implementó un módulo de avisos institucionales con lectura por rol y contador de no leídos. El centro de ayuda permite al ciudadano y al conductor enviar solicitudes de soporte, adjuntar una categoría y recibir respuesta del equipo municipal. El panel administrativo incluye una bandeja de solicitudes pendientes.</p>
+<h3>6.3 Campañas y pop-ups informativos</h3>
+<p>El módulo de campañas permite crear mensajes institucionales, educativos o comerciales, definir su vigencia y controlar su frecuencia de aparición (cada vez que se abre la app, una vez al día, cada cierto número de minutos, una vez por semana o una sola vez). Los pop-ups se muestran a los ciudadanos con una imagen, un título y un contenido, y pueden pausarse desde el panel.</p>
+<figure>
+  <img src="capturas/07-campanas.jpg" alt="Módulo de campañas y pop-ups">
+  <figcaption><b>Figura 9.</b> Módulo de campañas y pop-ups. Incluye indicadores de campañas activas, programadas, vencidas o pausadas, filtros por estado y el formulario de creación de una nueva campaña.</figcaption>
+</figure>
+
+<h3>6.4 Tablero de control e indicadores</h3>
+<p>El panel administrativo concentra los indicadores del distrito: kilogramos valorizados, registros operativos, incidencias atendidas y reportes ciudadanos. El tablero permite detectar tendencias, revisar los últimos reportes y actualizar la información sin salir de la pantalla.</p>
+<figure>
+  <img src="capturas/01-dashboard.jpg" alt="Tablero de control del panel municipal">
+  <figcaption><b>Figura 10.</b> Tablero de control con los KPIs del distrito, los últimos reportes y los accesos de gestión. Los indicadores se alimentan de los registros de campo y de los reportes ciudadanos.</figcaption>
+</figure>
+
+<h3>6.5 Equipo municipal y comunicación interna</h3>
+<p>La sección de equipo permite revisar el personal registrado y su rol dentro de la operación. El módulo de avisos masivos complementa la comunicación interna y ciudadana, y el centro de ayuda del panel permite dar seguimiento a las solicitudes recibidas.</p>
+<figure class="mid">
+  <img src="capturas/08-equipo.jpg" alt="Equipo del distrito">
+  <figcaption><b>Figura 11.</b> Equipo del distrito. Se listan los integrantes registrados con su rol y estado, como base para la asignación de cuadrillas y la gestión de permisos.</figcaption>
+</figure>
+
+<h3>6.6 Otros servicios ciudadanos</h3>
+<ul>
+  <li><strong>Cronograma distrital:</strong> consulta de días, turnos y rutas por zona.</li>
+  <li><strong>Novedades y obras:</strong> publicación de noticias, campañas y avances de obras del distrito.</li>
+  <li><strong>Beneficios y promociones:</strong> descuentos y acciones de comercios aliados.</li>
+  <li><strong>Calificación del servicio:</strong> opinión del ciudadano sobre la atención recibida.</li>
+  <li><strong>Política de privacidad:</strong> información sobre el tratamiento de datos personales.</li>
+  <li><strong>Mapa en vivo:</strong> vista dedicada para seguir la unidad asignada al punto de recolección.</li>
+</ul>
+
+<h3>6.7 Inicio de sesión con verificación en dos pasos (2FA)</h3>
+<p>Se implementó el inicio de sesión con doble factor para <strong>administradores y conductores</strong>. El flujo solicita correo y contraseña, valida las credenciales contra Supabase y envía un código de seis dígitos al correo registrado. La sesión no se abre hasta que el código se verifica. En el caso del administrador, además, el panel se habilita únicamente en escritorio y el rol se consulta en la tabla <em>usuarios</em>.</p>
+<figure class="phone">
+  <img src="capturas/40-2fa-admin.jpg" alt="Verificación en dos pasos del administrador">
+  <figcaption><b>Figura 2b.</b> Paso de verificación en dos pasos del administrador. El sistema confirma que el código fue enviado al correo, solicita los seis dígitos y permite verificar el acceso o volver a intentarlo. Sin este paso no se abre el panel municipal.</figcaption>
+</figure>
+<p class="figure-note">Las direcciones mostradas en las capturas de 2FA son de ejemplo para la evidencia; en producción el código se envía al correo registrado de cada usuario.</p>
+<ul>
+  <li><strong>Paso 1:</strong> correo y contraseña del administrador.</li>
+  <li><strong>Paso 2:</strong> código de seis dígitos enviado al correo registrado.</li>
+  <li><strong>Paso 3:</strong> validación del código, verificación del rol y apertura del panel.</li>
+</ul>
+<div class="callout">
+  <strong>Mismo mecanismo para el conductor.</strong> La app del conductor aplica el mismo segundo factor antes de habilitar la ruta, el control de pesaje y el registro operativo. La evidencia se presenta en la Figura 29b del Anexo D.
+</div>
+
+<!-- ================= 7 ================= -->
+<h2 class="page-break">7. Identidad visual, experiencia de uso y despliegue</h2>
+<p>Durante esta iteración se renovó la identidad visual de la aplicación para alinearla con la imagen institucional y con la maqueta de referencia. Se adoptó una paleta azul y naranja, se incorporó el nuevo logo de EcoPillco y se unificaron los íconos, el splash y los elementos de marca.</p>
+<figure>
+  <img src="capturas/09-identidad.jpg" alt="Identidad visual: ícono, splash y logo interno">
+  <figcaption><b>Figura 12.</b> Identidad visual de EcoPillco. A la izquierda, el ícono de la aplicación y de tienda; al centro, el splash sobre fondo azul; a la derecha, el recorte del camión utilizado como logo interno en el login y en las cabeceras.</figcaption>
+</figure>
+<h3>7.1 Cambios de experiencia relevantes</h3>
+<ul>
+  <li><strong>Paleta unificada:</strong> azul principal <span class="muted">#0F62D6</span>, azul profundo <span class="muted">#0B4CA8</span> y naranja de acento <span class="muted">#F28A1E</span>, aplicada a las tres experiencias.</li>
+  <li><strong>Nuevo logo e íconos:</strong> ícono de la app, ícono adaptativo de Android, splash, favicon, imagen para enlaces web y recursos para tiendas.</li>
+  <li><strong>Menú ciudadano simplificado:</strong> se incorporó <strong>Alerta Ciudadana</strong> como entrada única para reportes e información de ayuda, manteniendo <strong>Mi domicilio</strong> como acceso independiente.</li>
+  <li><strong>Foto opcional en Alerta Ciudadana:</strong> el ciudadano puede tomar una foto con la cámara o elegir una de la galería; la alerta se envía aunque no adjunte imagen.</li>
+  <li><strong>Accesibilidad y legibilidad:</strong> se ajustaron contrastes, tamaños de texto y estados de los botones para uso en exteriores y pantallas pequeñas.</li>
+</ul>
+
+<h3>7.2 Publicación y canales de entrega</h3>
+<table>
+  <thead><tr><th style="width:28%">Canal</th><th>Estado</th><th>Observación</th></tr></thead>
+  <tbody>
+    <tr><td>Web municipal</td><td class="status-ok">Publicado</td><td>Exportación estática de Expo desplegada mediante Dokploy. Incluye la interfaz ciudadana, el acceso interno y el panel administrativo.</td></tr>
+    <tr><td>APK Android (preview)</td><td class="status-ok">Generado</td><td>Compilación de previsualización con EAS Build, distribución interna. Incluye la identidad visual y los módulos implementados.</td></tr>
+    <tr><td>Tiendas de aplicaciones</td><td class="status-mid">Pendiente</td><td>Se cuenta con los recursos gráficos (ícono 512, ícono 1024 y splash). Falta completar la ficha y la firma de producción.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 8 ================= -->
+<h2 class="page-break">8. Estado de entregables y verificaciones</h2>
+<table>
+  <thead><tr><th style="width:34%">Entregable / actividad</th><th style="width:18%">Estado</th><th>Evidencia y observación</th></tr></thead>
+  <tbody>
+    <tr><td>Arquitectura base y doble interfaz</td><td class="status-ok">Completado</td><td>Estructura Expo/React Native, rutas protegidas, roles y Supabase. Figuras 1 y 2.</td></tr>
+    <tr><td>Modo masivo ciudadano</td><td class="status-ok">Completado</td><td>Inicio, mapa, cronograma, avisos, promociones, alertas y ayuda. Figuras 1 y 12.</td></tr>
+    <tr><td>Modo interno operativo y administrativo</td><td class="status-ok">Completado</td><td>Acceso con 2FA, panel de escritorio, panel de conductor y roles. Figuras 2, 6 y 8.</td></tr>
+    <tr><td>Cartografía interactiva y puntos críticos</td><td class="status-ok">Completado</td><td>Leaflet, rutas, geocercas, marcadores de puntos críticos con signo de exclamación y reportes georreferenciados. Figuras 3, 4 y 6.</td></tr>
+    <tr><td>Registro de vehículos y seguimiento</td><td class="status-ok">Completado (simulado)</td><td>Tres unidades, rutas y posiciones; simulación ×5. Figura 4.</td></tr>
+    <tr><td>Control de rutas, horarios y geocercas</td><td class="status-ok">Completado</td><td>Programación por día/semana, cuadrillas y alertas de desvío. Figura 5.</td></tr>
+    <tr><td>Tipificación, pesaje y evidencias</td><td class="status-ok">Completado</td><td>Formularios, validaciones, cola offline y resumen administrativo. Figura 7.</td></tr>
+    <tr><td>Módulos complementarios</td><td class="status-ok">Completado</td><td>Usuarios, avisos, ayuda, campañas, KPIs y equipo. Figuras 8 a 11.</td></tr>
+    <tr><td>Identidad visual y recursos de marca</td><td class="status-ok">Completado</td><td>Logo, paleta, splash, íconos, favicon e imagen para enlaces. Figura 12.</td></tr>
+    <tr><td>Despliegue web y APK</td><td class="status-ok">Completado</td><td>Web publicada en Dokploy; APK de previsualización generado en EAS.</td></tr>
+  </tbody>
+</table>
+<div class="callout gray">
+  <strong>Nota de transparencia:</strong> algunas capturas del panel muestran el aviso “Datos de demostración” porque las tablas del panel aún no se habían aplicado en el entorno de producción al momento de la captura. La interfaz y los flujos están terminados; la conexión definitiva se completa al aplicar las migraciones SQL incluidas en el proyecto.
+</div>
+
+<h3>8.1 Verificaciones técnicas realizadas</h3>
+<ul class="checklist">
+  <li>Compilación de TypeScript sin errores (<em>tsc --noEmit</em>).</li>
+  <li>Análisis estático con Expo Lint sin errores (solo advertencias menores preexistentes).</li>
+  <li>Exportación web estática correcta y publicación en Dokploy.</li>
+  <li>Compilación Android de previsualización en EAS Build.</li>
+  <li>Revisión de carga de imágenes locales, íconos y splash en la versión web.</li>
+  <li>Pruebas de navegación por roles y de las rutas protegidas.</li>
+</ul>
+
+<!-- ================= 9 ================= -->
+<h2 class="page-break">9. Seguridad, calidad y arquitectura técnica</h2>
+<h3>9.1 Autenticación y control de acceso</h3>
+<p>La autenticación se apoya en Supabase Auth. Los perfiles internos (conductor y administrativo) requieren un segundo factor mediante un código de seis dígitos enviado al correo. El panel administrativo se abre únicamente en escritorio. Las rutas de la aplicación están protegidas por rol y las consultas a la base de datos están respaldadas por políticas RLS.</p>
+<h3>9.2 Protección de datos y privacidad</h3>
+<p>La aplicación incluye una política de privacidad y recopila únicamente los datos necesarios para la operación: identificación, contacto, ubicación del punto de recolección, reportes y evidencias. Las fotografías se almacenan en un bucket de Supabase con acceso controlado. La información de ubicación se utiliza para asignar la ruta y para georreferenciar los reportes.</p>
+<h3>9.3 Calidad y mantenibilidad</h3>
+<ul>
+  <li>Tipado estricto con TypeScript en toda la aplicación.</li>
+  <li>Componentes reutilizables de interfaz (botones, tarjetas, campos, badges, navegación).</li>
+  <li>Separación entre rutas, componentes, lógica de datos y constantes de diseño.</li>
+  <li>Migraciones SQL versionadas para usuarios, reportes, registros, campañas, avisos y solicitudes.</li>
+  <li>Respaldo local y reintento automático para operaciones sin conexión.</li>
+  <li>Manejo de errores visible para el usuario y registro de fallos de arranque.</li>
+</ul>
+<h3>9.4 Próximas acciones de seguridad recomendadas</h3>
+<ul>
+  <li>Retirar las credenciales de demostración del código antes de la publicación en tiendas.</li>
+  <li>Configurar las claves de producción y las variables de entorno en el hosting.</li>
+  <li>Aplicar todas las migraciones SQL en el entorno definitivo y ejecutar pruebas de RLS con cada rol.</li>
+  <li>Habilitar monitoreo de errores y respaldo periódico de la base de datos.</li>
+</ul>
+
+<!-- ================= 10 ================= -->
+<h2 class="page-break">10. Conclusiones y próximos pasos</h2>
+<p>El primer entregable deja una base funcional y demostrable: la plataforma abre en web y Android, distingue los tres roles, permite autenticarse con doble factor, muestra la operación en un mapa, registra reportes ciudadanos y digitaliza el trabajo de campo. Los módulos complementarios amplían el alcance inicial y permiten imaginar una operación municipal completa, no solo una maqueta.</p>
+<p>El estado actual es adecuado para una <strong>validación funcional con usuarios piloto</strong>: funcionarios municipales, conductores y un grupo reducido de vecinos. Esa validación permitirá ajustar textos, flujos y prioridades antes de la publicación definitiva en las tiendas.</p>
+<h3>Próximos pasos sugeridos</h3>
+<ol>
+  <li>Aplicar las migraciones pendientes en Supabase y sustituir los datos de demostración por datos reales.</li>
+  <li>Integrar el proveedor GPS real y el canal de seguimiento de baja latencia (WebSockets) para reemplazar la simulación.</li>
+  <li>Validar las geocercas y los horarios con el área operativa municipal.</li>
+  <li>Completar la ficha de Google Play y App Store, la firma de producción y las políticas de privacidad definitivas.</li>
+  <li>Capacitar a conductores y personal administrativo en el uso del panel y de los formularios de campo.</li>
+  <li>Definir indicadores de éxito: tiempo de atención de reportes, kilogramos valorizados, cumplimiento de rutas y satisfacción ciudadana.</li>
+</ol>
+<div class="signature">
+  <div>Elaborado por<br><strong>Equipo de desarrollo — Servicio de Sistemas</strong></div>
+  <div>Revisado y aprobado por<br><strong>Municipalidad Distrital de Pillcomarca</strong></div>
+</div>
+<div class="footer-note">Documento de avance del 1er entregable · EcoPillco · 23 de noviembre de 2026.</div>
+
+<!-- ================= ANEXO ================= -->
+<h2 class="page-break">Anexo A. Índice de capturas y evidencia</h2>
+<table>
+  <thead><tr><th style="width:12%">Figura</th><th style="width:40%">Archivo</th><th>Contenido</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>00-login-mobile.jpg</td><td>Acceso ciudadano, identidad visual y selección de rol.</td></tr>
+    <tr><td>2</td><td>00-login-admin.jpg</td><td>Acceso administrativo con verificación en dos pasos.</td></tr>
+    <tr><td>2b</td><td>40-2fa-admin.jpg</td><td>Paso de código 2FA del administrador.</td></tr>
+    <tr><td>3</td><td>02-monitoreo.jpg</td><td>Módulo de monitoreo y contenedor del mapa interactivo.</td></tr>
+    <tr><td>4</td><td>02b-flota.jpg</td><td>Estado de la flota, rutas, coordenadas y geocercas.</td></tr>
+    <tr><td>5</td><td>03-programacion.jpg</td><td>Programación de cuadrillas, rutas, días y horarios.</td></tr>
+    <tr><td>6</td><td>04-reportes.jpg</td><td>Bandeja de reportes ciudadanos y flujo de estados.</td></tr>
+    <tr><td>7</td><td>05-registros.jpg</td><td>Pesajes, incidencias y distribución por material.</td></tr>
+    <tr><td>8</td><td>06-usuarios.jpg</td><td>Usuarios, roles, activación y suspensión de cuentas.</td></tr>
+    <tr><td>9</td><td>07-campanas.jpg</td><td>Campañas y pop-ups informativos, educativos y comerciales.</td></tr>
+    <tr><td>10</td><td>01-dashboard.jpg</td><td>Tablero de control con KPIs y últimos reportes.</td></tr>
+    <tr><td>11</td><td>08-equipo.jpg</td><td>Equipo municipal y roles operativos.</td></tr>
+    <tr><td>12</td><td>09-identidad.jpg</td><td>Ícono, splash y logo interno de EcoPillco.</td></tr>
+    <tr><td>13</td><td>00-login-mobile.jpg</td><td>Acceso de la app ciudadana.</td></tr>
+    <tr><td>14</td><td>13-home.jpg</td><td>Inicio del ciudadano: camión, llegada y accesos rápidos.</td></tr>
+    <tr><td>15</td><td>14-menu.jpg</td><td>Menú del ciudadano con Alerta Ciudadana y Mi domicilio.</td></tr>
+    <tr><td>16</td><td>15-alerta.jpg</td><td>Alerta Ciudadana: reporte y centro de ayuda.</td></tr>
+    <tr><td>17</td><td>15b-alerta-foto.jpg</td><td>Detalle de la foto opcional en Alerta Ciudadana.</td></tr>
+    <tr><td>18</td><td>16-domicilio.jpg</td><td>Mi domicilio: punto de recolección y mapa.</td></tr>
+    <tr><td>19</td><td>17-mapa-vivo.jpg</td><td>Mapa en vivo del ciudadano.</td></tr>
+    <tr><td>20</td><td>30-novedades.jpg</td><td>Novedades, campañas y avisos del distrito.</td></tr>
+    <tr><td>21</td><td>31-avisos-ciudadano.jpg</td><td>Bandeja de avisos del ciudadano.</td></tr>
+    <tr><td>22</td><td>32-beneficios.jpg</td><td>Beneficios y promociones de comercios aliados.</td></tr>
+    <tr><td>23</td><td>33-cronograma.jpg</td><td>Cronograma distrital por zona, día y servicio.</td></tr>
+    <tr><td>24</td><td>34-obras.jpg</td><td>Obras municipales del distrito.</td></tr>
+    <tr><td>25</td><td>35-calificacion.jpg</td><td>Calificación del servicio por el ciudadano.</td></tr>
+    <tr><td>26</td><td>36-ayuda-ciudadano.jpg</td><td>Centro de ayuda y solicitudes del ciudadano.</td></tr>
+    <tr><td>27</td><td>37-servicios.jpg</td><td>Servicios del portal ciudadano.</td></tr>
+    <tr><td>28</td><td>38-privacidad.jpg</td><td>Política de privacidad compartida.</td></tr>
+    <tr><td>29</td><td>22-menu-conductor.jpg</td><td>Menú del conductor.</td></tr>
+    <tr><td>29b</td><td>41-2fa-conductor.jpg</td><td>Paso de código 2FA del conductor.</td></tr>
+    <tr><td>30</td><td>18-recorrido.jpg</td><td>Mi recorrido: ruta y tarea asignada.</td></tr>
+    <tr><td>31</td><td>19-pesaje.jpg</td><td>Avance y control de pesaje.</td></tr>
+    <tr><td>32</td><td>23-mapa-conductor.jpg</td><td>Mapa de mi ruta, camión y geocerca.</td></tr>
+    <tr><td>33</td><td>26-registro-operativo.jpg</td><td>Registro operativo en campo.</td></tr>
+    <tr><td>34</td><td>27-pesaje-form.jpg</td><td>Formulario de control de pesaje.</td></tr>
+    <tr><td>35</td><td>20-tipificacion.jpg</td><td>Tipificación de residuos por material.</td></tr>
+    <tr><td>36</td><td>24-avisos.jpg</td><td>Avisos del conductor.</td></tr>
+    <tr><td>37</td><td>25-ayuda.jpg</td><td>Centro de ayuda del conductor.</td></tr>
+    <tr><td>38</td><td>21-perfil.jpg</td><td>Perfil del conductor.</td></tr>
+    <tr><td>39</td><td>38-privacidad.jpg</td><td>Política de privacidad para el conductor.</td></tr>
+  </tbody>
+</table>
+<h3>Anexo B. Comandos de compilación y despliegue</h3>
+<table>
+  <thead><tr><th style="width:32%">Acción</th><th>Comando / referencia</th></tr></thead>
+  <tbody>
+    <tr><td>Desarrollo local</td><td><code>npx expo start</code></td></tr>
+    <tr><td>Verificación de tipos</td><td><code>npx tsc --noEmit</code></td></tr>
+    <tr><td>Análisis estático</td><td><code>npx expo lint</code></td></tr>
+    <tr><td>Exportación web</td><td><code>npm run build</code> (Expo export --platform web)</td></tr>
+    <tr><td>APK Android</td><td><code>npx eas-cli build --platform android --profile preview</code></td></tr>
+    <tr><td>Servidor de la versión web</td><td><code>npm start</code> (Express sobre <code>dist/</code>)</td></tr>
+    <tr><td>Publicación web</td><td>Dokploy, despliegue desde el repositorio del proyecto.</td></tr>
+  </tbody>
+</table>
+<p class="small muted">Las capturas incluidas en este informe fueron tomadas de la versión web del sistema. La aplicación Android comparte la misma lógica, componentes y flujo de navegación; los cambios visuales y funcionales se reflejan en el APK de previsualización generado con EAS.</p>
+
+<!-- ================= ANEXO C ================= -->
+<h2 class="page-break">Anexo C. App del Ciudadano</h2>
+<section class="annex-c">
+<p>Este anexo reúne todas las pantallas de la aplicación del ciudadano en el orden en que el vecino las utiliza: acceso, inicio, menú, alertas, domicilio, mapa y servicios del distrito. Cada captura se acompaña de una explicación de su función dentro de la plataforma.</p>
+
+<h3>C.1 Acceso e inicio</h3>
+<figure>
+  <img src="capturas/00-login-mobile.jpg" alt="Acceso de la app ciudadana">
+  <figcaption><b>Figura 13.</b> Acceso de la aplicación ciudadana. Permite iniciar sesión o crear una cuenta, elegir el rol ciudadano o conductor y acceder a la política de privacidad. Los perfiles internos requieren un segundo factor de verificación.</figcaption>
+</figure>
+<p class="figure-note">El acceso diferencia desde el inicio los dos públicos de la plataforma. El ciudadano entra con su correo y contraseña; el conductor y el administrador pasan además por un código de verificación enviado al correo.</p>
+
+<figure>
+  <img src="capturas/13-home.jpg" alt="Inicio de la app ciudadana">
+  <figcaption><b>Figura 14.</b> Inicio del ciudadano. Muestra el saludo personalizado, la ruta y el camión asignados, el tiempo estimado de llegada, la distancia al punto de recolección y los accesos a cronograma, avisos, ayuda, reportes, obras y calificación.</figcaption>
+</figure>
+<p class="figure-note">El inicio concentra la información operativa del día. El ciudadano puede definir su punto de recolección, consultar el estado del camión y abrir los servicios sin navegar por varias pantallas.</p>
+
+<figure>
+  <img src="capturas/14-menu.jpg" alt="Menú del ciudadano">
+  <figcaption><b>Figura 15.</b> Menú desplegable del ciudadano. Incluye Inicio, Novedades, Avisos, Beneficios, Alerta Ciudadana, Mi domicilio, Mapa en vivo, Cronograma distrital y Política de privacidad, además del perfil y el cierre de sesión.</figcaption>
+</figure>
+<p class="figure-note"><strong>Alerta Ciudadana</strong> concentra el reporte de puntos críticos, el historial y el centro de ayuda. <strong>Mi domicilio</strong> se mantiene como acceso independiente para el punto de recolección y el mapa.</p>
+
+<h3>C.2 Alertas, domicilio y mapa</h3>
+<figure>
+  <img src="capturas/15-alerta.jpg" alt="Alerta Ciudadana">
+  <figcaption><b>Figura 16.</b> Alerta Ciudadana. El ciudadano accede al centro de ayuda, registra la ubicación del incidente, describe el punto crítico, indica el tipo y volumen del residuo y adjunta una foto si lo considera necesario.</figcaption>
+</figure>
+<p class="figure-note">El formulario valida la ubicación, la descripción, el tipo de desecho y el volumen. La alerta se envía igual aunque no se adjunte una imagen; el reporte queda con estado “pendiente” para el equipo municipal.</p>
+
+<figure>
+  <img src="capturas/15b-alerta-foto.jpg" alt="Foto opcional en Alerta Ciudadana">
+  <figcaption><b>Figura 17.</b> Detalle de la foto de referencia opcional. El texto indica que la imagen no es obligatoria y el botón permite elegir una fotografía de la galería; en Android se habilita además la cámara para tomar la foto en el momento.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/16-domicilio.jpg" alt="Mi domicilio">
+  <figcaption><b>Figura 18.</b> Mi domicilio. Permite escribir una dirección o referencia, marcar el punto de recolección sobre el mapa, usar la ubicación actual y guardar el punto para asociarlo a la ruta y al horario del camión.</figcaption>
+</figure>
+<p class="figure-note">La pantalla combina el formulario de domicilio con el mapa real del distrito. Los marcadores muestran camiones, puntos críticos (señalados con el signo de exclamación en rojo), puntos de reciclaje y geocercas.</p>
+
+<figure>
+  <img src="capturas/17-mapa-vivo.jpg" alt="Mapa en vivo del ciudadano">
+  <figcaption><b>Figura 19.</b> Mapa en vivo. Vista dedicada para seguir la unidad asignada, consultar la ruta, los puntos críticos y las geocercas. Los puntos críticos se identifican con el signo de exclamación en rojo. Incluye controles de mapa, satélite, recentrado e información de la unidad.</figcaption>
+</figure>
+
+<h3>C.3 Servicios ciudadanos</h3>
+<figure>
+  <img src="capturas/30-novedades.jpg" alt="Novedades del distrito">
+  <figcaption><b>Figura 20.</b> Novedades. Publica noticias, campañas y avisos de la municipalidad, con filtros por categoría y tarjetas informativas con fecha y descripción.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/31-avisos-ciudadano.jpg" alt="Avisos del ciudadano">
+  <figcaption><b>Figura 21.</b> Avisos del distrito. Bandeja de notificaciones enviadas por la municipalidad. En la captura se muestra el estado vacío porque el entorno de demostración no tiene avisos cargados; la pantalla incluye el botón para actualizar.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/32-beneficios.jpg" alt="Beneficios y promociones">
+  <figcaption><b>Figura 22.</b> Beneficios y promociones. Permite buscar comercios, filtrar por distrito y categoría, y consultar descuentos o acciones de comercios aliados.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/33-cronograma.jpg" alt="Cronograma distrital">
+  <figcaption><b>Figura 23.</b> Cronograma distrital. Filtra por zona, día de la semana y tipo de servicio, y muestra los días y horarios de paso de cada ruta con la unidad asignada.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/34-obras.jpg" alt="Obras municipales">
+  <figcaption><b>Figura 24.</b> Obras municipales. Informa los proyectos y trabajos del distrito, con categoría, ubicación, descripción y fecha de avance.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/35-calificacion.jpg" alt="Calificación del servicio">
+  <figcaption><b>Figura 25.</b> Calificación del servicio. El ciudadano valora la recolección con estrellas y puede dejar un comentario opcional antes de enviar su opinión.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/36-ayuda-ciudadano.jpg" alt="Centro de ayuda del ciudadano">
+  <figcaption><b>Figura 26.</b> Centro de ayuda del ciudadano. Permite escribir una solicitud al municipio, elegir la categoría, dejar un contacto y revisar las guías paso a paso de la aplicación.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/37-servicios.jpg" alt="Servicios del ciudadano">
+  <figcaption><b>Figura 27.</b> Servicios. Concentra los accesos a mapa en vivo, cronograma, avisos, ayuda, reportes, obras y calificación en una sola cuadrícula.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/38-privacidad.jpg" alt="Política de privacidad">
+  <figcaption><b>Figura 28.</b> Política de privacidad. Informa sobre el tratamiento de datos personales, la ubicación, las fotografías y los derechos del ciudadano. Es una pantalla compartida por todos los roles.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Conclusión de la app del ciudadano:</strong> la experiencia reúne consulta, reporte y participación. El vecino puede conocer el estado del servicio, definir su punto de recolección, enviar alertas con evidencia opcional, consultar el cronograma y acceder a los servicios municipales desde un menú único y claro.
+</div>
+</section>
+
+<!-- ================= ANEXO D ================= -->
+<h2 class="page-break">Anexo D. App del Conductor</h2>
+<section class="annex-c">
+<p>Este anexo reúne todas las pantallas de la aplicación del conductor. La interfaz está orientada a la jornada operativa: recorrido asignado, geocerca, mapa, control de pesaje, tipificación, registro de campo, avisos, ayuda y perfil. Cada pantalla se explica con la acción que realiza el conductor.</p>
+
+<h3>D.1 Menú y navegación</h3>
+<figure>
+  <img src="capturas/22-menu-conductor.jpg" alt="Menú del conductor">
+  <figcaption><b>Figura 29.</b> Menú del conductor. Incluye Mi perfil, Ruta asignada, Mapa, Avisos, Ayuda, Tipificación de residuos, Registro operativo, Política de privacidad y Cierre de sesión.</figcaption>
+</figure>
+<p class="figure-note">El menú agrupa toda la operación en una sola pantalla y muestra el nombre y el rol del conductor. Cada opción conduce a un módulo específico de la jornada.</p>
+
+<p><strong>Inicio de sesión 2FA del conductor.</strong> Antes de abrir la jornada, el conductor ingresa su correo y contraseña y recibe un código de seis dígitos en el correo registrado. El sistema valida el código y solo entonces carga la ruta asignada y los módulos de campo.</p>
+<figure>
+  <img src="capturas/41-2fa-conductor.jpg" alt="Verificación en dos pasos del conductor">
+  <figcaption><b>Figura 29b.</b> Verificación en dos pasos del conductor. El acceso solicita el código enviado al correo antes de habilitar la ruta, el pesaje y el registro operativo.</figcaption>
+</figure>
+<p class="figure-note">Las direcciones mostradas en las capturas de 2FA son de ejemplo para la evidencia; en producción el código se envía al correo registrado de cada usuario.</p>
+
+<h3>D.2 Jornada y recorrido</h3>
+<figure>
+  <img src="capturas/18-recorrido.jpg" alt="Mi recorrido del conductor">
+  <figcaption><b>Figura 30.</b> Mi recorrido. Muestra la ruta asignada, el sector, el horario, el vehículo, la cuadrilla, la programación semanal y los accesos a avisos y ayuda.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/19-pesaje.jpg" alt="Avance y control de pesaje">
+  <figcaption><b>Figura 31.</b> Avance del recorrido y control de pesaje. Muestra el porcentaje de avance, la ubicación del camión, los controles de inicio y fin, y el acceso al control de pesaje con los kilogramos y sectores del día.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/23-mapa-conductor.jpg" alt="Mapa de mi ruta">
+  <figcaption><b>Figura 32.</b> Mapa de mi ruta. Presenta la ruta asignada, el avance, el estado de la geocerca y el mapa interactivo con el camión, los puntos críticos (signo de exclamación en rojo), los puntos de reciclaje y la geocerca.</figcaption>
+</figure>
+<p class="figure-note">El conductor puede abrir el mapa en pantalla completa desde el botón “Ver mapa en pantalla completa” de Mi recorrido o desde la opción <strong>Mapa en vivo</strong> del menú. La vista completa incluye mapa/satélite, recentrado, información de la ruta y la tarjeta del camión.</p>
+
+<h3>D.3 Registro operativo</h3>
+<figure>
+  <img src="capturas/26-registro-operativo.jpg" alt="Registro operativo en campo">
+  <figcaption><b>Figura 33.</b> Registro operativo en campo. El conductor tipifica el material, confirma el sector, ingresa el peso recolectado, selecciona el estado o incidencia de la jornada y agrega una observación y evidencia fotográfica.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/27-pesaje-form.jpg" alt="Formulario de control de pesaje">
+  <figcaption><b>Figura 34.</b> Formulario de control de pesaje. Permite elegir el sector, la ruta asignada y el peso total recolectado. El formulario valida los datos antes de registrar el pesaje y lo asocia a la jornada del conductor.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/20-tipificacion.jpg" alt="Tipificación de residuos">
+  <figcaption><b>Figura 35.</b> Tipificación de residuos. El conductor selecciona uno o varios materiales (plástico, papel, cartón, vidrio, metales u otros), el sistema calcula el resumen y guarda una fila por material en Supabase.</figcaption>
+</figure>
+
+<h3>D.4 Comunicación y cuenta</h3>
+<figure>
+  <img src="capturas/24-avisos.jpg" alt="Avisos del conductor">
+  <figcaption><b>Figura 36.</b> Avisos del conductor. Bandeja de mensajes del equipo municipal y del centro de ayuda. El conductor puede actualizar la lista y revisar las indicaciones de su jornada.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/25-ayuda.jpg" alt="Centro de ayuda del conductor">
+  <figcaption><b>Figura 37.</b> Centro de ayuda del conductor. Incluye el formulario de solicitud al municipio, las solicitudes propias y las guías operativas para recorrido, pesaje e incidencias.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/21-perfil.jpg" alt="Perfil del conductor">
+  <figcaption><b>Figura 38.</b> Perfil del conductor. Resume la cuenta, la ruta asignada, el estado de la jornada, los indicadores operativos y las opciones de seguridad y cierre de sesión.</figcaption>
+</figure>
+
+<figure>
+  <img src="capturas/38-privacidad.jpg" alt="Política de privacidad">
+  <figcaption><b>Figura 39.</b> Política de privacidad. Pantalla compartida con el ciudadano; informa el tratamiento de datos personales y las condiciones de uso de la ubicación y las evidencias fotográficas.</figcaption>
+</figure>
+
+<div class="callout">
+  <strong>Conclusión de la app del conductor:</strong> la experiencia está diseñada para trabajar en campo con pocos toques. El conductor consulta su ruta, ve el mapa y la geocerca, registra pesajes y tipificaciones, reporta incidencias, revisa avisos y administra su perfil desde el mismo entorno.
+</div>
+</section>
+
+</body>
+</html>

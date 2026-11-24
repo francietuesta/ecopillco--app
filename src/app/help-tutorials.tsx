@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat,
@@ -9,7 +10,7 @@ import { useSession } from '@/lib/session';
 import {
   DEMO_SUPPORT_REQUESTS, SUPPORT_CATEGORIES, createSupportRequest,
   formatRequestDate, loadMySupportRequests, loadSupportRequests, supportCategory, supportStatus,
-  updateSupportRequest, type SupportCategory, type SupportRequest, type SupportStatus,
+  updateSupportRequest, uploadSupportPhoto, type SupportCategory, type SupportRequest, type SupportStatus,
 } from '@/lib/support-requests';
 
 /**
@@ -99,6 +100,19 @@ const OPERATIVE_GUIDES: Guide[] = [
     ],
   },
   {
+    id: 'segregacion',
+    title: 'Registrar una segregación con QR',
+    description: 'Asocia el material separado en origen al código del vecino y adjunta una foto.',
+    icon: '📷',
+    color: '#0F62D6',
+    steps: [
+      'En Tipificación elige el tipo «Segregación».',
+      'Escanea el QR de la tarjeta del vecino o escribe el código ECO-SEG-0000.',
+      'Toma una foto o sube una imagen como evidencia (opcional).',
+      'Completa los materiales y guarda: el código y la foto quedan en el registro.',
+    ],
+  },
+  {
     id: 'incidencias',
     title: 'Reportar incidencias y evidencias',
     description: 'Documenta obstrucciones, rechazos de material o problemas operativos.',
@@ -140,6 +154,8 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
   const [categoria, setCategoria] = useState<SupportCategory>('recoleccion');
   const [mensaje, setMensaje] = useState('');
   const [contacto, setContacto] = useState('');
+  const [imagen, setImagen] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
@@ -157,6 +173,36 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
     return () => { active = false; };
   }, [profile?.id, version]);
 
+  const pickImage = async (source: 'camera' | 'library') => {
+    if (picking || sending) return;
+    setPicking(true);
+    setError('');
+    try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) throw new Error('Permite el acceso a la cámara para tomar la foto.');
+        const result = await ImagePicker.launchCameraAsync({
+          quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
+        });
+        if (!result.canceled && result.assets?.[0]) setImagen(result.assets[0].uri);
+      } else {
+        // En web el navegador abre su propio selector; no hace falta pedir permiso.
+        if (Platform.OS !== 'web') {
+          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!permission.granted) throw new Error('Permite el acceso a tus fotos para adjuntar la imagen.');
+        }
+        const result = await ImagePicker.launchImageLibraryAsync({
+          quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
+        });
+        if (!result.canceled && result.assets?.[0]) setImagen(result.assets[0].uri);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos abrir la cámara o la galería.');
+    } finally {
+      setPicking(false);
+    }
+  };
+
   const send = async () => {
     setFeedback('');
     setError('');
@@ -165,19 +211,27 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       return;
     }
     setSending(true);
+    // La foto es opcional: si falla la subida, la solicitud se envía igual.
+    const imagenUrl = imagen ? await uploadSupportPhoto(imagen, profile?.id) : null;
     const result = await createSupportRequest({
       usuarioId: profile?.id ?? null,
       nombre: profile?.name || 'Vecino',
       contacto,
       categoria,
       mensaje,
+      imagenUrl,
+      imagenLocal: imagen,
     });
     setSending(false);
     setMensaje('');
     setContacto('');
-    setFeedback(result.synced
+    setImagen(null);
+    const photoWarning = imagen && !imagenUrl
+      ? ' La foto no se pudo subir al panel; quedó guardada en tu dispositivo.'
+      : '';
+    setFeedback((result.synced
       ? 'Solicitud enviada. El equipo municipal la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
-      : 'Solicitud guardada en este dispositivo. El equipo municipal la verá en el panel cuando se sincronice la conexión.');
+      : 'Solicitud guardada en este dispositivo. El equipo municipal la verá en el panel cuando se sincronice la conexión.') + photoWarning);
     setVersion((value) => value + 1);
   };
 
@@ -215,8 +269,28 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       <Field label="Teléfono o correo para responderte (opcional)" icon="📞" value={contacto}
         onChangeText={setContacto} placeholder="Ej. 987 654 321" maxLength={120} />
 
+      <View style={styles.photoGroup}>
+        <Text type="smallBold" style={styles.formLabel}>Foto de referencia (opcional)</Text>
+        <Text type="small" themeColor="textSecondary">
+          Toma una foto desde la app o sube una imagen de tu galería: residuos acumulados, evidencia de la ruta o el problema que reportas.
+        </Text>
+        {imagen ? <View style={styles.photoPreviewBox}>
+          <Image source={{ uri: imagen }} style={styles.photoPreview} accessibilityLabel="Foto adjunta a la solicitud" />
+          <Pressable accessibilityRole="button" accessibilityLabel="Quitar foto adjunta" hitSlop={8}
+            disabled={sending} onPress={() => setImagen(null)}>
+            <Text type="smallBold" style={styles.photoRemove}>Quitar foto</Text>
+          </Pressable>
+        </View> : null}
+        <View style={styles.photoButtons}>
+          <AppButton compact icon="📷" variant="secondary" title={imagen ? 'Cambiar foto' : 'Tomar foto'}
+            loading={picking} disabled={sending} onPress={() => void pickImage('camera')} />
+          <AppButton compact icon="🖼️" variant="outline" title={imagen ? 'Elegir otra' : 'Subir foto'}
+            disabled={picking || sending} onPress={() => void pickImage('library')} />
+        </View>
+      </View>
+
       <AppButton title={sending ? 'Enviando…' : 'Enviar al equipo municipal'} icon="📨"
-        loading={sending} disabled={sending || mensaje.trim().length < 10} onPress={() => void send()} />
+        loading={sending} disabled={sending || picking || mensaje.trim().length < 10} onPress={() => void send()} />
     </Card>
 
     <SectionTitle action={<Badge tone="gray">{mine.length}</Badge>}>Mis solicitudes</SectionTitle>
@@ -246,6 +320,8 @@ function RequestSummary({ request }: { request: SupportRequest }) {
       <Badge tone={status.tone}>{status.label}</Badge>
     </View>
     <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
+    {request.imagen_url ? <Image source={{ uri: request.imagen_url }} style={styles.attachment}
+      accessibilityLabel="Foto adjunta a la solicitud" /> : null}
     {request.respuesta ? <View style={styles.replyBox}>
       <Text type="smallBold" style={styles.replyTitle}>Respuesta de la municipalidad</Text>
       <Text type="small" style={styles.replyText}>{request.respuesta}</Text>
@@ -300,6 +376,12 @@ function AdminRequestCard({ request, onPatch }: {
     {request.contacto ? <Text type="small" themeColor="textSecondary" style={styles.contact}>📞 {request.contacto}</Text> : null}
 
     <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
+
+    {request.imagen_url ? <View style={styles.adminPhotoBox}>
+      <Image source={{ uri: request.imagen_url }} style={styles.attachment}
+        accessibilityLabel="Foto adjunta por el vecino" />
+      <Text type="small" themeColor="textSecondary" style={styles.photoCaption}>Foto adjunta por el vecino</Text>
+    </View> : null}
 
     {request.respuesta ? <View style={styles.replyBox}>
       <Text type="smallBold" style={styles.replyTitle}>Respuesta enviada</Text>
@@ -401,6 +483,14 @@ const styles = StyleSheet.create({
   formCard: { gap: 14 },
   formGroup: { gap: 8 },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
+  photoGroup: { gap: 8 },
+  photoPreviewBox: { alignItems: 'flex-start', gap: 6 },
+  photoPreview: { width: 148, height: 148, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  photoRemove: { color: UI.danger },
+  photoButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  attachment: { width: '100%', maxWidth: 360, aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  adminPhotoBox: { gap: 4 },
+  photoCaption: { fontSize: 11.5, lineHeight: 16 },
   guideCard: { gap: 10 },
   guideHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   guideIconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

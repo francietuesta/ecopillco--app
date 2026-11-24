@@ -20,6 +20,8 @@ export type SupportRequest = {
   contacto: string;
   categoria: SupportCategory;
   mensaje: string;
+  /** Foto adjunta (URL pública de Supabase o URI local mientras está pendiente). */
+  imagen_url: string;
   estado: SupportStatus;
   respuesta: string;
   created_at: string;
@@ -50,6 +52,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     contacto: 'lucia.paredes@correo.com',
     categoria: 'horarios',
     mensaje: 'Buenas tardes, el camión pasa por mi calle antes de las 6 de la mañana y todavía tengo la basura adentro. ¿Pueden decirme el horario exacto para Cayhuayna?',
+    imagen_url: '',
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-19T18:40:00-05:00',
@@ -61,6 +64,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     contacto: '987 654 321',
     categoria: 'recoleccion',
     mensaje: 'En el jirón Los Álamos llevamos tres días sin recolección. Hay bolsas acumuladas en la esquina y ya empieza a oler mal.',
+    imagen_url: '',
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-19T16:15:00-05:00',
@@ -72,6 +76,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     contacto: 'carlos.m@correo.com',
     categoria: 'app',
     mensaje: 'Cuando intento enviar un reporte con foto, la aplicación se cierra sola. Uso un celular Android. ¿Qué puedo hacer?',
+    imagen_url: '',
     estado: 'en_revision',
     respuesta: '',
     created_at: '2026-11-19T11:05:00-05:00',
@@ -83,6 +88,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     contacto: 'maria.salazar@correo.com',
     categoria: 'reportes',
     mensaje: 'Registré un punto crítico frente al mercado hace una semana y sigue apareciendo como pendiente. ¿Ya lo revisaron?',
+    imagen_url: '',
     estado: 'atendida',
     respuesta: 'El reporte fue validado por la cuadrilla del sector y el punto ya fue limpiado. Gracias por avisar.',
     created_at: '2026-11-18T09:30:00-05:00',
@@ -94,6 +100,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     contacto: '956 112 233',
     categoria: 'reclamo',
     mensaje: 'El camión dejó residuos regados en la Av. Túpac Amaru después de pasar. Solicito que la cuadrilla regrese a limpiar la zona.',
+    imagen_url: '',
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-17T17:50:00-05:00',
@@ -126,6 +133,7 @@ function normalize(row: Record<string, unknown>): SupportRequest {
     contacto: String(row.contacto || ''),
     categoria: (row.categoria || 'otro') as SupportCategory,
     mensaje: String(row.mensaje || ''),
+    imagen_url: String(row.imagen_url || ''),
     estado: (row.estado || 'pendiente') as SupportStatus,
     respuesta: String(row.respuesta || ''),
     created_at: String(row.created_at || new Date().toISOString()),
@@ -211,12 +219,38 @@ export async function loadMySupportRequests(usuarioId?: string | null): Promise<
   return sortRequests(usuarioId ? local.filter((item) => item.usuario_id === usuarioId) : local);
 }
 
+/**
+ * Sube la foto adjunta a la solicitud al bucket público `evidencias`. Si el
+ * bucket o sus políticas aún no están desplegados, devuelve null y la solicitud
+ * se guarda igual (la foto queda solo en el dispositivo).
+ */
+export async function uploadSupportPhoto(uri: string, userId?: string | null): Promise<string | null> {
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    const mime = blob.type || 'image/jpeg';
+    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+    const owner = userId || 'invitado';
+    const path = `soporte/${owner}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const bucket = supabase.storage.from('evidencias');
+    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
+    if (error) return null;
+    return bucket.getPublicUrl(path).data.publicUrl;
+  } catch {
+    return null;
+  }
+}
+
 export async function createSupportRequest(input: {
   usuarioId?: string | null;
   nombre: string;
   contacto?: string;
   categoria: SupportCategory;
   mensaje: string;
+  /** URL pública de la foto ya subida. */
+  imagenUrl?: string | null;
+  /** URI local de la foto, para mostrarla mientras la solicitud es local. */
+  imagenLocal?: string | null;
 }): Promise<{ request: SupportRequest; synced: boolean }> {
   const fallback: SupportRequest = {
     id: `local-${Date.now()}`,
@@ -225,6 +259,7 @@ export async function createSupportRequest(input: {
     contacto: (input.contacto || '').trim(),
     categoria: input.categoria,
     mensaje: input.mensaje.trim(),
+    imagen_url: input.imagenUrl || input.imagenLocal || '',
     estado: 'pendiente',
     respuesta: '',
     created_at: new Date().toISOString(),
@@ -232,18 +267,33 @@ export async function createSupportRequest(input: {
   };
 
   try {
-    const { data, error } = await supabase.from('solicitudes_ayuda').insert({
+    const payload = {
       usuario_id: fallback.usuario_id,
       nombre: fallback.nombre,
       contacto: fallback.contacto || null,
       categoria: fallback.categoria,
       mensaje: fallback.mensaje,
+      imagen_url: input.imagenUrl || null,
       estado: 'pendiente',
       created_at: fallback.created_at,
       updated_at: fallback.created_at,
-    }).select('*').single();
+    };
+    let { data, error } = await supabase.from('solicitudes_ayuda').insert(payload).select('*').single();
+    if (error && (/imagen_url/i.test(error.message) || /imagen_url/i.test(error.details || ''))) {
+      // La migración que agrega la columna aún no se aplicó: guarda sin foto.
+      const { usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at } = payload;
+      const retry = await supabase.from('solicitudes_ayuda').insert({
+        usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at,
+      }).select('*').single();
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) throw error;
-    const request = normalize(data);
+    const normalized = normalize(data);
+    const request: SupportRequest = {
+      ...normalized,
+      imagen_url: normalized.imagen_url || fallback.imagen_url,
+    };
     const local = await readLocal();
     await writeLocal([request, ...local.filter((item) => item.id !== request.id)]);
     return { request, synced: true };

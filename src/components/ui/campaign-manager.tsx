@@ -6,11 +6,12 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { useSession } from '@/lib/session';
 import {
-  CAMPAIGN_FREQUENCIES, CAMPAIGN_TYPES, CAMPAIGN_UI,
+  CAMPAIGN_FREQUENCIES, CAMPAIGN_INTERVAL_DEFAULT, CAMPAIGN_INTERVAL_MAX, CAMPAIGN_INTERVAL_MIN,
+  CAMPAIGN_TYPES, CAMPAIGN_UI,
   addDaysToStamp, campaignDateRange, campaignDateStamp, campaignStatus, campaignStatusMeta,
-  campaignTypeMeta, deleteCampaign, draftFromCampaign, emptyCampaignDraft, frequencyLabel,
-  loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner, validateCampaignDraft,
-  type Campaign, type CampaignDraft, type CampaignSource, type CampaignStatus,
+  campaignTypeMeta, deleteCampaign, draftFromCampaign, emptyCampaignDraft, formatInterval,
+  frequencyLabel, loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner,
+  validateCampaignDraft, type Campaign, type CampaignDraft, type CampaignSource, type CampaignStatus,
 } from '@/lib/campaigns';
 
 type CampaignFilter = CampaignStatus | 'todas';
@@ -21,6 +22,17 @@ const FILTERS: { id: CampaignFilter; label: string }[] = [
   { id: 'programada', label: 'Programadas' },
   { id: 'vencida', label: 'Vencidas' },
   { id: 'desactivada', label: 'Desactivadas' },
+];
+
+/** Atajos para la frecuencia "cada cierto tiempo". */
+const INTERVAL_SHORTCUTS = [
+  { minutes: 15, label: '15 min' },
+  { minutes: 30, label: '30 min' },
+  { minutes: 60, label: '1 hora' },
+  { minutes: 120, label: '2 horas' },
+  { minutes: 360, label: '6 horas' },
+  { minutes: 720, label: '12 horas' },
+  { minutes: 1440, label: '24 horas' },
 ];
 
 /**
@@ -177,6 +189,7 @@ export function CampaignManager() {
         <Text type="subtitle">Campañas y Pop-ups</Text>
         <Text type="small" themeColor="textSecondary">
           Crea mensajes emergentes para informar, educar o promocionar iniciativas del distrito.
+          Define con qué frecuencia se muestran a los vecinos.
         </Text>
       </View>
       <AppButton compact icon="＋" title="Nueva campaña" color={CAMPAIGN_UI.primary} onPress={openCreate} />
@@ -229,7 +242,7 @@ export function CampaignManager() {
           </View>
           <View style={styles.metaRow}>
             <Text style={styles.metaIcon}>🔔</Text>
-            <Text style={styles.metaText}>{frequencyLabel(campaign.frequency)}</Text>
+            <Text style={styles.metaText}>{frequencyLabel(campaign.frequency, campaign.intervalMinutes)}</Text>
           </View>
           {campaign.ctaLabel ? <View style={styles.metaRow}>
             <Text style={styles.metaIcon}>🔗</Text>
@@ -336,6 +349,26 @@ export function CampaignManager() {
                 if (match) patch({ frequency: match.id });
               }} />
             <Text type="small" style={styles.hint}>{selectedFrequency.hint}</Text>
+            {draft.frequency === 'intervalo' ? <>
+              <Field label="Mostrar cada (minutos)" icon="⏱️" keyboardType="number-pad" maxLength={5}
+                placeholder={`${CAMPAIGN_INTERVAL_DEFAULT}`}
+                value={draft.intervalMinutes ? String(draft.intervalMinutes) : ''}
+                onChangeText={(value) => patch({ intervalMinutes: Number(value.replace(/\D/g, '')) })}
+                editable={!saving} />
+              <Chips values={INTERVAL_SHORTCUTS.map((item) => item.label)}
+                value={INTERVAL_SHORTCUTS.find((item) => item.minutes === draft.intervalMinutes)?.label ?? ''}
+                onChange={(label) => {
+                  const match = INTERVAL_SHORTCUTS.find((item) => item.label === label);
+                  if (match) patch({ intervalMinutes: match.minutes });
+                }} />
+              <Text type="small" style={styles.hint}>
+                Entre {CAMPAIGN_INTERVAL_MIN} y {CAMPAIGN_INTERVAL_MAX} minutos. Se mostrará cada{' '}
+                {formatInterval(draft.intervalMinutes)} por ciudadano mientras la campaña esté vigente.
+              </Text>
+            </> : null}
+            <Text type="small" style={styles.hint}>
+              Resumen: {frequencyLabel(draft.frequency, draft.intervalMinutes)}.
+            </Text>
           </View>
 
           <View style={styles.formGroup}>

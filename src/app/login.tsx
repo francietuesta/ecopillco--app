@@ -49,7 +49,7 @@ const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string 
 ];
 
 // Cuenta administrativa de demostración (solo escritorio)
-const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD}`;
+const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD} · el acceso pide un código enviado a ese correo`;
 
 export default function LoginScreen() {
   const { profile, signIn, signInAsAdmin, verifyCode, cancelCode, pendingEmail } = useSession();

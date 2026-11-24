@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
+import { QrScannerModal } from '@/components/qr-scanner';
 import { UI } from '@/constants/theme';
 import { assignedDemoRoute } from '@/lib/georeferencing';
 import {
-  MATERIAL_STATES, MATERIAL_TYPES, formatKg, materialColor, saveWasteTyping, stateLabel, stateTone,
-  type MaterialState, type MaterialType,
+  DEMO_SEGREGATION_CODES, findSegregationCode, isValidSegregationCodeFormat, loadSegregationCodes,
+  normalizeSegregationCode, type SegregationCatalog,
+} from '@/lib/segregation';
+import {
+  MATERIAL_STATES, MATERIAL_TYPES, WASTE_TYPING_KINDS, formatKg, materialColor, saveWasteTyping,
+  stateLabel, stateTone, type MaterialState, type MaterialType, type WasteTypingKind,
 } from '@/lib/waste-typing';
 import { useSession } from '@/lib/session';
 
@@ -29,6 +35,31 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [kind, setKind] = useState<WasteTypingKind>('recoleccion');
+  const [segCode, setSegCode] = useState('');
+  const [codeState, setCodeState] = useState<'idle' | 'valid' | 'invalid'>('idle');
+  const [codeMessage, setCodeMessage] = useState('');
+  const [catalog, setCatalog] = useState<SegregationCatalog>({
+    codes: DEMO_SEGREGATION_CODES,
+    source: 'demo',
+  });
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [evidence, setEvidence] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  const segMode = kind === 'segregacion';
+  const detailStep = segMode ? 3 : 2;
+  const summaryStep = segMode ? 4 : 3;
+
+  useEffect(() => {
+    if (!segMode || catalogLoaded) return;
+    let active = true;
+    void loadSegregationCodes()
+      .then((result) => { if (active) { setCatalog(result); setCatalogLoaded(true); } })
+      .catch(() => { if (active) setCatalogLoaded(true); });
+    return () => { active = false; };
+  }, [segMode, catalogLoaded]);
 
   const detail = useMemo(() => selected.map((material) => {
     const type = MATERIAL_TYPES.find((item) => item.id === material)!;
@@ -41,6 +72,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const totalKg = detail.reduce((sum, item) => sum + (item.valid ? item.kg : 0), 0);
   const selectedCount = detail.length;
   const invalidCount = detail.filter((item) => !item.valid).length;
+  const ready = selectedCount > 0 && invalidCount === 0 && (!segMode || codeState === 'valid');
 
   const toggleMaterial = (id: MaterialType) => {
     if (busy) return;
@@ -56,11 +88,77 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     setStatus('');
   };
 
-  const submit = async () => {
+  const checkCode = (raw = segCode) => {
+    const code = normalizeSegregationCode(raw);
+    if (code && code !== raw) setSegCode(code);
+    if (!code) { setCodeState('idle'); setCodeMessage(''); return false; }
+    if (!isValidSegregationCodeFormat(code)) {
+      setCodeState('invalid');
+      setCodeMessage('El código debe tener el formato ECO-SEG-0000.');
+      return false;
+    }
+    const entry = findSegregationCode(code, catalog.codes);
+    if (!entry) {
+      setCodeState('invalid');
+      setCodeMessage('Código no registrado o inactivo. Verifica el QR del vecino o el padrón de segregación.');
+      return false;
+    }
+    setCodeState('valid');
+    setCodeMessage(`Código válido · ${entry.sector}${entry.titular ? ` · ${entry.titular}` : ''}`);
+    return true;
+  };
+
+  const handleScanned = (value: string) => {
+    const code = normalizeSegregationCode(value);
+    setSegCode(code);
+    setScannerOpen(false);
+    setError('');
+    setStatus('');
+    checkCode(code);
+  };
+
+  const pickEvidence = async (source: 'camera' | 'library') => {
+    if (picking || busy) return;
+    setPicking(true); setError(''); setStatus('');
+    try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) throw new Error('Permite el acceso a la cámara para adjuntar la evidencia.');
+        const result = await ImagePicker.launchCameraAsync({ quality: 0.5, allowsEditing: true, aspect: [4, 3] });
+        if (!result.canceled && result.assets?.[0]) setEvidence(result.assets[0].uri);
+      } else {
+        if (Platform.OS !== 'web') {
+          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!permission.granted) throw new Error('Permite el acceso a tus fotos para adjuntar la evidencia.');
+        }
+        const result = await ImagePicker.launchImageLibraryAsync({
+          quality: 0.5, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
+        });
+        if (!result.canceled && result.assets?.[0]) setEvidence(result.assets[0].uri);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos abrir la cámara o la galería.');
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const changeKind = (next: WasteTypingKind) => {
     if (busy) return;
+    setKind(next);
+    setError('');
+    setStatus('');
+  };
+
+  const submit = async () => {
+    if (busy || picking) return;
     if (!detail.length) { setError('Selecciona al menos un tipo de residuo aprovechable.'); return; }
     if (!sector.trim()) { setError('Indica el sector o la parada donde realizaste la tipificación.'); return; }
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (segMode && !checkCode()) {
+      setError('Escanea o escribe un código de segregación válido antes de guardar.');
+      return;
+    }
     const invalid = detail.find((item) => !item.valid);
     if (invalid) {
       setError(`Completa un peso válido para ${invalid.type.label}. Debe ser mayor a 0 kg y máximo 100 000 kg.`);
@@ -73,6 +171,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       state: item.state,
     }));
     const savedTotal = totalKg;
+    const savedKind = kind;
+    const savedEvidence = segMode ? evidence : null;
 
     setBusy(true); setError(''); setStatus('');
     try {
@@ -82,14 +182,27 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         ruta_id: route.id,
         sector: sector.trim(),
         observacion: observation.trim(),
+        tipo_registro: savedKind,
+        codigo_segregacion: segMode ? normalizeSegregationCode(segCode) : '',
+        evidencia_local: savedEvidence,
         items,
       });
+      const photoNote = savedEvidence
+        ? result.evidenciaUrl
+          ? ' Foto de evidencia adjuntada.'
+          : ' La foto quedó guardada en este dispositivo y se subirá al sincronizar.'
+        : '';
       setStatus(result.synced
-        ? `✓ Tipificación guardada en Supabase: ${items.length} categoría(s) y ${formatKg(savedTotal)} kg.`
-        : `✓ Tipificación guardada en este dispositivo: ${items.length} categoría(s) y ${formatKg(savedTotal)} kg. Se sincronizará cuando la tabla registros_residuos y la conexión estén disponibles.`);
+        ? `✓ Tipificación guardada en Supabase: ${items.length} categoría(s) y ${formatKg(savedTotal)} kg.${photoNote}`
+        : `✓ Tipificación guardada en este dispositivo: ${items.length} categoría(s) y ${formatKg(savedTotal)} kg. Se sincronizará cuando la tabla registros_residuos y la conexión estén disponibles.${photoNote}`);
       setSelected([]);
       setDrafts({});
       setObservation('');
+      setKind('recoleccion');
+      setSegCode('');
+      setCodeState('idle');
+      setCodeMessage('');
+      setEvidence(null);
       onSaved?.({ synced: result.synced, totalKg: savedTotal, items: items.length, tipificacionId: result.tipificacionId });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No pudimos guardar la tipificación. Inténtalo nuevamente.');
@@ -113,6 +226,23 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       <Field label="Sector o parada" placeholder="Sector o zona de recolección" value={sector}
         onChangeText={(value) => { setSector(value); setStatus(''); setError(''); }} editable={!busy} maxLength={120} />
 
+      <Text type="smallBold">Tipo de tipificación</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de tipificación" style={styles.kindRow}>
+        {WASTE_TYPING_KINDS.map((item) => {
+          const active = kind === item.id;
+          return <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: active }}
+            aria-checked={active} disabled={busy} onPress={() => changeKind(item.id)}
+            style={({ pressed }) => [styles.kind, active && styles.kindActive, pressed && { opacity: 0.78 }]}>
+            <Text style={styles.kindIcon}>{item.icon}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text type="smallBold" style={{ color: active ? UI.primaryDark : UI.ink }}>{item.label}</Text>
+              <Text type="small" style={{ color: active ? '#3B5F8F' : UI.muted, fontSize: 11, lineHeight: 15 }}>{item.detail}</Text>
+            </View>
+            {active ? <View style={styles.kindCheck}><Text style={styles.kindCheckText}>✓</Text></View> : null}
+          </Pressable>;
+        })}
+      </View>
+
       <Text type="smallBold">1. Selecciona los tipos de residuo</Text>
       <Text type="small" themeColor="textSecondary">Puedes elegir varios materiales en la misma parada.</Text>
       <View accessibilityLabel="Categorías de residuo sólido aprovechable" style={styles.grid}>
@@ -133,8 +263,68 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       </View>
     </Card>
 
+    {segMode ? <Card>
+      <View style={styles.segHeading}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Badge tone="blue">Segregación en origen</Badge>
+          <Text type="subtitle">2. Código QR y evidencia</Text>
+          <Text type="small" themeColor="textSecondary">
+            Escanea el QR de la tarjeta del vecino o escribe su código. La foto es opcional y queda como evidencia de la parada.
+          </Text>
+        </View>
+        <View style={styles.segIconWrap}><Text style={styles.segIcon}>▣</Text></View>
+      </View>
+
+      <View style={styles.segActions}>
+        <AppButton icon="▣" title="Escanear código QR" disabled={busy || picking}
+          onPress={() => setScannerOpen(true)} />
+        <AppButton variant="secondary" icon="⌨" title="Validar código" disabled={busy || !segCode.trim()}
+          onPress={() => checkCode()} />
+      </View>
+
+      <Field label="Código de segregación" placeholder="Ej. ECO-SEG-0001" icon="⌨"
+        autoCapitalize="characters" autoCorrect={false} maxLength={40} value={segCode}
+        editable={!busy} onChangeText={(value) => {
+          setSegCode(value.toUpperCase());
+          setCodeState('idle');
+          setCodeMessage('');
+          setError('');
+          setStatus('');
+        }} onBlur={() => checkCode()} />
+
+      {codeState === 'valid' ? <Notice success>{codeMessage}</Notice> : null}
+      {codeState === 'invalid' ? <Notice error>{codeMessage}</Notice> : null}
+      {catalog.source === 'demo'
+        ? <Text type="small" style={styles.help}>Modo demostración: puedes probar con los códigos ECO-SEG-0001 a ECO-SEG-0012.</Text>
+        : catalog.codes.length === 0
+          ? <Notice error>No hay códigos de segregación activos. La municipalidad debe cargar el padrón antes de registrar una segregación.</Notice>
+          : catalog.source === 'local'
+            ? <Text type="small" style={styles.help}>Padrón disponible sin conexión: {catalog.codes.length} código(s) válido(s).</Text>
+            : null}
+
+      <Text type="smallBold">Evidencia fotográfica (opcional)</Text>
+      <View style={styles.evidenceRow}>
+        {evidence
+          ? <Image source={{ uri: evidence }} style={styles.thumb} accessibilityLabel="Evidencia de la segregación" />
+          : <View style={[styles.thumb, styles.thumbEmpty]}>
+            <Text style={{ fontSize: 24, color: UI.muted }}>▧</Text>
+            <Text type="small" style={{ color: UI.muted, fontSize: 10 }}>Sin foto</Text>
+          </View>}
+        <View style={styles.evidenceActions}>
+          <AppButton secondary title="Tomar foto" loading={picking} disabled={busy}
+            onPress={() => void pickEvidence('camera')} />
+          <AppButton secondary title="Subir imagen" disabled={picking || busy}
+            onPress={() => void pickEvidence('library')} />
+          {evidence ? <Pressable accessibilityRole="button" disabled={busy || picking}
+            onPress={() => setEvidence(null)} hitSlop={8}>
+            <Text type="smallBold" style={{ color: UI.danger, textAlign: 'center' }}>Quitar foto</Text>
+          </Pressable> : null}
+        </View>
+      </View>
+    </Card> : null}
+
     {selectedCount ? <Card>
-      <Text type="smallBold">2. Registro detallado por ítem</Text>
+      <Text type="smallBold">{detailStep}. Registro detallado por ítem</Text>
       <Text type="small" themeColor="textSecondary">Indica el peso estimado y el estado de cada material seleccionado.</Text>
       {detail.map((item, index) => <View key={item.type.id} style={[styles.item, index > 0 && styles.itemDivider]}>
         <View style={styles.itemHead}>
@@ -178,13 +368,13 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     <Card>
       <View style={styles.summaryHeading}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text type="smallBold">3. Resumen y confirmación</Text>
+          <Text type="smallBold">{summaryStep}. Resumen y confirmación</Text>
           <Text type="small" themeColor="textSecondary">
             {selectedCount ? `${selectedCount} categoría(s) seleccionada(s)` : 'Aún no hay materiales seleccionados'}
           </Text>
         </View>
-        <Badge tone={selectedCount && !invalidCount ? 'green' : 'gray'}>
-          {selectedCount && !invalidCount ? 'Listo' : 'Pendiente'}
+        <Badge tone={ready ? 'green' : 'gray'}>
+          {ready ? 'Listo' : 'Pendiente'}
         </Badge>
       </View>
 
@@ -209,6 +399,22 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
           <Text style={styles.totalValue}>{formatKg(totalKg)} kg</Text>
         </View>
 
+        {segMode ? <View style={styles.segSummary}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text type="smallBold">Segregación · {normalizeSegregationCode(segCode) || 'Sin código'}</Text>
+            <Text type="small" themeColor="textSecondary">
+              {evidence ? 'Con evidencia fotográfica' : 'Sin foto de evidencia'}
+            </Text>
+          </View>
+          <Badge tone={codeState === 'valid' ? 'green' : 'amber'}>
+            {codeState === 'valid' ? 'Código válido' : 'Verifica el código'}
+          </Badge>
+        </View> : null}
+
+        {segMode && codeState !== 'valid'
+          ? <Notice>Escanea o valida el código de segregación para completar la parada.</Notice>
+          : null}
+
         {invalidCount ? <Notice error>Completa el peso estimado de {invalidCount} categoría(s) para guardar la tipificación.</Notice> : null}
       </> : <Notice>Selecciona una o varias categorías en el paso 1 para ver el desglose por material.</Notice>}
 
@@ -221,6 +427,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         Si la tabla o la conexión no están disponibles, el registro queda pendiente en este dispositivo.
       </Text>
     </Card>
+
+    {scannerOpen ? <QrScannerModal visible onClose={() => setScannerOpen(false)} onScanned={handleScanned} /> : null}
   </>;
 }
 
@@ -234,6 +442,21 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   close: { width: 38, height: 38, borderRadius: 12, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border },
   closeText: { fontSize: 18, lineHeight: 22, color: UI.ink, fontWeight: '700' },
+  kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kind: { flexGrow: 1, flexBasis: '46%', minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, padding: 11, backgroundColor: UI.surface },
+  kindActive: { borderColor: UI.primary, backgroundColor: UI.tint },
+  kindIcon: { fontSize: 22, lineHeight: 28 },
+  kindCheck: { width: 18, height: 18, borderRadius: 9, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center' },
+  kindCheckText: { color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '800' },
+  segHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  segIconWrap: { width: 46, height: 46, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  segIcon: { color: UI.primary, fontSize: 24, lineHeight: 30 },
+  segActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  evidenceRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  thumb: { width: 76, height: 76, borderRadius: 12, backgroundColor: '#E6EBF3' },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: UI.border },
+  evidenceActions: { flex: 1, gap: 8 },
+  segSummary: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 11 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   material: { flexGrow: 1, flexBasis: '30%', minHeight: 104, borderWidth: 1.5, borderColor: UI.border, borderRadius: 16, padding: 12, alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: UI.surface },
   materialActive: { borderColor: UI.primary, backgroundColor: UI.tint },

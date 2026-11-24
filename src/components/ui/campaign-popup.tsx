@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { cardShadow } from '@/constants/theme';
 import {
   CAMPAIGN_UI, campaignDateRange, campaignTypeMeta, frequencyLabel,
-  loadCampaigns, markCampaignShown, pickCampaignForUser,
+  loadCampaigns, markCampaignShown, pickCampaignForUser, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
 
@@ -14,10 +14,14 @@ import {
  * Citizen-facing popup of Module 4. It loads the campaigns, chooses the first
  * one that is live and due according to the configured frequency, and marks it
  * as seen before opening. Advertising failures never block the app.
+ *
+ * Campaigns set to "every app start" are shown again when the app comes back
+ * from the background, matching what the administrator configured.
  */
 export function CampaignPopup({ userId }: { userId: string }) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [visible, setVisible] = useState(false);
+  const [check, setCheck] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +39,21 @@ export function CampaignPopup({ userId }: { userId: string }) {
       }
     })();
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, check]);
+
+  // Each return to the app starts a new display session, so "every app start"
+  // campaigns appear again. Other frequencies are still gated by their timestamps.
+  useEffect(() => {
+    let background = false;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') { background = true; return; }
+      if (!background) return;
+      background = false;
+      resetCampaignSession();
+      setCheck((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
 
   const close = () => {
     setVisible(false);
@@ -90,7 +108,7 @@ export function CampaignPopup({ userId }: { userId: string }) {
               </View>
               <View style={styles.metaRow}>
                 <Text style={styles.metaIcon}>🔔</Text>
-                <Text style={styles.metaText}>{frequencyLabel(campaign.frequency)}</Text>
+                <Text style={styles.metaText}>{frequencyLabel(campaign.frequency, campaign.intervalMinutes)}</Text>
               </View>
             </View>
 

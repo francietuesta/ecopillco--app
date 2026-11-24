@@ -51,6 +51,8 @@ export default function CollectorMapScreen() {
     <SectionTitle action={<Badge tone="amber" dot>GPS simulado</Badge>}>Ruta en el mapa</SectionTitle>
     {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar el mapa.</Notice> : null}
     <FleetMap routeId={route.id} reports={reports} />
+    <AppButton title="Ver mapa en pantalla completa" icon="⛶"
+      onPress={() => router.push('/collector-live-map')} />
 
     <Card>
       <View style={styles.gpsRow}>
@@ -64,7 +66,7 @@ export default function CollectorMapScreen() {
       <Text type="small" themeColor="textSecondary">{route.streets}</Text>
     </Card>
 
-    <AppButton title="Volver a mi recorrido" icon="🚛" onPress={() => router.replace('/collector-route')} />
+    <AppButton title="Volver a mi recorrido" variant="secondary" icon="🚛" onPress={() => router.replace('/collector-route')} />
     <AppButton title="Actualizar mapa" variant="secondary" icon="🔄" onPress={refresh} />
   </AppScreen>;
 }
