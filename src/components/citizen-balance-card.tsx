@@ -1,10 +1,10 @@
-import { useCallback } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, Badge, Card, Notice } from '@/components/ui/app-ui';
+import { AppButton, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
-import { formatPoints, loadCitizenBalance, type CitizenBalance } from '@/lib/citizen-balance';
+import { formatPoints, linkCitizenSegregationCode, loadCitizenBalance, type CitizenBalance } from '@/lib/citizen-balance';
 import { formatKg, formatRecordDate, materialColor, materialIcon } from '@/lib/waste-typing';
 
 /**
@@ -15,6 +15,10 @@ import { formatKg, formatRecordDate, materialColor, materialIcon } from '@/lib/w
 export function CitizenBalanceCard({ userId }: { userId?: string }) {
   const load = useCallback(() => loadCitizenBalance(userId), [userId]);
   const { data, loading, error, refresh } = useRemoteData<CitizenBalance | null>(load, null);
+  const [code, setCode] = useState('');
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [changeCode, setChangeCode] = useState(false);
 
   if (loading && !data) {
     return <Card style={styles.center}>
@@ -33,6 +37,22 @@ export function CitizenBalanceCard({ userId }: { userId?: string }) {
   const demo = data.source === 'demo';
   const materials = data.byMaterial.filter((item) => item.kg > 0);
   const maxKg = Math.max(1, ...materials.map((item) => item.kg));
+
+  const submitLink = async () => {
+    if (linking) return;
+    setLinking(true);
+    setLinkError('');
+    try {
+      await linkCitizenSegregationCode(userId, code);
+      setCode('');
+      setChangeCode(false);
+      refresh();
+    } catch (caught) {
+      setLinkError(caught instanceof Error ? caught.message : 'No pudimos vincular tu código de segregación.');
+    } finally {
+      setLinking(false);
+    }
+  };
 
   return <Card style={styles.gap}>
     <View style={styles.head}>
@@ -71,15 +91,38 @@ export function CitizenBalanceCard({ userId }: { userId?: string }) {
     </Text>}
 
     <View style={styles.foot}>
-      <Text type="small" themeColor="textSecondary">Código {data.codigo}</Text>
+      <Text type="small" themeColor="textSecondary">{demo ? 'Sin código vinculado' : `Código ${data.codigo}`}</Text>
       <Text type="small" themeColor="textSecondary">
         {data.lastDelivery ? `Última entrega: ${formatRecordDate(data.lastDelivery)}` : 'Sin entregas todavía'}
       </Text>
     </View>
 
     {demo ? <Notice>
-      Datos de ejemplo. Cuando tu cuenta quede vinculada a tu código ECO-SEG verás aquí tu saldo real.
+      Datos de ejemplo. Vincula tu código ECO-SEG para ver tu saldo real.
     </Notice> : null}
+
+    {!demo && !changeCode ? <Pressable accessibilityRole="button" hitSlop={8}
+      onPress={() => { setChangeCode(true); setLinkError(''); }}>
+      <Text type="smallBold" style={styles.changeCode}>Usar otro código de segregación</Text>
+    </Pressable> : null}
+
+    {demo || changeCode ? <View style={styles.linkBox}>
+      <Text type="smallBold">Vincula tu código de segregación</Text>
+      <Text type="small" themeColor="textSecondary">
+        Escribe el código ECO-SEG de tu tarjeta o bolsa. Cuando el camión lo escanee, tus kilos y
+        eco-puntos aparecerán aquí.
+      </Text>
+      <Field label="Código ECO-SEG" icon="♻️" placeholder="ECO-SEG-0001" autoCapitalize="characters"
+        autoCorrect={false} maxLength={12} value={code} editable={!linking}
+        onChangeText={(value) => { setCode(value.toUpperCase()); setLinkError(''); }} />
+      {linkError ? <Notice error>{linkError}</Notice> : null}
+      <View style={styles.linkActions}>
+        <AppButton title={linking ? 'Vinculando…' : 'Vincular código'} loading={linking}
+          disabled={!code.trim() || linking} onPress={() => void submitLink()} />
+        {changeCode ? <AppButton variant="secondary" title="Cancelar" disabled={linking}
+          onPress={() => { setChangeCode(false); setCode(''); setLinkError(''); }} /> : null}
+      </View>
+    </View> : null}
   </Card>;
 }
 
@@ -101,4 +144,7 @@ const styles = StyleSheet.create({
   barFill: { height: 8, borderRadius: 999 },
 
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  changeCode: { color: UI.primary, fontSize: 12, lineHeight: 17 },
+  linkBox: { gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 13 },
+  linkActions: { gap: 8 },
 });

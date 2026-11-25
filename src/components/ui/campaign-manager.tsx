@@ -6,15 +6,16 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { useSession } from '@/lib/session';
 import {
-  CAMPAIGN_FREQUENCIES, CAMPAIGN_INTERVAL_DEFAULT, CAMPAIGN_INTERVAL_MAX, CAMPAIGN_INTERVAL_MIN,
+  CAMPAIGN_AUDIENCES, CAMPAIGN_FREQUENCIES, CAMPAIGN_INTERVAL_DEFAULT, CAMPAIGN_INTERVAL_MAX, CAMPAIGN_INTERVAL_MIN,
   CAMPAIGN_TYPES, CAMPAIGN_UI,
-  addDaysToStamp, campaignDateRange, campaignDateStamp, campaignStatus, campaignStatusMeta,
+  addDaysToStamp, campaignAudienceMeta, campaignDateRange, campaignDateStamp, campaignStatus, campaignStatusMeta,
   campaignTypeMeta, deleteCampaign, draftFromCampaign, emptyCampaignDraft, formatInterval,
   frequencyLabel, loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner,
-  validateCampaignDraft, type Campaign, type CampaignDraft, type CampaignSource, type CampaignStatus,
+  validateCampaignDraft, type Campaign, type CampaignAudience, type CampaignDraft, type CampaignSource, type CampaignStatus,
 } from '@/lib/campaigns';
 
 type CampaignFilter = CampaignStatus | 'todas';
+type AudienceFilter = CampaignAudience | 'todas';
 
 const FILTERS: { id: CampaignFilter; label: string }[] = [
   { id: 'todas', label: 'Todas' },
@@ -22,6 +23,12 @@ const FILTERS: { id: CampaignFilter; label: string }[] = [
   { id: 'programada', label: 'Programadas' },
   { id: 'vencida', label: 'Vencidas' },
   { id: 'desactivada', label: 'Desactivadas' },
+];
+
+const AUDIENCE_FILTERS: { id: AudienceFilter; label: string }[] = [
+  { id: 'todas', label: 'Todos' },
+  { id: 'ciudadano', label: 'Ciudadanos' },
+  { id: 'conductor', label: 'Conductores' },
 ];
 
 /** Atajos para la frecuencia "cada cierto tiempo". */
@@ -45,6 +52,7 @@ export function CampaignManager() {
   const [source, setSource] = useState<CampaignSource>('demo');
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<CampaignFilter>('todas');
+  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>('todas');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<CampaignDraft>(emptyCampaignDraft);
   const [saving, setSaving] = useState(false);
@@ -171,7 +179,9 @@ export function CampaignManager() {
     }
   };
 
-  const visible = campaigns.filter((item) => filter === 'todas' || campaignStatus(item) === filter);
+  const visible = campaigns.filter((item) =>
+    (filter === 'todas' || campaignStatus(item) === filter)
+    && (audienceFilter === 'todas' || item.audience === audienceFilter));
   const counts = {
     actividad: campaigns.filter((item) => campaignStatus(item) === 'activa').length,
     programadas: campaigns.filter((item) => campaignStatus(item) === 'programada').length,
@@ -179,6 +189,7 @@ export function CampaignManager() {
     desactivadas: campaigns.filter((item) => campaignStatus(item) === 'desactivada').length,
   };
   const selectedType = CAMPAIGN_TYPES.find((item) => item.id === draft.type) ?? CAMPAIGN_TYPES[0];
+  const selectedAudience = campaignAudienceMeta(draft.audience);
   const selectedFrequency = CAMPAIGN_FREQUENCIES.find((item) => item.id === draft.frequency) ?? CAMPAIGN_FREQUENCIES[0];
   const localImage = !!draft.imageUrl && !/^https?:\/\//i.test(draft.imageUrl);
 
@@ -189,7 +200,7 @@ export function CampaignManager() {
         <Text type="subtitle">Campañas y Pop-ups</Text>
         <Text type="small" themeColor="textSecondary">
           Crea mensajes emergentes para informar, educar o promocionar iniciativas del distrito.
-          Define con qué frecuencia se muestran a los vecinos.
+          Elige si se dirigen a ciudadanos, a conductores o a ambos y con qué frecuencia se muestran.
         </Text>
       </View>
       <AppButton compact icon="＋" title="Nueva campaña" color={CAMPAIGN_UI.primary} onPress={openCreate} />
@@ -201,7 +212,7 @@ export function CampaignManager() {
       ? <Notice>Estás viendo campañas de demostración. Aplica la migración del Módulo 4 para leer y escribir en Supabase.</Notice>
       : source === 'local'
         ? <Notice>Los cambios se guardan en este dispositivo. Para publicarlos al instante en Supabase, inicia sesión con una cuenta administrativa real y aplica la migración del Módulo 4.</Notice>
-        : <Notice success>Conectado a Supabase: las campañas activas se publican en los dispositivos de los ciudadanos.</Notice>}
+        : <Notice success>Conectado a Supabase: las campañas activas se publican en los dispositivos de su público objetivo (ciudadanos, conductores o ambos).</Notice>}
 
     <View style={styles.stats}>
       <Stat value={counts.actividad} label="campañas activas" icon="🟢" />
@@ -212,6 +223,13 @@ export function CampaignManager() {
     <SectionTitle action={<Badge tone="gray">{visible.length} campaña(s)</Badge>}>Campañas creadas</SectionTitle>
     <Chips values={FILTERS.map((item) => item.label)} value={FILTERS.find((item) => item.id === filter)?.label ?? 'Todas'}
       onChange={(label) => setFilter(FILTERS.find((item) => item.label === label)?.id ?? 'todas')} />
+
+    <View style={styles.audienceFilter}>
+      <Text type="smallBold" style={styles.formLabel}>Público objetivo</Text>
+      <Chips values={AUDIENCE_FILTERS.map((item) => item.label)}
+        value={AUDIENCE_FILTERS.find((item) => item.id === audienceFilter)?.label ?? 'Todos'}
+        onChange={(label) => setAudienceFilter(AUDIENCE_FILTERS.find((item) => item.label === label)?.id ?? 'todas')} />
+    </View>
 
     {loading ? <ActivityIndicator color={CAMPAIGN_UI.primary} /> : visible.length ? visible.map((campaign) => {
       const type = campaignTypeMeta(campaign.type);
@@ -225,6 +243,7 @@ export function CampaignManager() {
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <View style={styles.badges}>
               <Badge tone={type.tone}>{type.label}</Badge>
+              <Badge tone="gray">👥 {campaignAudienceMeta(campaign.audience).short}</Badge>
               <Badge tone={statusMeta.tone} dot={status === 'activa'}>{statusMeta.label}</Badge>
             </View>
             <Text style={styles.cardTitle} numberOfLines={2}>{campaign.title}</Text>
@@ -264,7 +283,7 @@ export function CampaignManager() {
         </View>
 
         {confirmId === campaign.id ? <View style={styles.confirmBox}>
-          <Text type="small" style={{ flex: 1 }}>¿Eliminar esta campaña? Dejará de mostrarse a los ciudadanos.</Text>
+          <Text type="small" style={{ flex: 1 }}>¿Eliminar esta campaña? Dejará de mostrarse a su público objetivo.</Text>
           <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === campaign.id}
             onPress={() => void remove(campaign.id)} />
           <AppButton compact variant="secondary" title="Cancelar" disabled={deleting === campaign.id}
@@ -283,7 +302,7 @@ export function CampaignManager() {
               <Badge tone="green" dot>Módulo 4</Badge>
               <Text type="title">{draft.id ? 'Editar campaña' : 'Nueva campaña'}</Text>
               <Text type="small" themeColor="textSecondary">
-                Define el mensaje, su vigencia y la frecuencia con la que verán el pop-up los ciudadanos.
+                Define el mensaje, a quién se dirige (ciudadanos, conductores o ambos), su vigencia y la frecuencia con la que verán el pop-up.
               </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Cerrar formulario" disabled={saving}
@@ -315,6 +334,16 @@ export function CampaignManager() {
                 if (match) patch({ type: match.id });
               }} />
             <Text type="small" style={styles.hint}>{selectedType.detail}</Text>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Dirigido a</Text>
+            <Chips values={CAMPAIGN_AUDIENCES.map((item) => item.label)} value={selectedAudience.label}
+              onChange={(label) => {
+                const match = CAMPAIGN_AUDIENCES.find((item) => item.label === label);
+                if (match) patch({ audience: match.id });
+              }} />
+            <Text type="small" style={styles.hint}>{selectedAudience.hint}</Text>
           </View>
 
           <View style={styles.formGroup}>
@@ -426,6 +455,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  audienceFilter: { gap: 8 },
 
   campaignCard: {
     gap: 12, borderRadius: 16, backgroundColor: CAMPAIGN_UI.surface,

@@ -4,7 +4,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, EmptyState, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import {
-  DAYS, daysLabel, loadAssignments, locationLabel, resolveDriverAssignment, routeMeta,
+  DAYS, daysLabel, helpersLabel, loadAssignments, locationLabel, resolveDriverAssignment, routeMeta,
   serviceIcon, serviceShort, shiftLabel, timeRange, todayDay,
   type RouteAssignment,
 } from '@/lib/route-assignments';
@@ -95,6 +95,7 @@ export function AssignedTaskCard() {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text type="smallBold">{assignment.driverName || 'Conductor por asignar'}</Text>
         <Text type="small" themeColor="textSecondary">{assignment.crew || 'Cuadrilla por asignar'}</Text>
+        <Text type="small" themeColor="textSecondary">🧑‍🤝‍🧑 Ayudantes: {helpersLabel(assignment)}</Text>
       </View>
       {assignment.days.includes(today) ? <Badge tone="green" dot>Hoy te toca</Badge> : <Badge tone="gray">Hoy no hay turno</Badge>}
     </View>

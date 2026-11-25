@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { normalizeSegregationCode } from '@/lib/segregation';
 import {
   MATERIAL_TYPES, type MaterialState, type MaterialType,
 } from '@/lib/waste-typing';
@@ -119,6 +120,45 @@ export async function storedSegregationCode(profileId?: string): Promise<string>
 export async function saveSegregationCode(profileId: string | undefined, code: string): Promise<void> {
   const clean = code.trim().toUpperCase();
   await AsyncStorage.setItem(`${CODE_KEY}:${profileId ?? 'invitado'}`, CODE_PATTERN.test(clean) ? clean : '');
+}
+
+function linkErrorMessage(message: string): string {
+  const text = message.toUpperCase();
+  if (text.includes('CODIGO_INVALIDO')) return 'El código debe tener el formato ECO-SEG-0000.';
+  if (text.includes('CODIGO_NO_REGISTRADO')) {
+    return 'Ese código no está registrado o está inactivo. Pide a la municipalidad que lo habilite.';
+  }
+  if (text.includes('CODIGO_YA_VINCULADO')) {
+    return 'Ese código ya está vinculado a otra cuenta. Si es tuyo, contacta a la municipalidad.';
+  }
+  if (text.includes('CUENTA_NO_ENCONTRADA')) return 'No encontramos tu perfil. Cierra sesión y vuelve a entrar.';
+  if (text.includes('SESION_REQUERIDA')) return 'Tu sesión expiró. Cierra sesión y vuelve a entrar.';
+  if (text.includes('ECOPILLCO_LINK_SEGREGATION_CODE') || text.includes('DOES NOT EXIST')) {
+    return 'Falta aplicar la migración de vinculación de segregación en Supabase.';
+  }
+  return 'No pudimos vincular el código. Revisa tu conexión e inténtalo otra vez.';
+}
+
+/**
+ * Claims an issued code for the signed-in citizen. The database validates that
+ * the code exists, is active and is not already used by another account.
+ */
+export async function linkCitizenSegregationCode(profileId: string | undefined, raw: string): Promise<string> {
+  const code = normalizeSegregationCode(raw);
+  if (!CODE_PATTERN.test(code)) throw new Error('El código debe tener el formato ECO-SEG-0000.');
+  if (!profileId) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+  const { data, error } = await supabase.rpc('ecopillco_link_segregation_code', { p_codigo: code });
+  if (error) throw new Error(linkErrorMessage(error.message || ''));
+  const linked = typeof data === 'string' && data.trim() ? data.trim().toUpperCase() : code;
+  await saveSegregationCode(profileId, linked);
+  return linked;
+}
+
+export async function unlinkCitizenSegregationCode(profileId: string | undefined): Promise<void> {
+  if (!profileId) return;
+  const { error } = await supabase.rpc('ecopillco_unlink_segregation_code');
+  if (error) throw new Error(linkErrorMessage(error.message || ''));
+  await saveSegregationCode(profileId, '');
 }
 
 async function remoteSegregationCode(profileId: string): Promise<string> {

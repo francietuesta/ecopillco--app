@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
 import {
   DAYS, SERVICE_TYPES, ZONES,
@@ -37,6 +38,7 @@ export default function ScheduleScreen() {
   const visible = assignments.filter((item) => item.active && matchesFilters(item, { zone, day, service }));
 
   return <AppScreen title="Cronograma distrital" subtitle="Pillcomarca · días y horarios de recojo">
+    <NoticeBanner location="cronograma" />
     <Notice>
       Cronograma de referencia del servicio municipal. Ante feriados, campañas o cambios de último minuto,
       revisa los avisos oficiales de la Municipalidad Distrital de Pillcomarca.

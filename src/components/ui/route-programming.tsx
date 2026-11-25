@@ -6,10 +6,10 @@ import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES } from '@/lib/georeferencing';
 import {
-  DAYS, SERVICE_TYPES, SHIFTS, ZONES,
-  activeAssignments, dayLabel, deleteAssignment, draftFrom, emptyDraft, knownDrivers, loadAssignments,
-  locationLabel, routeMeta, saveAssignment, serviceIcon, serviceShort, shiftLabel,
-  sortAssignments, timeRange, todayDay, validateDraft,
+  DAYS, MAX_HELPERS, SERVICE_TYPES, SHIFTS, ZONES,
+  activeAssignments, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
+  knownDrivers, loadAssignments, locationLabel, routeMeta, saveAssignment, serviceIcon, serviceShort,
+  shiftLabel, sortAssignments, timeRange, todayDay, validateDraft,
   type AssignmentDraft, type AssignmentSource, type DayId, type RouteAssignment,
 } from '@/lib/route-assignments';
 
@@ -75,6 +75,20 @@ export function RouteProgramming() {
     days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day],
   }));
 
+  const addHelper = () => setDraft((current) => current.helpers.length >= MAX_HELPERS
+    ? current
+    : { ...current, helpers: [...current.helpers, ''] });
+
+  const setHelper = (index: number, value: string) => setDraft((current) => ({
+    ...current,
+    helpers: current.helpers.map((name, position) => position === index ? value : name),
+  }));
+
+  const removeHelper = (index: number) => setDraft((current) => ({
+    ...current,
+    helpers: current.helpers.filter((_, position) => position !== index),
+  }));
+
   const openCreate = () => {
     setDraft(emptyDraft());
     setError('');
@@ -137,7 +151,8 @@ export function RouteProgramming() {
     const items = activeList.filter((item) => crewOf(item) === name);
     const days = new Set(items.flatMap((item) => item.days));
     const people = Array.from(new Set(items.map((item) => item.driverName.trim()).filter(Boolean)));
-    return { name, items, days: days.size, people };
+    const helpers = Array.from(new Set(items.flatMap((item) => cleanHelpers(item.helpers || []))));
+    return { name, items, days: days.size, people, helperCount: helpers.length };
   });
 
   // Programación del día seleccionado, agrupada por turno.
@@ -228,9 +243,14 @@ export function RouteProgramming() {
                 </View>
                 <Text type="small" themeColor="textSecondary" numberOfLines={1}>🧭 {locationLabel(item)}</Text>
                 <View style={styles.crewFoot}>
-                  <Text type="small" themeColor="textSecondary" style={{ flex: 1 }} numberOfLines={1}>
-                    👤 {item.driverName || 'Conductor por asignar'}
-                  </Text>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text type="small" themeColor="textSecondary" numberOfLines={1}>
+                      👤 Conductor: {item.driverName || 'Por asignar'}
+                    </Text>
+                    <Text type="small" themeColor="textSecondary" numberOfLines={2}>
+                      🧑‍🤝‍🧑 Ayudantes: {helpersLabel(item)}
+                    </Text>
+                  </View>
                   <AppButton compact variant="secondary" title="Editar" onPress={() => openEdit(item)} />
                 </View>
               </Card>;
@@ -262,7 +282,7 @@ export function RouteProgramming() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.crewCellName} numberOfLines={1}>{crew.name}</Text>
                     <Text style={styles.crewCellDetail} numberOfLines={1}>
-                      {crew.days} día(s){crew.people.length ? ` · ${crew.people[0]}` : ''}
+                      {crew.days} día(s){crew.people.length ? ` · ${crew.people[0]}` : ''}{crew.helperCount ? ` · ${crew.helperCount} ayudante(s)` : ''}
                     </Text>
                   </View>
                 </View>
@@ -323,6 +343,17 @@ export function RouteProgramming() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text type="smallBold" numberOfLines={1}>{item.driverName || 'Sin conductor'}</Text>
                 <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.crew || 'Sin cuadrilla'}</Text>
+              </View>
+            </View>
+            <View style={styles.metaItem}>
+              <Text style={styles.metaIcon}>🧑‍🤝‍🧑</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text type="smallBold" numberOfLines={1}>
+                  {cleanHelpers(item.helpers || []).length
+                    ? `${cleanHelpers(item.helpers || []).length} ayudante(s)`
+                    : 'Sin ayudantes'}
+                </Text>
+                <Text type="small" themeColor="textSecondary" numberOfLines={2}>{helpersLabel(item)}</Text>
               </View>
             </View>
             <View style={styles.metaItem}>
@@ -447,15 +478,61 @@ export function RouteProgramming() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Cuadrilla y conductor asignado</Text>
+            <Text type="smallBold" style={styles.formLabel}>Conductor y ayudantes</Text>
+
+            <View style={styles.teamSummary}>
+              <View style={styles.teamRow}>
+                <View style={styles.teamAvatar}><Text style={styles.teamEmoji}>👤</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text type="small" themeColor="textSecondary">Conductor responsable</Text>
+                  <Text style={styles.teamValue} numberOfLines={1}>
+                    {draft.driverName.trim() || 'Escribe el nombre del conductor'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.teamRow}>
+                <View style={styles.teamAvatar}><Text style={styles.teamEmoji}>🧑‍🤝‍🧑</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text type="small" themeColor="textSecondary">
+                    Ayudantes ({cleanHelpers(draft.helpers).length} de {MAX_HELPERS})
+                  </Text>
+                  <Text style={styles.teamValue} numberOfLines={2}>
+                    {cleanHelpers(draft.helpers).join(' · ') || 'Aún no registraste ayudantes'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
             {drivers.length ? <>
               <Text type="small" themeColor="textSecondary">Conductores ya programados</Text>
               <Chips values={drivers} value={draft.driverName} onChange={(driverName) => patch({ driverName })} />
             </> : null}
-            <Field label="Cuadrilla de apoyo" icon="👥" placeholder="Ej. Cuadrilla municipal A"
-              value={draft.crew} onChangeText={(crew) => patch({ crew })} />
-            <Field label="Conductor responsable" icon="👤" placeholder="Nombre y apellido"
+            <Field label="Conductor responsable *" icon="👤" placeholder="Nombre y apellido"
               value={draft.driverName} onChangeText={(driverName) => patch({ driverName })} />
+            <Field label="Nombre de la cuadrilla" icon="👥" placeholder="Ej. Cuadrilla municipal A"
+              value={draft.crew} onChangeText={(crew) => patch({ crew })} />
+
+            <View style={styles.helpersBlock}>
+              <View style={styles.helpersHead}>
+                <Text type="smallBold">Ayudantes de la cuadrilla</Text>
+                <Badge tone="gray">{cleanHelpers(draft.helpers).length}/{MAX_HELPERS}</Badge>
+              </View>
+              <Text type="small" themeColor="textSecondary" style={styles.hint}>
+                Lo habitual son 3 ayudantes por camión. Puedes dejar casillas vacías o agregar hasta {MAX_HELPERS}.
+              </Text>
+              {draft.helpers.map((helper, index) => <View key={index} style={styles.helperRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Field label={`Ayudante ${index + 1}`} icon="🧑" placeholder="Nombre y apellido"
+                    value={helper} onChangeText={(value) => setHelper(index, value)} maxLength={80} />
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ayudante ${index + 1}`}
+                  hitSlop={6} onPress={() => removeHelper(index)} style={styles.helperRemove}>
+                  <Text style={styles.helperRemoveText}>✕</Text>
+                </Pressable>
+              </View>)}
+              {draft.helpers.length < MAX_HELPERS ? <AppButton compact variant="outline" icon="＋"
+                title="Agregar otro ayudante" onPress={addHelper} /> : null}
+            </View>
           </View>
 
           <View style={styles.formGroup}>
@@ -574,6 +651,16 @@ const styles = StyleSheet.create({
   formGroup: { gap: 9 },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { fontSize: 11.5, lineHeight: 16 },
+  teamSummary: { gap: 10, backgroundColor: UI.tint, borderWidth: 1, borderColor: UI.tintStrong, borderRadius: 16, padding: 12 },
+  teamRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  teamAvatar: { width: 36, height: 36, borderRadius: 12, backgroundColor: UI.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border },
+  teamEmoji: { fontSize: 17, lineHeight: 23 },
+  teamValue: { color: UI.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '800' },
+  helpersBlock: { gap: 9, marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: UI.border },
+  helpersHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  helperRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  helperRemove: { width: 40, height: 44, borderRadius: 14, backgroundColor: UI.dangerTint, alignItems: 'center', justifyContent: 'center' },
+  helperRemoveText: { color: UI.danger, fontSize: 14, lineHeight: 19, fontWeight: '800' },
   dayToggle: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border },
   dayToggleOn: { backgroundColor: UI.primary, borderColor: UI.primary },
   dayToggleText: { color: UI.muted, fontSize: 12, lineHeight: 17, fontWeight: '700' },

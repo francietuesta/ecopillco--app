@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppScreen, Card, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
 
 const services: { icon: string; title: string; desc: string; href: Href }[] = [
@@ -18,6 +19,7 @@ const services: { icon: string; title: string; desc: string; href: Href }[] = [
 
 export default function ServicesScreen() {
   return <AppScreen title="Servicios" subtitle="Tu municipalidad, a un toque" footer={<CitizenNav active="Servicios" />}>
+    <NoticeBanner location="servicios" />
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>

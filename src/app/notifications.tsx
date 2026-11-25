@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
@@ -8,8 +9,9 @@ import { UI } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import {
-  NOTICE_AUDIENCES, NOTICE_TYPES, formatNoticeDate, noticeAudienceLabel, noticeTypeMeta,
-  useNotifications, type AppNotification, type NoticeAudience, type NoticeType,
+  NOTICE_AUDIENCES, NOTICE_BANNER_LOCATIONS, NOTICE_TYPES, bannerLocationLabel, formatNoticeDate,
+  noticeAudienceLabel, noticeTypeMeta, uploadNoticeImage,
+  useNotifications, type AppNotification, type NoticeAudience, type NoticeBannerLocation, type NoticeType,
 } from '@/lib/notifications';
 
 /**
@@ -33,10 +35,17 @@ function NoticeCard({ notification, onRead }: { notification: AppNotification; o
       </View>
       <View style={styles.noticeTags}>
         <Badge tone={meta.tone}>{meta.label}</Badge>
+        {notification.banner
+          ? <Badge tone="blue">📌 Banner · {bannerLocationLabel(notification.banner_ubicacion)}</Badge>
+          : null}
         {notification.leido ? <Badge tone="gray">Leído</Badge> : <Badge tone="amber" dot>Nuevo</Badge>}
       </View>
     </View>
     <Text type="small" themeColor="textSecondary" style={styles.noticeBody}>{notification.contenido}</Text>
+    {notification.imagen_url
+      ? <Image source={{ uri: notification.imagen_url }} style={styles.noticeImage}
+        accessibilityLabel={`Imagen del aviso: ${notification.titulo}`} resizeMode="cover" />
+      : null}
     <View style={styles.noticeFoot}>
       <Text type="small" themeColor="textSecondary">{formatNoticeDate(notification.fecha_enviado || notification.created_at)}</Text>
       {notification.leido ? null : <AppButton compact variant="secondary" title="Marcar leído" onPress={onRead} />}
@@ -80,15 +89,37 @@ export function CollectorNotificationsScreen() {
 }
 
 export function AdminNotificationsScreen() {
+  const { profile } = useSession();
   const [titulo, setTitulo] = useState('');
   const [contenido, setContenido] = useState('');
   const [tipo, setTipo] = useState<NoticeType>('horario');
   const [para, setPara] = useState<NoticeAudience>('todos');
   const [sector, setSector] = useState('');
+  const [imagen, setImagen] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [banner, setBanner] = useState(false);
+  const [bannerLocation, setBannerLocation] = useState<NoticeBannerLocation>('inicio');
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
   const { notifications, loading, demo, markAsRead, addLocal, unreadCount, refresh } = useNotifications('administrativo');
+
+  const pickImage = async () => {
+    if (picking || sending) return;
+    setPicking(true); setFeedback(''); setFeedbackError('');
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) throw new Error('Permite el acceso a tus fotos para elegir la imagen del aviso.');
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
+      if (!result.canceled && result.assets?.[0]) setImagen(result.assets[0].uri);
+    } catch (caught) {
+      setFeedbackError(caught instanceof Error ? caught.message : 'No pudimos abrir la galería de imágenes.');
+    } finally {
+      setPicking(false);
+    }
+  };
 
   const send = async () => {
     setFeedback(''); setFeedbackError('');
@@ -97,6 +128,16 @@ export function AdminNotificationsScreen() {
     if (para === 'zona' && !sector.trim()) { setFeedbackError('Indica el sector o zona al que va dirigido el aviso.'); return; }
 
     const now = new Date().toISOString();
+    setSending(true);
+
+    let imagenUrl = imagen;
+    let imageNote = '';
+    if (imagen && !/^https?:\/\//i.test(imagen)) {
+      const uploaded = await uploadNoticeImage(imagen, profile?.id);
+      if (uploaded) imagenUrl = uploaded;
+      else imageNote = ' La imagen quedó solo en este dispositivo; aplica la migración del Módulo 7 (bucket avisos) para compartirla.';
+    }
+
     const optimistic: AppNotification = {
       id: `local-${Date.now()}`,
       titulo: titulo.trim(),
@@ -107,10 +148,12 @@ export function AdminNotificationsScreen() {
       fecha_enviado: now,
       leido: false,
       created_at: now,
+      banner: para !== 'conductor' && banner,
+      banner_ubicacion: para !== 'conductor' && banner ? bannerLocation : null,
+      imagen_url: imagenUrl,
     };
 
-    setSending(true);
-    const { error } = await supabase.from('notificaciones').insert({
+    const base = {
       titulo: optimistic.titulo,
       contenido: optimistic.contenido,
       tipo,
@@ -120,15 +163,30 @@ export function AdminNotificationsScreen() {
       fecha_enviado: now,
       created_at: now,
       updated_at: now,
-    });
+      banner: optimistic.banner,
+      banner_ubicacion: optimistic.banner_ubicacion,
+    };
+    let { error } = await supabase.from('notificaciones').insert({ ...base, imagen_url: imagenUrl });
+    if (error && /imagen_url/i.test(`${error.message} ${error.details || ''}`)) {
+      // La migración que agrega la imagen aún no se aplicó: guarda el aviso sin ella.
+      const retry = await supabase.from('notificaciones').insert(base);
+      error = retry.error;
+      if (!error) {
+        imageNote = ' La imagen no se guardó en Supabase: aplica la migración del Módulo 7 (columna imagen_url) para incluirla.';
+      }
+    }
     setSending(false);
     addLocal(optimistic);
-    setTitulo(''); setContenido(''); setSector('');
+    setTitulo(''); setContenido(''); setSector(''); setImagen(null);
+    setBanner(false); setBannerLocation('inicio');
     setFeedback(error
       ? 'El aviso quedó en esta bandeja, pero no se pudo guardar en Supabase. Aplica la migración del Módulo 7 para enviarlo a todos los dispositivos.'
-      : 'Aviso enviado a los destinatarios seleccionados.');
+      : `Aviso enviado a los destinatarios seleccionados.${imageNote}`);
     setFeedbackError('');
   };
+
+  const selectedBannerLocation = NOTICE_BANNER_LOCATIONS.find((item) => item.id === bannerLocation)
+    ?? NOTICE_BANNER_LOCATIONS[0];
 
   return <AppScreen title="Avisos masivos" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
@@ -153,8 +211,29 @@ export function AdminNotificationsScreen() {
     </View>
 
     <View style={styles.formGroup}>
-      <Field label="Contenido" multiline placeholder="Explica el aviso con claridad para los vecinos…"
+      <Field label="Contenido" multiline placeholder="Explica el aviso con claridad para ciudadanos o conductores…"
         value={contenido} onChangeText={setContenido} maxLength={2000} />
+    </View>
+
+    <View style={styles.formGroup}>
+      <Text type="smallBold" style={styles.formLabel}>Imagen del aviso (opcional)</Text>
+      {imagen
+        ? <Image source={{ uri: imagen }} style={styles.preview}
+          accessibilityLabel="Vista previa de la imagen del aviso" resizeMode="cover" />
+        : <View style={styles.previewEmpty}>
+          <Text style={styles.previewIcon}>🖼️</Text>
+          <Text type="small" themeColor="textSecondary">Sin imagen seleccionada</Text>
+        </View>}
+      <View style={styles.imageActions}>
+        <AppButton compact variant="secondary"
+          title={picking ? 'Abriendo galería…' : imagen ? 'Cambiar imagen' : 'Subir imagen'}
+          loading={picking} disabled={sending} onPress={() => void pickImage()} />
+        {imagen ? <AppButton compact variant="secondary" title="Quitar imagen"
+          disabled={sending || picking} onPress={() => setImagen(null)} /> : null}
+      </View>
+      <Text type="small" themeColor="textSecondary" style={styles.hint}>
+        Elige cualquier imagen de tu galería (JPG, PNG, WEBP o GIF, hasta 5 MB). Se mostrará dentro del aviso en la app de los destinatarios.
+      </Text>
     </View>
 
     <View style={styles.formGroup}>
@@ -169,10 +248,13 @@ export function AdminNotificationsScreen() {
     <View style={styles.formGroup}>
       <Text type="smallBold" style={styles.formLabel}>Dirigido a</Text>
       <Chips values={NOTICE_AUDIENCES.map((item) => item.label)}
-        value={NOTICE_AUDIENCES.find((item) => item.id === para)?.label ?? 'Todos los vecinos'}
+        value={NOTICE_AUDIENCES.find((item) => item.id === para)?.label ?? 'Todos'}
         onChange={(label) => {
           const next = NOTICE_AUDIENCES.find((item) => item.label === label);
-          if (next) setPara(next.id);
+          if (next) {
+            setPara(next.id);
+            if (next.id === 'conductor') setBanner(false);
+          }
         }} />
       <Text type="small" themeColor="textSecondary" style={styles.hint}>
         {NOTICE_AUDIENCES.find((item) => item.id === para)?.detail}
@@ -181,8 +263,27 @@ export function AdminNotificationsScreen() {
         value={sector} onChangeText={setSector} /> : null}
     </View>
 
+    {para !== 'conductor' ? <View style={styles.formGroup}>
+      <Text type="smallBold" style={styles.formLabel}>Banner en la app del ciudadano</Text>
+      <Chips values={['Sin banner', 'Mostrar como banner']}
+        value={banner ? 'Mostrar como banner' : 'Sin banner'}
+        onChange={(label) => setBanner(label === 'Mostrar como banner')} />
+      <Text type="small" themeColor="textSecondary" style={styles.hint}>
+        El banner es una franja discreta que se agrega al inicio de la pantalla elegida. No tapa el encabezado ni cambia la navegación existente; al tocarlo se abre la bandeja de avisos.
+      </Text>
+      {banner ? <>
+        <Chips values={NOTICE_BANNER_LOCATIONS.map((item) => item.label)}
+          value={selectedBannerLocation.label}
+          onChange={(label) => {
+            const next = NOTICE_BANNER_LOCATIONS.find((item) => item.label === label);
+            if (next) setBannerLocation(next.id);
+          }} />
+        <Text type="small" themeColor="textSecondary" style={styles.hint}>{selectedBannerLocation.detail}</Text>
+      </> : null}
+    </View> : null}
+
     <AppButton title={sending ? 'Enviando…' : 'Enviar aviso masivo'} loading={sending}
-      disabled={sending || !titulo.trim() || !contenido.trim()} onPress={() => void send()} />
+      disabled={sending || picking || !titulo.trim() || !contenido.trim()} onPress={() => void send()} />
 
     <SectionTitle action={<Badge tone="gray">{notifications.length} en total</Badge>}>Bandeja de avisos</SectionTitle>
     {demo ? <Notice>Avisos de demostración: aplica la migración del Módulo 7 para persistirlos en Supabase y compartirlos con los demás dispositivos.</Notice> : null}
@@ -211,8 +312,17 @@ const styles = StyleSheet.create({
   noticeTitle: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: UI.ink },
   noticeTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
   noticeBody: { fontSize: 13, lineHeight: 19 },
+  noticeImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#E6EBF3' },
   noticeFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   formGroup: { gap: 8 },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { fontSize: 11.5, lineHeight: 16 },
+  preview: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  previewEmpty: {
+    width: '100%', aspectRatio: 16 / 9, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
+    borderColor: UI.border, backgroundColor: UI.surface,
+    alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
+  previewIcon: { fontSize: 26, lineHeight: 32 },
+  imageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

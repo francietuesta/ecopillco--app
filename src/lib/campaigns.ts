@@ -11,6 +11,8 @@ import { supabase } from '@/lib/supabase';
  * ------------------------------------------------------------------------- */
 
 export type CampaignType = 'institucional' | 'educativo' | 'comercial';
+/** Quién recibe el pop-up: vecinos, conductores o ambos. */
+export type CampaignAudience = 'todos' | 'ciudadano' | 'conductor';
 /**
  * How often a citizen sees the popup:
  * - `apertura`: every time the app starts (the recommended default).
@@ -29,6 +31,8 @@ export type Campaign = {
   title: string;
   content: string;
   type: CampaignType;
+  /** Público objetivo del pop-up. */
+  audience: CampaignAudience;
   imageUrl: string | null;
   frequency: CampaignFrequency;
   /** Minutes between displays when `frequency === 'intervalo'`. */
@@ -77,6 +81,30 @@ export const CAMPAIGN_TYPES: {
   { id: 'educativo', label: 'Educativo', icon: '📚', detail: 'Buenas prácticas ambientales, reciclaje y cuidado del agua.' },
   { id: 'comercial', label: 'Comercial', icon: '🛍️', detail: 'Promociones de comercios aliados y beneficios vecinales.' },
 ];
+
+export const CAMPAIGN_AUDIENCES: {
+  id: CampaignAudience;
+  label: string;
+  short: string;
+  hint: string;
+}[] = [
+  {
+    id: 'todos', label: 'Ciudadanos y conductores', short: 'Todos',
+    hint: 'El pop-up se muestra en la app de los vecinos y en la de los conductores.',
+  },
+  {
+    id: 'ciudadano', label: 'Solo ciudadanos', short: 'Ciudadanos',
+    hint: 'Solo los vecinos ven esta campaña al abrir su app.',
+  },
+  {
+    id: 'conductor', label: 'Solo conductores', short: 'Conductores',
+    hint: 'Solo el personal operativo y las cuadrillas ven esta campaña en su jornada.',
+  },
+];
+
+export function campaignAudienceMeta(audience: CampaignAudience) {
+  return CAMPAIGN_AUDIENCES.find((item) => item.id === audience) ?? CAMPAIGN_AUDIENCES[0];
+}
 
 export const CAMPAIGN_FREQUENCIES: {
   id: CampaignFrequency;
@@ -219,6 +247,7 @@ export function validateCampaignDraft(draft: CampaignDraft): string | null {
   if (content.length < 5) return 'Escribe un contenido breve de al menos 5 caracteres.';
   if (content.length > 1200) return 'El contenido no puede superar los 1200 caracteres.';
   if (!CAMPAIGN_TYPES.some((item) => item.id === draft.type)) return 'Selecciona un tipo de campaña válido.';
+  if (!CAMPAIGN_AUDIENCES.some((item) => item.id === draft.audience)) return 'Selecciona a quién está dirigida la campaña: ciudadanos, conductores o ambos.';
   if (!CAMPAIGN_FREQUENCIES.some((item) => item.id === draft.frequency)) return 'Selecciona una frecuencia de visualización válida.';
   if (draft.frequency === 'intervalo') {
     const minutes = Number(draft.intervalMinutes);
@@ -249,6 +278,7 @@ export function emptyCampaignDraft(): CampaignDraft {
     title: '',
     content: '',
     type: 'institucional',
+    audience: 'todos',
     imageUrl: null,
     frequency: 'apertura',
     intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
@@ -266,6 +296,7 @@ export function draftFromCampaign(campaign: Campaign): CampaignDraft {
     title: campaign.title,
     content: campaign.content,
     type: campaign.type,
+    audience: campaign.audience,
     imageUrl: campaign.imageUrl,
     frequency: campaign.frequency,
     intervalMinutes: campaign.intervalMinutes,
@@ -295,6 +326,11 @@ function text(value: unknown, fallback = ''): string {
 
 function normalizeType(value: unknown): CampaignType {
   return CAMPAIGN_TYPES.some((item) => item.id === value) ? value as CampaignType : 'institucional';
+}
+
+function normalizeAudience(value: unknown): CampaignAudience {
+  if (value === 'ciudadano' || value === 'conductor') return value;
+  return 'todos';
 }
 
 const FREQUENCY_ALIASES: Record<string, CampaignFrequency> = {
@@ -331,6 +367,7 @@ function normalizeCampaign(row: Record<string, unknown>): Campaign {
     title: text(row.titulo ?? row.title, 'Campaña municipal'),
     content: text(row.contenido ?? row.content),
     type: normalizeType(row.tipo ?? row.type),
+    audience: normalizeAudience(row.audiencia ?? row.audience),
     imageUrl: typeof (row.imagen_url ?? row.imageUrl) === 'string' && (row.imagen_url ?? row.imageUrl)
       ? String(row.imagen_url ?? row.imageUrl)
       : null,
@@ -352,6 +389,7 @@ function toRow(campaign: Campaign) {
     titulo: campaign.title,
     contenido: campaign.content,
     tipo: campaign.type,
+    audiencia: campaign.audience,
     imagen_url: campaign.imageUrl,
     frecuencia: campaign.frequency,
     intervalo_minutos: campaign.intervalMinutes,
@@ -428,6 +466,7 @@ function seedCampaigns(): Campaign[] {
       title: 'Bienvenido a EcoPillco',
       content: 'Tu municipalidad ahora te acompaña con horarios, reportes y campañas ambientales en un solo lugar. Revisa el cronograma de tu zona y suma tu granito de arena.',
       type: 'institucional',
+      audience: 'todos',
       imageUrl: null,
       frequency: 'apertura',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
@@ -444,6 +483,7 @@ function seedCampaigns(): Campaign[] {
       title: 'Taller de compostaje vecinal',
       content: 'Aprende a transformar tus residuos orgánicos en abono para tu huerto. Inscripciones abiertas en la oficina de medio ambiente de Pillcomarca.',
       type: 'educativo',
+      audience: 'todos',
       imageUrl: null,
       frequency: 'apertura',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
@@ -460,6 +500,7 @@ function seedCampaigns(): Campaign[] {
       title: 'Feria verde de mayo',
       content: 'Gracias por participar en la feria ambiental distrital. Muy pronto compartiremos las fotos y los resultados de la jornada.',
       type: 'comercial',
+      audience: 'todos',
       imageUrl: null,
       frequency: 'diaria',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
@@ -569,6 +610,7 @@ export async function saveCampaign(input: CampaignDraft): Promise<{ campaign: Ca
     title: input.title.trim(),
     content: input.content.trim(),
     type: input.type,
+    audience: normalizeAudience(input.audience),
     imageUrl: input.imageUrl?.trim() || null,
     frequency: input.frequency,
     intervalMinutes: normalizeInterval(input.intervalMinutes),
@@ -699,12 +741,18 @@ export function isCampaignDue(
   return now.getTime() - lastShown >= clampIntervalMinutes(campaign.intervalMinutes) * 60 * 1000;
 }
 
-/** First campaign that the citizen should see, respecting date range and frequency. */
-export async function pickCampaignForUser(userId: string, campaigns: Campaign[]): Promise<Campaign | null> {
+/** First campaign that the citizen or driver should see, respecting audience, date range and frequency. */
+export async function pickCampaignForUser(
+  userId: string,
+  campaigns: Campaign[],
+  role: 'ciudadano' | 'conductor' = 'ciudadano',
+): Promise<Campaign | null> {
   beginCampaignSession(userId);
   const today = campaignDateStamp();
   const seen = await readSeen(userId);
-  const live = sortCampaigns(campaigns.filter((campaign) => isCampaignLive(campaign, today)));
+  const live = sortCampaigns(campaigns.filter((campaign) =>
+    isCampaignLive(campaign, today)
+    && (campaign.audience === 'todos' || campaign.audience === role)));
 
   for (const campaign of live) {
     if (isCampaignDue(campaign, seen[campaign.id], sessionCampaigns)) return campaign;

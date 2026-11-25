@@ -35,6 +35,8 @@ export type RouteAssignment = {
   crew: string;
   driverId: string | null;
   driverName: string;
+  /** Ayudantes que acompañan al conductor en la cuadrilla. */
+  helpers: string[];
   notes: string;
   active: boolean;
   updatedAt: string;
@@ -86,6 +88,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Cayhuayna · eje Av. Universitaria', service: 'general',
     days: ['lun', 'mie', 'vie'], shift: 'manana', startTime: '07:00', endTime: '09:00',
     crew: 'Cuadrilla municipal A', driverId: null, driverName: 'Luis Quispe',
+    helpers: ['Pedro Ñahui', 'Rosa De la Cruz', 'Miguel Soto'],
     notes: 'Recojo domiciliario de residuos generales. Punto de encuentro: losa deportiva de Cayhuayna.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -95,6 +98,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Cayhuayna · eje Av. Juan Velasco', service: 'general',
     days: ['mar', 'jue', 'sab'], shift: 'manana', startTime: '09:00', endTime: '11:00',
     crew: 'Cuadrilla municipal B', driverId: null, driverName: 'María Salazar',
+    helpers: ['Ana Beltrán', 'Hugo Tapia', 'Sofía Rojas'],
     notes: 'Cobertura de Av. Juan Velasco Alvarado y calles aledañas. Campana previa al paso del camión.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -104,6 +108,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Pillcomarca · eje Av. Túpac Amaru', service: 'general',
     days: ['lun', 'jue', 'sab'], shift: 'tarde', startTime: '14:00', endTime: '16:00',
     crew: 'Cuadrilla municipal C', driverId: null, driverName: 'Jorge Ramos',
+    helpers: ['Marco Villalba', 'Elena Cárdenas', 'Raúl Poma'],
     notes: 'Recojo en el casco urbano. Evitar estacionar frente al mercado durante el horario de paso.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -113,6 +118,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Aparicio Pomares · Jr. Los Álamos', service: 'reciclaje',
     days: ['mar', 'vie'], shift: 'tarde', startTime: '16:00', endTime: '18:00',
     crew: 'Cuadrilla de reciclaje A', driverId: null, driverName: 'Rosa Huamán',
+    helpers: ['Nelly Ayala', 'Julio Ccori', 'Marisol Ttito'],
     notes: 'Solo residuos aprovechables limpios y secos: plástico, papel, cartón, vidrio y metales.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -122,6 +128,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Huayopampa · camino principal', service: 'reciclaje',
     days: ['mie'], shift: 'manana', startTime: '08:00', endTime: '10:00',
     crew: 'Cuadrilla de reciclaje B', driverId: null, driverName: 'Édgar Campos',
+    helpers: ['Fanny Ortiz', 'Luis Ponce', 'Carmen Ríos'],
     notes: 'Punto de acopio temporal en la escuela del sector. Entrega tus bolsas verdes al paso de la unidad.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -131,6 +138,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'San Luis · calles del sector', service: 'reciclaje',
     days: ['sab'], shift: 'manana', startTime: '07:00', endTime: '09:00',
     crew: 'Cuadrilla de reciclaje A', driverId: null, driverName: 'Rosa Huamán',
+    helpers: ['Nelly Ayala', 'Julio Ccori', 'Marisol Ttito'],
     notes: 'Ruta quincenal de aprovechables. Se suspendió el domingo por feriado distrital.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -140,6 +148,7 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     sector: 'Vista Alegre · calles del sector', service: 'general',
     days: ['dom'], shift: 'manana', startTime: '06:00', endTime: '08:00',
     crew: 'Cuadrilla municipal D', driverId: null, driverName: 'Raúl Espinoza',
+    helpers: ['Alberto Yupanqui', 'Yesenia Flores', 'Richard Gutiérrez'],
     notes: 'Turno dominical de refuerzo para residuos generales. Horario sujeto a cambios por campañas.',
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
@@ -245,6 +254,20 @@ export function resolveDriverAssignment(
   return candidates[hash];
 }
 
+/** Cantidad máxima de ayudantes que acepta el formulario del administrador. */
+export const MAX_HELPERS = 6;
+
+/** Nombres de ayudantes limpios y sin duplicados. */
+export function cleanHelpers(helpers: string[]): string[] {
+  return Array.from(new Set(helpers.map((name) => name.trim()).filter(Boolean))).slice(0, MAX_HELPERS);
+}
+
+/** Texto corto con los ayudantes de una cuadrilla. */
+export function helpersLabel(assignment: Pick<RouteAssignment, 'helpers'>): string {
+  const helpers = cleanHelpers(assignment.helpers || []);
+  return helpers.length ? helpers.join(', ') : 'Sin ayudantes registrados';
+}
+
 /** Fresh draft for the admin form. */
 export function emptyDraft(): AssignmentDraft {
   const meta = DEMO_ROUTES[0];
@@ -260,12 +283,17 @@ export function emptyDraft(): AssignmentDraft {
     crew: '',
     driverId: null,
     driverName: '',
+    helpers: ['', '', ''],
     notes: '',
     active: true,
   };
 }
 
 export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
+  // Siempre mostramos tres casillas de ayudante para mantener el formulario igual
+  // que al crear una cuadrilla nueva.
+  const helpers = cleanHelpers(assignment.helpers || []);
+  while (helpers.length < 3) helpers.push('');
   return {
     id: assignment.id,
     routeId: assignment.routeId,
@@ -279,6 +307,7 @@ export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
     crew: assignment.crew,
     driverId: assignment.driverId,
     driverName: assignment.driverName,
+    helpers,
     notes: assignment.notes,
     active: assignment.active,
   };
@@ -294,7 +323,8 @@ export function validateDraft(draft: AssignmentDraft): string | null {
   if (draft.endTime <= draft.startTime) return 'La hora de fin debe ser posterior a la hora de inicio.';
   if (!draft.zone.trim()) return 'Selecciona la zona o sector de Pillcomarca.';
   if (!draft.sector.trim()) return 'Describe la zona o calle de referencia.';
-  if (!draft.driverName.trim() && !draft.crew.trim()) return 'Asigna un conductor o una cuadrilla responsable.';
+  if (!draft.driverName.trim()) return 'Escribe el nombre del conductor responsable.';
+  if (cleanHelpers(draft.helpers).length > MAX_HELPERS) return `Puedes registrar hasta ${MAX_HELPERS} ayudantes.`;
   return null;
 }
 
@@ -331,6 +361,13 @@ function normalizeShift(value: unknown): ShiftId {
   return value === 'tarde' || value === 'noche' ? value : 'manana';
 }
 
+function normalizeHelpers(value: unknown): string[] {
+  const source = Array.isArray(value)
+    ? value
+    : typeof value === 'string' ? value.split(',') : [];
+  return cleanHelpers(source.map((item) => String(item ?? '')));
+}
+
 function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
   const routeId = String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id);
   const meta = routeMeta(routeId);
@@ -349,6 +386,7 @@ function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
     crew: String(row.cuadrilla ?? row.crew ?? ''),
     driverId: typeof row.conductor_id === 'string' && row.conductor_id ? row.conductor_id : null,
     driverName: String(row.conductor_nombre ?? row.driverName ?? ''),
+    helpers: normalizeHelpers(row.ayudantes ?? row.helpers),
     notes: String(row.notas ?? row.notes ?? ''),
     active: row.activa === undefined && row.active === undefined ? true : Boolean(row.activa ?? row.active),
     updatedAt: String(row.updated_at ?? row.updatedAt ?? new Date().toISOString()),
@@ -370,6 +408,7 @@ function toRow(assignment: RouteAssignment) {
     cuadrilla: assignment.crew,
     conductor_id: assignment.driverId,
     conductor_nombre: assignment.driverName,
+    ayudantes: assignment.helpers,
     notas: assignment.notes,
     activa: assignment.active,
     updated_at: assignment.updatedAt,
@@ -441,6 +480,8 @@ export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignme
     id: draft.id || localId(),
     routeName: meta.name,
     truck: meta.truck,
+    driverName: draft.driverName.trim(),
+    helpers: cleanHelpers(draft.helpers),
     updatedAt: new Date().toISOString(),
   };
   const local = (await readLocal()) ?? SEED_ASSIGNMENTS;

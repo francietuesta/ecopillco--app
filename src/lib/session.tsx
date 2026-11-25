@@ -1,8 +1,8 @@
-import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { User } from '@supabase/supabase-js';
 import { resetCampaignSession } from '@/lib/campaigns';
 import { supabase } from '@/lib/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { User } from '@supabase/supabase-js';
+import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 
 export type Role = 'ciudadano' | 'conductor' | 'administrativo';
 type Profile = { id: string; role: Role; name: string; email?: string };
@@ -11,7 +11,7 @@ type Profile = { id: string; role: Role; name: string; email?: string };
 // Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
 // un JWT real y RLS lo permita). Si la cuenta aún no existe, se usa este acceso
 // local de respaldo, que guarda los cambios solo en el dispositivo.
-export const ADMIN_EMAIL = 'francietusta@gmail.com';
+export const ADMIN_EMAIL = 'francietuesta1@gmail.com';
 export const ADMIN_PASSWORD = 'francie123#';
 const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
 /** Identificador de la sesión administrativa local (sin JWT de Supabase). */

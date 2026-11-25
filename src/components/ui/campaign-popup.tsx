@@ -5,20 +5,24 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { cardShadow } from '@/constants/theme';
 import {
-  CAMPAIGN_UI, campaignDateRange, campaignTypeMeta, frequencyLabel,
+  CAMPAIGN_UI, campaignAudienceMeta, campaignDateRange, campaignTypeMeta, frequencyLabel,
   loadCampaigns, markCampaignShown, pickCampaignForUser, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
 
 /**
- * Citizen-facing popup of Module 4. It loads the campaigns, chooses the first
- * one that is live and due according to the configured frequency, and marks it
- * as seen before opening. Advertising failures never block the app.
+ * Popup of Module 4 for citizens and drivers. It loads the campaigns, chooses
+ * the first one that is live, targeted to the role and due according to the
+ * configured frequency, and marks it as seen before opening. Advertising
+ * failures never block the app.
  *
  * Campaigns set to "every app start" are shown again when the app comes back
  * from the background, matching what the administrator configured.
  */
-export function CampaignPopup({ userId }: { userId: string }) {
+export function CampaignPopup({ userId, role = 'ciudadano' }: {
+  userId: string;
+  role?: 'ciudadano' | 'conductor';
+}) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [visible, setVisible] = useState(false);
   const [check, setCheck] = useState(0);
@@ -28,18 +32,18 @@ export function CampaignPopup({ userId }: { userId: string }) {
     void (async () => {
       try {
         const { campaigns } = await loadCampaigns();
-        const next = await pickCampaignForUser(userId, campaigns);
+        const next = await pickCampaignForUser(userId, campaigns, role);
         if (!active || !next) return;
         await markCampaignShown(userId, next);
         if (!active) return;
         setCampaign(next);
         setVisible(true);
       } catch {
-        // Publicidad no crítica: si falla, el ciudadano sigue usando la app.
+        // Publicidad no crítica: si falla, la app sigue funcionando.
       }
     })();
     return () => { active = false; };
-  }, [userId, check]);
+  }, [userId, role, check]);
 
   // Each return to the app starts a new display session, so "every app start"
   // campaigns appear again. Other frequencies are still gated by their timestamps.
@@ -109,6 +113,10 @@ export function CampaignPopup({ userId }: { userId: string }) {
               <View style={styles.metaRow}>
                 <Text style={styles.metaIcon}>🔔</Text>
                 <Text style={styles.metaText}>{frequencyLabel(campaign.frequency, campaign.intervalMinutes)}</Text>
+              </View>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaIcon}>👥</Text>
+                <Text style={styles.metaText}>Dirigido a: {campaignAudienceMeta(campaign.audience).short}</Text>
               </View>
             </View>
 

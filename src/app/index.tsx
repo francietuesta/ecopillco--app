@@ -4,6 +4,7 @@ import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
+import { NoticeBanner } from '@/components/ui/notice-banner';
 import { CitizenBalanceCard } from '@/components/citizen-balance-card';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { FleetMap } from '@/components/fleet-map';
@@ -133,6 +134,8 @@ function HomeScreen() {
         <Text style={styles.liveHint}>{route.sector}</Text>
       </View>
     </View>}>
+
+    <NoticeBanner location="inicio" />
 
     <SectionTitle action={home ? <Badge tone="green" dot>Definida</Badge> : <Badge tone="amber">Pendiente</Badge>}>Mi punto de recolección</SectionTitle>
     <Card>

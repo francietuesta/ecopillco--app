@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard } from '@/components/ui/app-ui';
+import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
 
 const news = [
@@ -21,6 +22,7 @@ export default function NewsScreen() {
   const [filter, setFilter] = useState('Todas');
   const visible = news.filter((n) => filter === 'Todas' || n.category === filter);
   return <AppScreen title="Novedades" subtitle="Tu comunidad, al día" footer={<CitizenNav active="Novedades" />}>
+    <NoticeBanner location="novedades" />
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>

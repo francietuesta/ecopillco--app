@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
 import { WeighingControl } from '@/components/weighing-control';
+import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { AssignedTaskCard } from '@/components/ui/assigned-task-card';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
@@ -58,6 +59,7 @@ export default function CollectorRouteScreen() {
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
 
   return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<ConductorMenu active="Ruta asignada" />}>
+    {profile ? <CampaignPopup userId={profile.id} role="conductor" /> : null}
     <AssignedTaskCard />
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>

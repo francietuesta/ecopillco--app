@@ -19,6 +19,7 @@
 - Si la tabla o la conexión no están disponibles, las filas quedan en una cola local del dispositivo y se reintentan automáticamente, igual que el Módulo 2.
 - La migración `202611170007_waste_typing.sql` crea la tabla, índices y políticas RLS. Debe aplicarse después del Módulo 2 porque reutiliza `ecopillco_is_field_operator()`. La migración `202611240002_segregation_qr.sql` agrega `tipo_registro`, `codigo_segregacion`, `evidencia_url` y el padrón `codigos_segregacion` con 12 códigos de demostración.
 - El escáner QR usa `expo-camera`, incluido en Expo Go. Un development build o APK ya instalado debe reconstruirse para incorporar el módulo nativo.
+- **Saldo ecológico:** el ciudadano vincula su cuenta con su código `ECO-SEG` desde Inicio. Sus entregas de segregación se leen de `registros_residuos` y se convierten en kilos y eco-puntos con la regla provisional de `src/lib/citizen-balance.ts`. La migración `202611240008_segregation_account_balance.sql` agrega `usuarios.codigo_segregacion`, las funciones de vinculación y la política RLS para que cada vecino lea solo sus propias entregas. Los descuentos de la sección Beneficios siguen siendo un catálogo de referencia sin canje automático.
 
 
 ## Módulo 1: georreferenciación y pruebas por rol

@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, SearchBar, SectionTitle } from '@/components/ui/app-ui';
+import { NoticeBanner } from '@/components/ui/notice-banner';
 import { cardShadow, UI } from '@/constants/theme';
+import { useRemoteData } from '@/hooks/use-remote-data';
+import { formatPoints, loadCitizenBalance, type CitizenBalance } from '@/lib/citizen-balance';
+import { useSession } from '@/lib/session';
+import { formatKg } from '@/lib/waste-typing';
 
 const promotions = [
   { id: 1, store: 'EcoMarket Los Pinos', district: 'Pillcomarca', category: 'Comercios', discount: '15% OFF', description: 'En productos ecológicos y biodegradables.', validity: 'Hasta el 31 de mayo de 2026', code: 'ECO-PINOS-15' },
@@ -16,6 +21,9 @@ const categoryIcon: Record<string, string> = { Comercios: '🛍️', Servicios: 
 const categoryTint: Record<string, string> = { Comercios: '#E8F1FE', Servicios: '#E9F1FE', Eventos: '#FEF0DE' };
 
 export default function PromotionsScreen() {
+  const { profile } = useSession();
+  const loadBalance = useCallback(() => loadCitizenBalance(profile?.id), [profile?.id]);
+  const { data: balance } = useRemoteData<CitizenBalance | null>(loadBalance, null);
   const [district, setDistrict] = useState('Pillcomarca');
   const [filter, setFilter] = useState('Todas');
   const [search, setSearch] = useState('');
@@ -24,8 +32,10 @@ export default function PromotionsScreen() {
   const visible = promotions.filter((p) => p.district === district
     && (filter === 'Todas' || p.category === filter)
     && (!query || `${p.store} ${p.description} ${p.discount}`.toLowerCase().includes(query)));
+  const balanceDemo = balance?.source === 'demo';
 
   return <AppScreen title="Beneficios" subtitle="Canjea con tu comunidad" footer={<CitizenNav active="Beneficios" />}>
+    <NoticeBanner location="beneficios" />
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>
@@ -39,6 +49,29 @@ export default function PromotionsScreen() {
         <Text style={styles.heroPillText}>✦ {visible.length} beneficio(s) disponible(s)</Text>
       </View>
     </HeroCard>
+
+    <Card style={styles.pointsCard}>
+      <View style={styles.pointsRow}>
+        <View style={styles.pointsIcon}><Text style={styles.pointsEmoji}>♻️</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text type="smallBold">{balance ? `${formatPoints(balance.points)} eco-puntos acumulados` : 'Consultando eco-puntos…'}</Text>
+          <Text type="small" themeColor="textSecondary">
+            {!balance
+              ? 'Estamos revisando tus entregas de segregación.'
+              : balanceDemo
+                ? 'Vincula tu código ECO-SEG en Inicio para ver tu saldo real.'
+                : `${formatKg(balance.totalKg)} kg de segregación · Código ${balance.codigo}`}
+          </Text>
+        </View>
+        <Badge tone={!balance ? 'gray' : balanceDemo ? 'amber' : 'green'} dot>
+          {!balance ? 'Consultando' : balanceDemo ? 'Ejemplo' : 'Al día'}
+        </Badge>
+      </View>
+      <Text type="small" style={styles.pointsHelp}>
+        Los eco-puntos se acumulan con cada entrega de segregación registrada por el camión.
+        El catálogo de canjes se habilitará con la tarifa oficial de la municipalidad.
+      </Text>
+    </Card>
 
     <SearchBar value={search} onChangeText={setSearch} placeholder="Buscar productos o comercios" />
 
@@ -88,6 +121,11 @@ export default function PromotionsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pointsCard: { gap: 10, paddingVertical: 14 },
+  pointsRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  pointsIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  pointsEmoji: { fontSize: 23, lineHeight: 29 },
+  pointsHelp: { color: UI.muted, fontSize: 11, lineHeight: 16 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroTag: { color: 'rgba(255,255,255,0.8)', fontSize: 10, lineHeight: 15, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { color: '#FFFFFF', fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.5 },
