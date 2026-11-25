@@ -31,6 +31,8 @@ export type FieldRecord = {
   observacion: string;
   evidencia_url: string | null;
   created_at: string;
+  /** El administrador marcó la incidencia como atendida. */
+  atendido?: boolean;
   /** True when the row is still queued in this device and not yet in Supabase. */
   pending?: boolean;
 };
@@ -93,6 +95,7 @@ function normalizeRecord(row: Record<string, unknown>, pending = false): FieldRe
     observacion: String(row.observacion || ''),
     evidencia_url: typeof row.evidencia_url === 'string' && row.evidencia_url ? row.evidencia_url : null,
     created_at: String(row.created_at || new Date().toISOString()),
+    atendido: row.atendido === true,
     ...(pending ? { pending: true } : {}),
   };
 }
@@ -178,6 +181,22 @@ export async function syncPendingFieldRecords(): Promise<number> {
   }
   await writePending(remaining);
   return synced;
+}
+
+/**
+ * Marca una incidencia de conductor como atendida (o la reabre) desde el panel.
+ * Devuelve synced=false cuando la columna aún no existe o no hay conexión; la
+ * pantalla mantiene el cambio local para que el filtro siga siendo útil.
+ */
+export async function resolveFieldRecord(id: string, atendido: boolean): Promise<{ synced: boolean }> {
+  if (id.startsWith('demo-')) return { synced: false };
+  try {
+    const { error } = await supabase.from('registros_campo').update({ atendido }).eq('id', id);
+    if (error) throw error;
+    return { synced: true };
+  } catch {
+    return { synced: false };
+  }
 }
 
 /**

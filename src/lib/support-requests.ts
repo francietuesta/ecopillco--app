@@ -12,6 +12,8 @@ import { supabase } from '@/lib/supabase';
 
 export type SupportCategory = 'recoleccion' | 'horarios' | 'reportes' | 'app' | 'reclamo' | 'otro';
 export type SupportStatus = 'pendiente' | 'en_revision' | 'atendida';
+/** Quién escribe la solicitud: separa el Centro de ayuda por tipo de autor. */
+export type SupportRole = 'ciudadano' | 'conductor';
 
 export type SupportRequest = {
   id: string;
@@ -19,6 +21,8 @@ export type SupportRequest = {
   nombre: string;
   contacto: string;
   categoria: SupportCategory;
+  /** Autor de la solicitud; las filas antiguas se asumen de ciudadanos. */
+  rol: SupportRole;
   mensaje: string;
   /** Foto adjunta (URL pública de Supabase o URI local mientras está pendiente). */
   imagen_url: string;
@@ -51,6 +55,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     nombre: 'Lucía Paredes',
     contacto: 'lucia.paredes@correo.com',
     categoria: 'horarios',
+    rol: 'ciudadano',
     mensaje: 'Buenas tardes, el camión pasa por mi calle antes de las 6 de la mañana y todavía tengo la basura adentro. ¿Pueden decirme el horario exacto para Cayhuayna?',
     imagen_url: '',
     estado: 'pendiente',
@@ -63,6 +68,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     nombre: 'Rosa Huamán',
     contacto: '987 654 321',
     categoria: 'recoleccion',
+    rol: 'ciudadano',
     mensaje: 'En el jirón Los Álamos llevamos tres días sin recolección. Hay bolsas acumuladas en la esquina y ya empieza a oler mal.',
     imagen_url: '',
     estado: 'pendiente',
@@ -75,6 +81,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     nombre: 'Carlos Mendoza',
     contacto: 'carlos.m@correo.com',
     categoria: 'app',
+    rol: 'conductor',
     mensaje: 'Cuando intento enviar un reporte con foto, la aplicación se cierra sola. Uso un celular Android. ¿Qué puedo hacer?',
     imagen_url: '',
     estado: 'en_revision',
@@ -87,6 +94,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     nombre: 'María Salazar',
     contacto: 'maria.salazar@correo.com',
     categoria: 'reportes',
+    rol: 'conductor',
     mensaje: 'Registré un punto crítico frente al mercado hace una semana y sigue apareciendo como pendiente. ¿Ya lo revisaron?',
     imagen_url: '',
     estado: 'atendida',
@@ -99,6 +107,7 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     nombre: 'Jorge Ramos',
     contacto: '956 112 233',
     categoria: 'reclamo',
+    rol: 'conductor',
     mensaje: 'El camión dejó residuos regados en la Av. Túpac Amaru después de pasar. Solicito que la cuadrilla regrese a limpiar la zona.',
     imagen_url: '',
     estado: 'pendiente',
@@ -132,6 +141,7 @@ function normalize(row: Record<string, unknown>): SupportRequest {
     nombre: String(row.nombre || 'Vecino'),
     contacto: String(row.contacto || ''),
     categoria: (row.categoria || 'otro') as SupportCategory,
+    rol: row.rol === 'conductor' ? 'conductor' : 'ciudadano',
     mensaje: String(row.mensaje || ''),
     imagen_url: String(row.imagen_url || ''),
     estado: (row.estado || 'pendiente') as SupportStatus,
@@ -247,6 +257,8 @@ export async function createSupportRequest(input: {
   contacto?: string;
   categoria: SupportCategory;
   mensaje: string;
+  /** Autor de la solicitud (por defecto, ciudadano). */
+  rol?: SupportRole;
   /** URL pública de la foto ya subida. */
   imagenUrl?: string | null;
   /** URI local de la foto, para mostrarla mientras la solicitud es local. */
@@ -258,6 +270,7 @@ export async function createSupportRequest(input: {
     nombre: input.nombre.trim() || 'Vecino',
     contacto: (input.contacto || '').trim(),
     categoria: input.categoria,
+    rol: input.rol === 'conductor' ? 'conductor' : 'ciudadano',
     mensaje: input.mensaje.trim(),
     imagen_url: input.imagenUrl || input.imagenLocal || '',
     estado: 'pendiente',
@@ -272,6 +285,7 @@ export async function createSupportRequest(input: {
       nombre: fallback.nombre,
       contacto: fallback.contacto || null,
       categoria: fallback.categoria,
+      rol: fallback.rol,
       mensaje: fallback.mensaje,
       imagen_url: input.imagenUrl || null,
       estado: 'pendiente',
@@ -279,8 +293,8 @@ export async function createSupportRequest(input: {
       updated_at: fallback.created_at,
     };
     let { data, error } = await supabase.from('solicitudes_ayuda').insert(payload).select('*').single();
-    if (error && (/imagen_url/i.test(error.message) || /imagen_url/i.test(error.details || ''))) {
-      // La migración que agrega la columna aún no se aplicó: guarda sin foto.
+    if (error && (/imagen_url|rol/i.test(`${error.message} ${error.details || ''}`))) {
+      // La migración que agrega la foto o el rol aún no se aplicó: guarda lo básico.
       const { usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at } = payload;
       const retry = await supabase.from('solicitudes_ayuda').insert({
         usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at,
@@ -290,8 +304,10 @@ export async function createSupportRequest(input: {
     }
     if (error) throw error;
     const normalized = normalize(data);
+    const row: Record<string, unknown> = (data || {}) as Record<string, unknown>;
     const request: SupportRequest = {
       ...normalized,
+      rol: typeof row.rol === 'string' ? normalized.rol : fallback.rol,
       imagen_url: normalized.imagen_url || fallback.imagen_url,
     };
     const local = await readLocal();

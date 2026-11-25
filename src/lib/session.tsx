@@ -14,7 +14,9 @@ type Profile = { id: string; role: Role; name: string; email?: string };
 export const ADMIN_EMAIL = 'francietusta@gmail.com';
 export const ADMIN_PASSWORD = 'francie123#';
 const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
-const ADMIN_PROFILE: Profile = { id: 'admin-local', role: 'administrativo', name: 'Administrador municipal' };
+/** Identificador de la sesión administrativa local (sin JWT de Supabase). */
+export const LOCAL_ADMIN_ID = 'admin-local';
+const ADMIN_PROFILE: Profile = { id: LOCAL_ADMIN_ID, role: 'administrativo', name: 'Administrador municipal' };
 
 const SessionContext = createContext<{
   profile: Profile | null; ready: boolean; pendingEmail: string | null;
@@ -37,6 +39,9 @@ function signInError(error: { code?: string; status?: number; message?: string; 
   }
   if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
     return 'El correo o la contraseña no son correctos. Usa los datos con los que creaste tu cuenta de EcoPillco.';
+  }
+  if (error.code === 'user_banned' || /user is banned|banned/i.test(message)) {
+    return 'Tu cuenta está suspendida por la municipalidad. Comunícate con la administración para recuperar el acceso.';
   }
   if (error.code === 'email_provider_disabled') {
     return 'El acceso por correo está deshabilitado en Supabase. Contacta a la administración.';
@@ -93,6 +98,7 @@ function normalizeRole(value: string): Role | null {
 }
 
 const PROFILE_ERROR = 'No pudimos consultar ni crear tu perfil. Verifica que tu cuenta tenga un registro en usuarios vinculado a tu ID de autenticación.';
+const SUSPENDED_PROFILE_ERROR = 'Tu cuenta está suspendida por la municipalidad. Comunícate con la administración para recuperar el acceso.';
 
 function metadataText(user: User, keys: string[]): string {
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -111,7 +117,19 @@ function defaultRole(user: User, selectedRole?: Role): Role {
 }
 
 function readProfile(id: string) {
-  return supabase.from('usuarios').select('rol, nombre').eq('id', id).maybeSingle();
+  // `activo` llega con la migración de gestión de cuentas; si aún no existe se
+  // consulta el contrato anterior para no romper el inicio de sesión.
+  return supabase
+    .from('usuarios')
+    .select('rol, nombre, activo')
+    .eq('id', id)
+    .maybeSingle()
+    .then(async (result) => {
+      if (result.error && (result.error.code === '42703' || result.error.code === 'PGRST204' || /activo/i.test(result.error.message))) {
+        return supabase.from('usuarios').select('rol, nombre').eq('id', id).maybeSingle();
+      }
+      return result;
+    });
 }
 
 async function createProfile(user: User, selectedRole?: Role): Promise<void> {
@@ -155,6 +173,7 @@ async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
   if (error || !data) throw new Error(PROFILE_ERROR);
   const role = normalizeRole(data.rol);
   if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la municipalidad.');
+  if ((data as { activo?: boolean | null }).activo === false) throw new Error(SUSPENDED_PROFILE_ERROR);
   return { id: user.id, role, name: data.nombre || 'Vecino', email: user.email?.trim() || undefined };
 }
 
@@ -231,6 +250,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
     // Verificación en dos pasos obligatoria para conductores.
     if (selectedRole === 'conductor') {
       try {
+        // Valida rol y estado antes de enviar el código: una cuenta suspendida
+        // no debe recibir el paso de 2FA.
+        const next = await loadProfile(data.user, selectedRole);
+        if (next.role !== selectedRole) {
+          throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+        }
         await sendEmailCode(normalizedEmail);
       } catch (codeError) {
         await supabase.auth.signOut().catch(() => undefined);

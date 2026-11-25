@@ -91,7 +91,7 @@ export const DEMO_FIELD_RECORDS: FieldRecord[] = [
     id: 'demo-record-3', conductor_id: 'demo-user-3', conductor_nombre: 'María Salazar',
     ruta_id: 'ruta-azul', sector: 'Cayhuayna · eje Juan Velasco', tipo_residuo: 'vidrio',
     kg: 42.8, incidencia: 'obstruccion_vial', observacion: 'Camión estacionado bloqueó el pasaje por 15 minutos.',
-    evidencia_url: null, created_at: '2026-11-18T10:20:00-05:00',
+    evidencia_url: null, created_at: '2026-11-18T10:20:00-05:00', atendido: true,
   },
   {
     id: 'demo-record-4', conductor_id: 'demo-user-3', conductor_nombre: 'María Salazar',

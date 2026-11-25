@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat, Chips } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
+import { UserManager } from '@/components/ui/user-manager';
+import { ReportsCenter } from '@/components/ui/reports-center';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { type Report, routeStatus } from '@/lib/models';
@@ -23,7 +25,6 @@ import {
 import {
   ADMIN_PERMISSIONS, DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS, type AdminUser,
 } from '@/lib/demo-admin';
-import { loadSupportRequests } from '@/lib/support-requests';
 
 type User = AdminUser;
 
@@ -35,7 +36,7 @@ const TABS = [
   { label: 'Monitoreo', icon: '◎' },
   { label: 'Programación', icon: '🗓' },
   { label: 'Usuarios y Roles', icon: '👥' },
-  { label: 'Reportes', icon: '⚑' },
+  { label: 'Reportes y Ayuda', icon: '⚑' },
   { label: 'Registros', icon: '▤' },
   { label: 'Segregación', icon: '♻️' },
   { label: 'Campañas y Pop-ups', icon: '📣' },
@@ -71,10 +72,10 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     title: 'Usuarios y Roles',
     subtitle: 'Visualiza, filtra y gestiona perfiles y permisos del distrito.',
   },
-  Reportes: {
-    badge: 'Alertas ciudadanas',
-    title: 'Reportes de la comunidad',
-    subtitle: 'Valida y despacha las alertas que envían los vecinos desde la app.',
+  'Reportes y Ayuda': {
+    badge: 'Reportes y Centro de ayuda',
+    title: 'Reportes de ciudadanos\ny conductores',
+    subtitle: 'Una sola bandeja: alertas, incidencias y solicitudes de ayuda con buscador, fechas y estado de atención.',
   },
   Registros: {
     badge: 'Módulo 2 · trabajo de campo',
@@ -164,18 +165,9 @@ export default function AdminDashboardScreen() {
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
-  const [pendingHelp, setPendingHelp] = useState(0);
   const dimensions = useWindowDimensions();
   const isDesktop = dimensions.width >= 1024;
   const pageCopy = PAGE_COPY[tab];
-
-  useEffect(() => {
-    let active = true;
-    void loadSupportRequests().then(({ items }) => {
-      if (active) setPendingHelp(items.filter((item) => item.estado === 'pendiente').length);
-    });
-    return () => { active = false; };
-  }, []);
 
   // Botón de retroceso del panel: vuelve a la pantalla anterior si existe;
   // como el panel es la raíz del escritorio, en su defecto regresa al acceso.
@@ -210,48 +202,6 @@ export default function AdminDashboardScreen() {
     }
   };
 
-  const changeRole = async (userId: string, newRole: string) => {
-    setBusy(userId); setError('');
-    if (team.data.demo) {
-      team.setData((current) => ({
-        ...current,
-        items: current.items.map((item) => item.id === userId ? { ...item, rol: newRole } : item),
-      }));
-      setBusy(null);
-      return;
-    }
-    try {
-      const { error } = await supabase.from('usuarios').update({ rol: newRole }).eq('id', userId);
-      if (error) throw error;
-      team.refresh();
-    } catch {
-      setError('No se pudo cambiar el rol del usuario.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggleStatus = async (user: User) => {
-    setBusy(user.id); setError('');
-    if (team.data.demo) {
-      team.setData((current) => ({
-        ...current,
-        items: current.items.map((item) => item.id === user.id ? { ...item, activo: !item.activo } : item),
-      }));
-      setBusy(null);
-      return;
-    }
-    try {
-      const { error } = await supabase.from('usuarios').update({ activo: !user.activo }).eq('id', user.id);
-      if (error) throw error;
-      team.refresh();
-    } catch {
-      setError('No se pudo actualizar el estado de la cuenta.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
   // Solo una sesión administrativa activa puede ver el panel.
   if (profile?.role !== 'administrativo') return <Redirect href="/login" />;
 
@@ -264,7 +214,7 @@ export default function AdminDashboardScreen() {
           <Text type="title" style={styles.restrictedTitle}>Acceso restringido</Text>
           <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
           <AppButton icon="🔔" title="Avisos masivos" onPress={() => router.push('/notifications')} />
-          <AppButton icon="💡" variant="outline" title="Centro de ayuda" onPress={() => router.push('/help-tutorials')} />
+          <AppButton icon="⚑" variant="outline" title="Reportes y ayuda" onPress={() => router.push('/help-tutorials')} />
           <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void signOut()} />
         </View>
       </View>
@@ -322,13 +272,6 @@ export default function AdminDashboardScreen() {
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
             <Text style={styles.navItemIcon}>📣</Text>
             <Text style={styles.navItemText}>Avisos masivos</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/help-tutorials')}
-            accessibilityLabel={pendingHelp ? `Centro de ayuda, ${pendingHelp} solicitud(es) pendiente(s)` : 'Centro de ayuda'}
-            style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
-            <Text style={styles.navItemIcon}>💡</Text>
-            <Text style={[styles.navItemText, { flex: 1 }]}>Centro de ayuda</Text>
-            {pendingHelp ? <Badge tone="amber" dot>{pendingHelp}</Badge> : null}
           </Pressable>
           <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
@@ -391,44 +334,9 @@ export default function AdminDashboardScreen() {
 
         {tab === 'Programación' ? <RouteProgramming /> : null}
 
-        {tab === 'Usuarios y Roles' ? <>
-          <Notice>{team.data.demo
-            ? 'Estás viendo usuarios de demostración porque la tabla usuarios aún no existe en Supabase. Cambia roles y suspende cuentas para probar la pantalla.'
-            : 'Los cambios de rol y estado se guardan en Supabase (tabla usuarios).'}</Notice>
-          {team.loading ? <ActivityIndicator color={UI.primary} />
-            : users.length ? users.map((u) => <Card key={u.id} style={styles.userCard}>
-              <View style={styles.userHead}>
-                <View style={styles.avatar}>
-                  <Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
-                  <Text type="small" themeColor="textSecondary">{roleLabel(u.rol)}</Text>
-                </View>
-                <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
-              </View>
-              <View style={styles.roleBlock}>
-                <Text type="small" themeColor="textSecondary">Rol asignado</Text>
-                <Chips values={ROLES.map((role) => role.label)} value={roleLabel(u.rol)}
-                  onChange={(label) => {
-                    const next = ROLES.find((role) => role.label === label);
-                    if (next && next.id !== u.rol) void changeRole(u.id, next.id);
-                  }} />
-              </View>
-              <View style={styles.actionButtons}>
-                <AppButton compact variant={u.activo ? 'danger' : 'secondary'}
-                  title={u.activo ? 'Suspender cuenta' : 'Reactivar cuenta'}
-                  loading={busy === u.id} onPress={() => void toggleStatus(u)} />
-              </View>
-            </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
-          <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
-        </> : null}
+        {tab === 'Usuarios y Roles' ? <UserManager currentUserId={profile?.id} onChanged={team.refresh} /> : null}
 
-        {tab === 'Reportes' ? <>
-          <Notice>Reportes ciudadanos de EcoPillco. Los nuevos reportes llegan con estado «pendiente» desde la app.</Notice>
-          {reportsList()}
-          <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
-        </> : null}
+        {tab === 'Reportes y Ayuda' ? <ReportsCenter /> : null}
 
         {tab === 'Registros' ? <>
           <Notice>{fieldData.data.demo
@@ -574,9 +482,6 @@ const styles = StyleSheet.create({
   reportIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FEF0DE', alignItems: 'center', justifyContent: 'center' },
   reportEmoji: { fontSize: 20, lineHeight: 26 },
 
-  // Usuarios y roles
-  userCard: { gap: 12 },
-  userHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  roleBlock: { gap: 6 },
+  // Acciones de registros y reportes
   actionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
 });

@@ -3,14 +3,15 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 
 import * as ImagePicker from 'expo-image-picker';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
-  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat,
+  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { ReportsCenter } from '@/components/ui/reports-center';
 import { useSession } from '@/lib/session';
 import {
-  DEMO_SUPPORT_REQUESTS, SUPPORT_CATEGORIES, createSupportRequest,
-  formatRequestDate, loadMySupportRequests, loadSupportRequests, supportCategory, supportStatus,
-  updateSupportRequest, uploadSupportPhoto, type SupportCategory, type SupportRequest, type SupportStatus,
+  SUPPORT_CATEGORIES, createSupportRequest,
+  formatRequestDate, loadMySupportRequests, supportCategory, supportStatus,
+  uploadSupportPhoto, type SupportCategory, type SupportRequest,
 } from '@/lib/support-requests';
 
 /**
@@ -218,6 +219,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       nombre: profile?.name || 'Vecino',
       contacto,
       categoria,
+      rol: role,
       mensaje,
       imagenUrl,
       imagenLocal: imagen,
@@ -331,149 +333,15 @@ function RequestSummary({ request }: { request: SupportRequest }) {
 
 /* -------------------------------- Administrador --------------------------- */
 
-const FILTERS = ['Pendientes', 'En revisión', 'Atendidas', 'Todas'] as const;
-type Filter = typeof FILTERS[number];
-
-function matchesFilter(request: SupportRequest, filter: Filter) {
-  if (filter === 'Todas') return true;
-  if (filter === 'Pendientes') return request.estado === 'pendiente';
-  if (filter === 'En revisión') return request.estado === 'en_revision';
-  return request.estado === 'atendida';
-}
-
-function AdminRequestCard({ request, onPatch }: {
-  request: SupportRequest;
-  onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
-}) {
-  const category = supportCategory(request.categoria);
-  const status = supportStatus(request.estado);
-  const [reply, setReply] = useState(request.respuesta);
-  const [busy, setBusy] = useState(false);
-
-  const run = async (patch: { estado?: SupportStatus; respuesta?: string }) => {
-    setBusy(true);
-    await onPatch(request.id, patch);
-    setBusy(false);
-  };
-
-  const answer = async () => {
-    if (!reply.trim()) return;
-    await run({ respuesta: reply.trim(), estado: 'atendida' });
-  };
-
-  return <Card style={styles.requestCard}>
-    <View style={styles.requestHead}>
-      <View style={styles.requestIcon}><Text style={styles.requestEmoji}>{category.icon}</Text></View>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text type="subtitle" style={{ fontSize: 15.5, lineHeight: 21 }}>{request.nombre}</Text>
-        <Text type="small" themeColor="textSecondary">
-          {category.label} · {formatRequestDate(request.created_at)}
-        </Text>
-      </View>
-      <Badge tone={status.tone} dot>{status.label}</Badge>
-    </View>
-
-    {request.contacto ? <Text type="small" themeColor="textSecondary" style={styles.contact}>📞 {request.contacto}</Text> : null}
-
-    <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
-
-    {request.imagen_url ? <View style={styles.adminPhotoBox}>
-      <Image source={{ uri: request.imagen_url }} style={styles.attachment}
-        accessibilityLabel="Foto adjunta por el vecino" />
-      <Text type="small" themeColor="textSecondary" style={styles.photoCaption}>Foto adjunta por el vecino</Text>
-    </View> : null}
-
-    {request.respuesta ? <View style={styles.replyBox}>
-      <Text type="smallBold" style={styles.replyTitle}>Respuesta enviada</Text>
-      <Text type="small" style={styles.replyText}>{request.respuesta}</Text>
-    </View> : null}
-
-    {request.estado === 'atendida'
-      ? <AppButton compact variant="outline" title="Reabrir solicitud" disabled={busy}
-        onPress={() => void run({ estado: 'pendiente' })} />
-      : <>
-        <Field label="Respuesta para el vecino" multiline value={reply} onChangeText={setReply}
-          placeholder="Escribe una respuesta clara: qué hará la municipalidad y en qué plazo…" maxLength={1500} />
-        <View style={styles.requestActions}>
-          {request.estado === 'pendiente' ? <AppButton compact variant="secondary" title="Marcar en revisión"
-            disabled={busy} onPress={() => void run({ estado: 'en_revision' })} /> : null}
-          <AppButton compact title={busy ? 'Guardando…' : 'Responder y cerrar'} loading={busy}
-            disabled={busy || !reply.trim()} onPress={() => void answer()} />
-        </View>
-      </>}
-  </Card>;
-}
-
-function AdminHelpInbox() {
-  const [requests, setRequests] = useState<SupportRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [demo, setDemo] = useState(false);
-  const [filter, setFilter] = useState<Filter>('Pendientes');
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void loadSupportRequests().then((result) => {
-      if (!active) return;
-      setRequests(result.items);
-      setDemo(result.demo);
-      setLoading(false);
-    });
-    return () => { active = false; };
-  }, [version]);
-
-  const patch = async (id: string, changes: { estado?: SupportStatus; respuesta?: string }) => {
-    await updateSupportRequest(id, changes);
-    setRequests((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
-  };
-
-  const count = (estado: SupportStatus) => requests.filter((item) => item.estado === estado).length;
-  const visible = requests.filter((item) => matchesFilter(item, filter));
-
-  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · Panel municipal">
-    <View style={styles.topRow}>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text type="subtitle">Lo que los vecinos necesitan</Text>
-        <Text type="small" themeColor="textSecondary">
-          Cada mensaje que un vecino escribe desde el celular llega a esta bandeja. Responde y cierra cada solicitud.
-        </Text>
-      </View>
-      <Badge tone={count('pendiente') ? 'amber' : 'green'} dot={count('pendiente') > 0}>
-        {count('pendiente') ? `${count('pendiente')} pendiente(s)` : 'Sin pendientes'}
-      </Badge>
-    </View>
-
-    {demo ? <Notice>
-      {`Bandeja de demostración: la tabla solicitudes_ayuda aún no existe en Supabase, así que se muestran ${DEMO_SUPPORT_REQUESTS.length} mensajes de ejemplo y los envíos quedan guardados en este dispositivo. Aplica la migración del Módulo 7 para recibirlos desde todos los celulares.`}
-    </Notice> : null}
-
-    <View style={styles.statsRow}>
-      <Stat value={count('pendiente')} label="Pendientes" icon="⏳" />
-      <Stat value={count('en_revision')} label="En revisión" icon="👀" />
-      <Stat value={count('atendida')} label="Atendidas" icon="✅" />
-    </View>
-
-    <Chips values={[...FILTERS]} value={filter} onChange={(value) => setFilter(value as Filter)} />
-
-    {loading ? <ActivityIndicator color={UI.primary} />
-      : visible.length
-        ? visible.map((request) => <AdminRequestCard key={request.id} request={request} onPatch={patch} />)
-        : <EmptyState icon="📭" title="No hay solicitudes en esta vista"
-          description="Cuando un vecino escriba lo que necesita, aparecerá aquí con su nombre y contacto." />}
-
-    <AppButton secondary title="Actualizar bandeja" loading={loading}
-      onPress={() => { setLoading(true); setVersion((value) => value + 1); }} />
-
-    <SectionTitle action={<Badge tone="gray">{CITIZEN_GUIDES.length + OPERATIVE_GUIDES.length} guías</Badge>}>
-      Guías que ve el vecino en su app
-    </SectionTitle>
-    {[...CITIZEN_GUIDES, ...OPERATIVE_GUIDES].map((guide) => <GuideCard key={guide.id} guide={guide} />)}
+function AdminHelpCenter() {
+  return <AppScreen title="Reportes y Ayuda" subtitle="Pillcomarca · Panel municipal">
+    <ReportsCenter />
   </AppScreen>;
 }
 
 export default function HelpTutorialsScreen() {
   const { profile } = useSession();
-  if (profile?.role === 'administrativo') return <AdminHelpInbox />;
+  if (profile?.role === 'administrativo') return <AdminHelpCenter />;
   return <CitizenHelpScreen role={profile?.role === 'conductor' ? 'conductor' : 'ciudadano'} />;
 }
 
