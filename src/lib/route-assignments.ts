@@ -348,14 +348,15 @@ function normalizeHelpers(value: unknown): string[] {
 }
 
 function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
-  const routeId = normalizeRouteId(String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id));
+  const rawName = String(row.ruta_nombre ?? row.routeName ?? '');
+  const routeId = normalizeRouteId(String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id), rawName);
   const meta = routeMeta(routeId);
   const geometry = normalizeRoutePoints(row.recorrido ?? row.geometry);
   const storedDistance = Number(row.distancia_m ?? row.distanceMeters);
   return {
     id: String(row.id || localId()),
     routeId,
-    routeName: normalizeRouteName(String(row.ruta_nombre ?? row.routeName ?? ''), routeId) || meta.name,
+    routeName: normalizeRouteName(rawName, routeId) || meta.name,
     truck: String(row.camion ?? row.truck ?? ''),
     zone: String(row.zona ?? row.zone ?? ZONES[0]),
     sector: String(row.sector ?? ''),

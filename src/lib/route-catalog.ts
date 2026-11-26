@@ -81,9 +81,14 @@ const LEGACY_ROUTE_NAMES: Record<string, string> = {
   'ruta violeta': 'RUTA III',
 };
 
-export function normalizeRouteId(value: string): string {
+export function normalizeRouteId(value: string, routeName?: string): string {
   const key = value.trim().toLowerCase();
-  return LEGACY_ROUTE_IDS[key] ?? key;
+  if (!LEGACY_ROUTE_IDS[key]) return key;
+  // El identificador antiguo era ambiguo (la misma clave se usaba para dos
+  // rutas), así que el nombre oficial guardado tiene prioridad.
+  const code = routeName?.trim().toUpperCase();
+  const byCode = code ? REAL_ROUTES.find((route) => route.code === code) : undefined;
+  return byCode?.id ?? LEGACY_ROUTE_IDS[key];
 }
 
 export function normalizeRouteName(value: string, fallbackId?: string): string {

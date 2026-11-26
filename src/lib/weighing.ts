@@ -94,7 +94,7 @@ function normalizeWeighing(row: Record<string, unknown>, pending = false): Weigh
   const pesoKg = round2(Number(row.peso_kg ?? row.peso ?? row.kg) || 0);
   const unidad = normalizeUnit(row.unidad ?? row.unit);
   const ingresado = round2(Number(row.peso_ingresado ?? row.peso_original) || 0);
-  const rutaId = normalizeRouteId(String(row.ruta_id || ''));
+  const rutaId = normalizeRouteId(String(row.ruta_id || ''), String(row.ruta_nombre || ''));
   const rutaNombre = normalizeRouteName(String(row.ruta_nombre || ''), rutaId)
     || String(row.ruta_id || 'Ruta asignada');
   return {
