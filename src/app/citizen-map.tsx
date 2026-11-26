@@ -7,6 +7,7 @@ import { AppButton, AppScreen, Badge, Card, EmptyState, Field, Notice, SectionTi
 import { FleetMap } from '@/components/fleet-map';
 import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
 import { clearHomeAddress, homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
+import { sendTestTruckAlert } from '@/lib/local-truck-alerts';
 import { createReport, fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
@@ -28,6 +29,7 @@ export default function CitizenMapScreen() {
   const [homeBusy, setHomeBusy] = useState(false);
   const [homeError, setHomeError] = useState('');
   const [homeSuccess, setHomeSuccess] = useState('');
+  const [testingAlert, setTestingAlert] = useState(false);
   const selected = lat.trim() && lng.trim() ? { latitude: Number(lat.replace(',', '.')), longitude: Number(lng.replace(',', '.')) } : null;
   const select = (coord: Coordinate) => { setLat(coord.latitude.toFixed(6)); setLng(coord.longitude.toFixed(6)); setSuccess(false); };
   const homeRouteInfo = home ? homeRoute(home) : null;
@@ -74,6 +76,16 @@ export default function CitizenMapScreen() {
     } catch (e) { setError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.'); }
     finally { setLocating(false); }
   };
+  const testTruckAlert = async () => {
+    if (!home) return;
+    setTestingAlert(true);
+    setHomeError('');
+    setHomeSuccess('');
+    const ok = await sendTestTruckAlert(home);
+    setTestingAlert(false);
+    if (ok) setHomeSuccess('Aviso de prueba enviado. Debe sonar y aparecer en el centro de notificaciones.');
+    else setHomeError('No pudimos mostrar el aviso. Revisa que las notificaciones estén permitidas para EcoPillco en los ajustes del teléfono.');
+  };
   const submit = async () => {
     const latitude = Number(lat.replace(',', '.')); const longitude = Number(lng.replace(',', '.'));
     if (!lat.trim() || !lng.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
@@ -105,6 +117,11 @@ export default function CitizenMapScreen() {
           <Text type="small" themeColor="textSecondary">{homeRouteInfo.schedule} · {homeRouteInfo.days}</Text>
           <Text type="small" themeColor="textSecondary">{homeRouteInfo.streets}</Text>
         </View>
+        <AppButton icon="🔔" title="Probar aviso de camión" variant="secondary"
+          loading={testingAlert} disabled={homeBusy || testingAlert} onPress={() => void testTruckAlert()} />
+        <Text type="small" themeColor="textSecondary">
+          Mientras la app esté abierta programaremos un aviso con sonido para cuando el camión esté a 5 minutos de tu domicilio. Puedes cerrar la app: el teléfono lo mostrará igual.
+        </Text>
         <AppButton icon="✏️" title="Actualizar ubicación" variant="secondary" disabled={homeBusy}
           onPress={() => { setEditingHome(true); setHomeError(''); setHomeSuccess(''); }} />
         <AppButton icon="🗑️" title="Quitar mi ubicación" variant="danger" disabled={homeBusy} onPress={() => void removeHome()} />

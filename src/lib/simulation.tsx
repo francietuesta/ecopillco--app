@@ -1,6 +1,8 @@
-import { createContext, useCallback, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
 import { useSession } from '@/lib/session';
-import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, type SimulatedVehicle } from '@/lib/georeferencing';
+import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, positionAlongRoute, type SimulatedVehicle } from '@/lib/georeferencing';
+import { supabase } from '@/lib/supabase';
+import { TRUCK_ALERT_MODE } from '@/lib/alert-mode';
 
 type Simulation = {
   fleet: SimulatedVehicle[]; assignedRouteId: string;
@@ -11,7 +13,7 @@ type Simulation = {
 };
 const SimulationContext = createContext<Simulation | null>(null);
 
-/** Session-local test fleet shared by all screens. Never sends fake GPS to Supabase. */
+/** Session-local test fleet shared by all screens. Publishes positions only for ETA alerts. */
 export function SimulationProvider({ children }: PropsWithChildren) {
   const { profile } = useSession();
   const [assignedRouteId, setAssignedRouteId] = useState(() => assignedDemoRoute(profile?.id || '').id);
@@ -20,6 +22,8 @@ export function SimulationProvider({ children }: PropsWithChildren) {
   const driver = profile?.role === 'conductor';
   const [fleet, setFleet] = useState(() => initialFleet(driver ? assignedRouteId : undefined));
   const running = !!profile && fleet.some((v) => v.status === 'en_curso');
+  const fleetRef = useRef(fleet);
+  useEffect(() => { fleetRef.current = fleet; }, [fleet]);
   useEffect(() => {
     if (!running) return;
     let previous = Date.now();
@@ -32,6 +36,44 @@ export function SimulationProvider({ children }: PropsWithChildren) {
     }, 1000);
     return () => clearInterval(interval);
   }, [running]);
+
+  // El panel municipal y el celular del conductor publican la posición de los
+  // camiones en Supabase. El servidor la usa para avisar a los vecinos cuando
+  // falta una ETA de 5 minutos; así la push llega con la app del vecino cerrada.
+  useEffect(() => {
+    if (TRUCK_ALERT_MODE !== 'remote') return;
+    if (!profile || (profile.role !== 'conductor' && profile.role !== 'administrativo')) return;
+    let active = true;
+    const publish = async () => {
+      const rows = fleetRef.current
+        .filter((vehicle) => vehicle.status === 'en_curso')
+        .map((vehicle) => {
+          const route = DEMO_ROUTES.find((item) => item.id === vehicle.routeId);
+          if (!route) return null;
+          const point = positionAlongRoute(route.points, vehicle.meters);
+          return {
+            ruta_id: vehicle.routeId,
+            conductor_id: profile.id,
+            conductor_nombre: profile.role === 'conductor' ? profile.name : `${profile.name} · simulación`,
+            vehiculo: route.truck,
+            latitud: point.latitude,
+            longitud: point.longitude,
+            estado: vehicle.status,
+            actualizado_en: new Date().toISOString(),
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+      if (!rows.length) return;
+      try {
+        await supabase.from('posiciones_flota').upsert(rows, { onConflict: 'ruta_id' });
+      } catch {
+        // La simulación es local: si la tabla o la red no están disponibles, sigue.
+      }
+    };
+    void publish();
+    const interval = setInterval(() => { if (active) void publish(); }, 10_000);
+    return () => { active = false; clearInterval(interval); };
+  }, [profile]);
 
   const setAssignedRoute = (routeId: string) => {
     if (!DEMO_ROUTES.some((route) => route.id === routeId)) return;

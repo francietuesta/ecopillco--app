@@ -9,6 +9,7 @@ import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
 import { usePushNotifications } from '@/lib/push-notifications';
+import { useLocalTruckAlert } from '@/lib/local-truck-alerts';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -35,6 +36,7 @@ function SessionContent({ isDesktop }: { isDesktop: boolean }) {
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
   usePushNotifications();
+  useLocalTruckAlert();
   const stack = isDesktop ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />

@@ -44,7 +44,7 @@
 - **Ciudadano:** selecciona una ruta, ve su camión y la estimación hasta una parada fija de referencia; puede abrir el formulario y tocar el mapa para guardar un punto en `reportes`.
 - **Conductor:** tiene una asignación de prueba estable por ID de usuario. Iniciar/Finalizar controla su camión. Probar salida de geocerca desplaza el marcador fuera del polígono y muestra una alerta; volver a ruta la elimina.
 - **Administrador:** ve las seis rutas numeradas y sus camiones simultáneamente, puede probar una alerta de geocerca, consultar usuarios y asignar reportes ciudadanos.
-- Cada sesión tiene su propia simulación, que se reinicia al recargar o cambiar de cuenta. No se publican coordenadas falsas ni estados simulados en Supabase ni se sincroniza la flota entre dispositivos.
+- Cada sesión tiene su propia simulación, que se reinicia al recargar o cambiar de cuenta. Mientras hay un recorrido activo, el conductor o el panel publican la última posición en `posiciones_flota` para calcular la ETA de los avisos «camión a 5 minutos»; el movimiento no se comparte entre pantallas de distintos dispositivos. Ver `docs/notificaciones-push.md`.
 - Las rutas no dependen de registros previos en `rutas`; funcionan desde fixtures. Los reportes y usuarios requieren conexión real a Supabase y tienen estados de carga/error independientes del mapa.
 
 ### Cartografía web y Android
