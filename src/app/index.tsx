@@ -135,6 +135,13 @@ function HomeScreen() {
       </View>
     </View>}>
 
+    <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
+    <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
+      onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
+    <FleetMap routeId={routeId} />
+    <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
+      onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
+
     <NoticeBanner location="inicio" />
 
     <SectionTitle action={home ? <Badge tone="green" dot>Definida</Badge> : <Badge tone="amber">Pendiente</Badge>}>Mi punto de recolección</SectionTitle>
@@ -178,13 +185,6 @@ function HomeScreen() {
 
     <SectionTitle>Tu saldo ecológico</SectionTitle>
     <CitizenBalanceCard userId={profile?.id} />
-
-    <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
-    <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
-      onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
-    <FleetMap routeId={routeId} />
-    <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
-      onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
 
     <Card>
       <View style={styles.stateRow}>
