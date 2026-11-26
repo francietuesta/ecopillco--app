@@ -73,7 +73,7 @@ export function AssignedTaskCard() {
       </View>
       <View style={styles.pill}>
         <Text style={styles.pillIcon}>🚚</Text>
-        <Text style={styles.pillText}>{assignment.truck}</Text>
+        <Text style={styles.pillText}>{assignment.truck || 'Sin unidad'}</Text>
       </View>
       <View style={styles.pill}>
         <Text style={styles.pillIcon}>{serviceIcon(assignment.service)}</Text>

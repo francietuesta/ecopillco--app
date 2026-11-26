@@ -8,6 +8,7 @@ import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, routeLength, type Coordinate } from '@/lib/georeferencing';
 import { formatDistance, instantSummary, routeFromPoints, simplifyRoute, summarizeRoute, toGeoJSON } from '@/lib/route-geometry';
+import { REAL_ROUTES } from '@/lib/route-catalog';
 import {
   DAYS, MAX_HELPERS, SERVICE_TYPES, SHIFTS, ZONES,
   activeAssignments, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
@@ -286,7 +287,7 @@ export function RouteProgramming() {
                   <View style={styles.crewAvatar}><Text style={styles.crewAvatarText}>👥</Text></View>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text style={styles.crewName} numberOfLines={1}>{crewOf(item)}</Text>
-                    <Text type="small" themeColor="textSecondary" numberOfLines={1}>{meta.name} · {item.truck}</Text>
+                    <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.routeName} · {item.truck || 'Sin unidad'}</Text>
                   </View>
                   <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
                 </View>
@@ -482,11 +483,23 @@ export function RouteProgramming() {
 
           <View style={styles.formGroup}>
             <Text type="smallBold" style={styles.formLabel}>Ruta de recolección</Text>
-            <Chips values={DEMO_ROUTES.map((route) => route.name)} value={routeMeta(draft.routeId).name}
-              onChange={(name) => {
-                const match = DEMO_ROUTES.find((route) => route.name === name);
-                if (match) patch({ routeId: match.id });
+            <Chips values={REAL_ROUTES.map((route) => route.code)} value={draft.routeName}
+              onChange={(code) => {
+                const route = REAL_ROUTES.find((item) => item.code === code);
+                if (route) patch({
+                  routeId: route.baseRouteId, routeName: route.code, zone: route.zone,
+                  sector: route.sector, service: route.service, days: [route.day],
+                  shift: 'manana', startTime: route.startTime, endTime: route.endTime,
+                  notes: route.notes,
+                });
               }} />
+            <Field label="Nombre de la ruta" icon="🛣️" value={draft.routeName}
+              placeholder="Ej. RUTA I" maxLength={80}
+              onChangeText={(routeName) => patch({ routeName })} />
+            <Field label="Vehículo / unidad" icon="🚚" value={draft.truck}
+              placeholder="Ej. HINNO EAF-022" maxLength={80}
+              hint="Déjalo vacío si aún no tiene unidad asignada."
+              onChangeText={(truck) => patch({ truck })} />
           </View>
 
           <View style={styles.formGroup}>
@@ -631,7 +644,8 @@ export function RouteProgramming() {
               <Text type="small" themeColor="textSecondary">Conductores ya programados</Text>
               <Chips values={drivers} value={draft.driverName} onChange={(driverName) => patch({ driverName })} />
             </> : null}
-            <Field label="Conductor responsable *" icon="👤" placeholder="Nombre y apellido"
+            <Field label="Conductor responsable" icon="👤" placeholder="Nombre y apellido (puede quedar por asignar)"
+              hint="Déjalo vacío hasta asignar el conductor."
               value={draft.driverName} onChangeText={(driverName) => patch({ driverName })} />
             <Field label="Nombre de la cuadrilla" icon="👥" placeholder="Ej. Cuadrilla municipal A"
               value={draft.crew} onChangeText={(crew) => patch({ crew })} />

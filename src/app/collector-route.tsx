@@ -17,10 +17,10 @@ import { DEMO_ROUTES, routeLength, vehicleOutside, vehiclePosition } from '@/lib
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
-import {
-  fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
+import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
   syncPendingFieldRecords, type FieldRecord,
 } from '@/lib/field-records';
+import { daysLabel, loadAssignments, locationLabel, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
 import { MATERIAL_TYPES } from '@/lib/waste-typing';
 import { useNotifications } from '@/lib/notifications';
 
@@ -33,11 +33,18 @@ export default function CollectorRouteScreen() {
   const { data: fieldRecords, loading: fieldLoading, error: fieldError, refresh: refreshFieldRecords } = useRemoteData(loadFieldRecords, []);
   const [pending, setPending] = useState<FieldRecord[]>([]);
   const [showFieldModal, setShowFieldModal] = useState(false);
+  const [assignment, setAssignment] = useState<RouteAssignment | null>(null);
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
   const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
   const running = vehicle.status === 'en_curso';
   const position = vehiclePosition(vehicle);
   const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
+  const routeName = assignment?.routeName || route.name;
+  const routeTruck = assignment?.truck || route.truck || 'Sin unidad';
+  const routeSchedule = assignment ? `${assignment.startTime}–${assignment.endTime}` : route.schedule;
+  const routeDays = assignment ? daysLabel(assignment.days) : route.days;
+  const routeSector = assignment ? locationLabel(assignment) : route.sector;
+  const routeStreets = assignment?.routeSummary || route.streets;
 
   useEffect(() => {
     let active = true;
@@ -49,6 +56,16 @@ export default function CollectorRouteScreen() {
     })();
     return () => { active = false; };
   }, [refreshFieldRecords]);
+
+  useEffect(() => {
+    let active = true;
+    void loadAssignments()
+      .then((result) => {
+        if (active) setAssignment(resolveDriverAssignment(result.assignments, profile?.id || '', profile?.name));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [profile?.id, profile?.name]);
 
   const refreshFieldData = useCallback(async () => {
     setPending(await pendingFieldRecords());
@@ -87,15 +104,15 @@ export default function CollectorRouteScreen() {
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Badge tone="gray" dot>Asignación de prueba</Badge>
-          <Text type="title" style={styles.routeName}>{route.name}</Text>
+          <Text type="title" style={styles.routeName}>{routeName}</Text>
         </View>
       </View>
-      <Text type="small" themeColor="textSecondary">{route.sector}</Text>
+      <Text type="small" themeColor="textSecondary">{routeSector}</Text>
       <View style={styles.pills}>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🕒</Text><Text style={styles.pillText}>{route.schedule}</Text></View>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🚚</Text><Text style={styles.pillText}>{route.truck}</Text></View>
+        <View style={styles.pill}><Text style={styles.pillIcon}>🕒</Text><Text style={styles.pillText}>{routeSchedule}</Text></View>
+        <View style={styles.pill}><Text style={styles.pillIcon}>🚚</Text><Text style={styles.pillText}>{routeTruck}</Text></View>
       </View>
-      <Text type="small" themeColor="textSecondary">{route.streets}</Text>
+      <Text type="small" themeColor="textSecondary">{routeStreets}</Text>
     </Card>
 
     <SectionTitle action={<Badge tone="amber" dot>GPS simulado</Badge>}>Ruta en el mapa</SectionTitle>
@@ -107,7 +124,7 @@ export default function CollectorRouteScreen() {
       <View style={styles.progressRow}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text type="subtitle">Avance del recorrido</Text>
-          <Text type="small" themeColor="textSecondary">{route.days}</Text>
+          <Text type="small" themeColor="textSecondary">{routeDays}</Text>
         </View>
         <Text style={styles.percent}>{percent}%</Text>
       </View>

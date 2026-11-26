@@ -1,0 +1,69 @@
+import type { DayId, ServiceType } from '@/lib/route-assignments';
+
+/**
+ * Catálogo de las rutas reales de recolección selectiva (segregación).
+ *
+ * `baseRouteId` enlaza con una de las rutas de referencia de `georeferencing`,
+ * de la que se toma el color y la simulación; el nombre real se guarda en la
+ * asignación (`ruta_nombre`) y el vehículo en `camion`.
+ */
+export type CatalogRoute = {
+  code: string;
+  baseRouteId: string;
+  day: DayId;
+  startTime: string;
+  endTime: string;
+  zone: string;
+  sector: string;
+  service: ServiceType;
+  notes: string;
+};
+
+export const REAL_ROUTES: CatalogRoute[] = [
+  {
+    code: 'RUTA I', baseRouteId: 'ruta-verde', day: 'lun',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Calle San Andrés · Av. Juan Velasco Alvarado',
+    service: 'segregacion',
+    notes: 'Recorrido: Calle San Andrés (cruce con Av. Juan Velasco Alvarado), Pje. S/N (cruce con Calle San Andrés), Jr. Corazón de Jesús, Jr. Bolivia, Av. Juan Velasco Alvarado, Calle Marte, Calle Venus, Pje. 30 de Mayo, Calle Argentina, Pje. Panamá, Pje. Cuba, Jr. Venezuela, Jr. Perú, Jr. Uruguay, Jr. México, Palestina, Jr. S/N, Av. Ingeniería, Jr. Paraguay, Calle Augusto Figueroa, Adalberto Varrallanos, Príncipe Illatupa, Calle Ricardo Flores, Monseñor Sardinas, Ubr. Santa Cecilia, Monseñor Sardinas, Av. Universitaria, Jr. Javier Pulgar Vidal, Psj. María de los Ángeles, Jr. Ricardo Palma, Pje. Ricardo Palma, Psj. Los Sauces, Av. Juan Velasco Alvarado, Jr. Daniel Alcides Carrión, Av. Universitaria, Calle Las Azucenas, Calle Los Sauces, Jr. Bellavista, Jr. Los Ciruelos, Jr. Los Duraznos, Jr. San Fausto, Jr. Las Fresas, Jr. Los Naranjos, Jr. Los Ciruelos.',
+  },
+  {
+    code: 'RUTA II', baseRouteId: 'ruta-azul', day: 'mar',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Jr. Guardia Civil · Av. Malecón Walker Soberón',
+    service: 'segregacion',
+    notes: 'Recorrido: Jr. Guardia Civil, Av. Malecón Walker Soberón, Jr. Santa Rosa, Av. Universitaria, Av. Pillco Marca, Psj. Bethel, Jr. Los Alisos, Calle Andalucía, Pje. Los Claveles, Jr. Los Cerezos, Jr. Los Nísperos, Jr. Los Naranjos, Calle Andalucía, Jr. Los Mangos, Jr. Los Vilcos, Pje. Los Vilcos, Pje. Los Claveles, Jr. Los Cipreses, Pje. Los Nogales, Jr. Carlos Showin Ferrari, Av. Pillco Marca, Jr. Los Almendros, Jr. Los Jazmines, Jr. La Cantuta, Jr. Los Ficus, Pje. Sin Nombre, Av. Universitaria, Jr. Miraflores, Psj. Miraflores, Av. Pillco Marca; finaliza en Jr. Los Olivos (cruce con Av. Universitaria).',
+  },
+  {
+    code: 'RUTA III', baseRouteId: 'ruta-violeta', day: 'mie',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Psj. Pillco Mozo · Av. Juan Velasco Alvarado',
+    service: 'segregacion',
+    notes: 'Recorrido: Psj. Pillco Mozo, Av. Juan Velasco Alvarado, Jr. Las Fresas (intersección con Jr. Los Molles), Jr. Los Sauces hasta Av. Juan Velasco Alvarado, Jr. Los Naranjos, Jr. S/N, Jr. Las Palmeras hasta Jr. San Fausto, Jr. Los Olivos, Jr. Huallaga, Jr. San Martín de Porres, Jr. San Diego, Jr. Pillco Marca, Av. Juan, Jr. 28 de Julio, Av. Juan Velasco Alvarado, Jr. Bellavista, Jr. 28 de Julio, Psj. S/N, Jr. Unión, Av. Universitaria, Calle Las Brisas, Av. Universitaria, Jr. Victoria Guitarra hasta la Municipalidad, baja por Guitarra y entra al Psj. S/N, Calle Los Olivos, Jr. San Fausto, Calle 2 de Octubre, Av. Juan Velasco Alvarado; finaliza en Jr. Puente Piedra (cruce con Av. Universitaria).',
+  },
+  {
+    code: 'RUTA IV', baseRouteId: 'ruta-verde', day: 'jue',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Calle Juan Velasco Alvarado · Av. Universitaria',
+    service: 'segregacion',
+    notes: 'Recorrido: Calle Juan Velasco Alvarado (con Av. Universitaria), Av. Pillco Marca, Jr. Los Álamos, Pje. Juan Velasco Alvarado, Jr. Carlos Showin Ferrari, Jr. Los Álamos, Av. Universitaria, Jr. Los Pinos, Psj. Los Robles, Av. Pillco Marca, Psj. Los Pinos, Calle Los Sauces, Psj. Primavera, Psj. Las Palmas, Jr. Carlos Showin, Av. Universitaria, Calle Las Viñas, Psj. Los Jardines, Calle Carlos Showin, Calle Las Viñas, Av. Universitaria, Jr. Las Casuarinas, Jr. Las Palmas, Jr. Las Palmeras, Jr. Los Frutales; finaliza en Av. Pillco Marca (cruce con Av. Universitaria).',
+  },
+  {
+    code: 'RUTA V', baseRouteId: 'ruta-azul', day: 'vie',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Av. Juan Velasco Alvarado · Calle Puente Piedra',
+    service: 'segregacion',
+    notes: 'Recorrido: Av. Juan Velasco Alvarado (cruce con Calle Puente Piedra), Jr. Los Álamos, Av. Universitaria, Av. Juan Velasco Alvarado, Jr. Los Pinos, Av. Universitaria, Jr. Los Cedros, Jr. San Fausto, Jr. Los Pinos, Jr. López Albújar, Pje. S/N de López, Av. Brasil, Jr. Bellavista hasta la Municipalidad, Av. Ingeniería, Av. Andrés Fernández Garrido, Av. Juan Velasco Alvarado, Pje. Los Jazmines, Av. Andrés Fernández Garrido, Jr. Los Frutales, Av. Andrés Fernández Garrido, Jr. Las Gardenias, Jr. Los Frutales, Jr. 5 de Mayo, Calle 2 de Mayo, Psj. Horacio Zevallos, Jr. San Juan, Jr. Los Nogales, Jr. Primavera, Av. Juan Velasco Alvarado, Calle La Esperanza, Jr. Los Pajulles; finaliza en Av. Juan Velasco Alvarado hasta la Municipalidad.',
+  },
+  {
+    code: 'RUTA VI', baseRouteId: 'ruta-violeta', day: 'sab',
+    startTime: '06:30', endTime: '13:00', zone: 'Pillcomarca centro',
+    sector: 'Jr. Villa Hermosa · Av. Campo Verde',
+    service: 'segregacion',
+    notes: 'Recorrido: Jr. Villa Hermosa 106, Av. Campo Verde, Psj. Los Rosales, Jr. Los Jazmines, Jr. Orquídeas, Psj. S/N, Jr. Las Palmeras, Av. Las Palmeras, Psj. Los Quinuales, Jr. Las Begonias, Jr. Los Álamos, Av. Los Ángeles, Jr. Ucayali (cuadra 1), Jr. Marañón, Carretera Central km 7, Av. San Cristóbal, Pje. Rosavero, Rosavero, Av. Corazón de Jesús, Jr. San Cristóbal, Jr. Granados, Jr. Santa Rosa, Jr. Nuevo Paraíso, Jr. S/N, Psj. Cevallos, Jr. Cafetal, Jr. Girasoles, Jr. Primavera, Jr. Los Fresnos, Psj. Las Orquídeas, Av. Cervantes hasta Carretera Central Huánuco-Lima, Jr. Buenos Aires, Jr. Santa Rosa, Jr. S/N, Carretera Central Huánuco-Lima, Pje. Santa Rosa, Jr. S/N, Calle S/N frente al Cuartel, Jr. que sube a espalda de la I.E. El Gran Maestro, Carretera Central Huánuco-Lima, espalda de la Moliera; termina en la Carretera Central Huánuco-Lima.',
+  },
+];
+
+export function realRouteByCode(code: string): CatalogRoute | undefined {
+  return REAL_ROUTES.find((route) => route.code === code);
+}

@@ -29,6 +29,7 @@
 - Al terminar, el formulario se completa con el listado de waypoints, el GeoJSON LineString, la distancia estimada (haversine sobre el trazo simplificado con Douglas–Peucker) y un resumen de calles principales obtenido con geocodificación inversa de OpenStreetMap Nominatim (máximo 4 consultas separadas 1,1 s; requiere internet). El resumen es editable.
 - El trazo se guarda por asignación (camión, turno y cuadrilla) en `recorrido` (jsonb), `resumen_ruta` y `distancia_m`. La vista `cronograma_distrital` los expone al público.
 - El panel muestra una vista previa del trazo y su resumen. La app del conductor reemplaza la geometría de referencia por la dibujada al cargar su asignación, y el cronograma ciudadano permite abrir el recorrido en el mapa.
+- Las seis rutas reales de recolección selectiva (RUTA I–VI, lunes a sábado, 06:30–13:00) se cargan con la migración `202611260001_real_segregation_routes.sql` y el catálogo `src/lib/route-catalog.ts`. Los conductores y vehículos quedan por asignar desde el panel.
 
 ## Módulo 1: georreferenciación y pruebas por rol
 

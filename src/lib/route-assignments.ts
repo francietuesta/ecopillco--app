@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEMO_ROUTES, routeLength, type Coordinate, type DemoRoute } from '@/lib/georeferencing';
+import { REAL_ROUTES } from '@/lib/route-catalog';
 import { normalizeRoutePoints, toGeoJSON } from '@/lib/route-geometry';
 import { supabase } from '@/lib/supabase';
 
@@ -17,7 +18,7 @@ import { supabase } from '@/lib/supabase';
  * session has no Supabase JWT.
  * ------------------------------------------------------------------------- */
 
-export type ServiceType = 'general' | 'reciclaje';
+export type ServiceType = 'general' | 'reciclaje' | 'segregacion';
 export type ShiftId = 'manana' | 'tarde' | 'noche';
 export type DayId = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom';
 
@@ -49,7 +50,7 @@ export type RouteAssignment = {
 };
 
 /** Form payload: the id is optional because new rows are created from the admin panel. */
-export type AssignmentDraft = Omit<RouteAssignment, 'id' | 'routeName' | 'truck' | 'updatedAt'> & { id?: string };
+export type AssignmentDraft = Omit<RouteAssignment, 'id' | 'updatedAt'> & { id?: string };
 
 export const DAYS: { id: DayId; short: string; label: string }[] = [
   { id: 'lun', short: 'Lun', label: 'Lunes' },
@@ -64,6 +65,7 @@ export const DAYS: { id: DayId; short: string; label: string }[] = [
 export const SERVICE_TYPES: { id: ServiceType; label: string; short: string; icon: string; detail: string }[] = [
   { id: 'general', label: 'Recolección general', short: 'General', icon: '🗑️', detail: 'Residuos domiciliarios no aprovechables' },
   { id: 'reciclaje', label: 'Reciclaje / aprovechables', short: 'Reciclaje', icon: '♻️', detail: 'Plástico, papel, cartón, vidrio y metales' },
+  { id: 'segregacion', label: 'Segregación en origen', short: 'Segregación', icon: '♻️', detail: 'Residuos segregados en la fuente para su recolección selectiva' },
 ];
 
 export const SHIFTS: { id: ShiftId; label: string; icon: string; range: string }[] = [
@@ -278,23 +280,25 @@ export function helpersLabel(assignment: Pick<RouteAssignment, 'helpers'>): stri
   return helpers.length ? helpers.join(', ') : 'Sin ayudantes registrados';
 }
 
-/** Fresh draft for the admin form. */
+/** Fresh draft for the admin form: arranca con la primera ruta real. */
 export function emptyDraft(): AssignmentDraft {
-  const meta = DEMO_ROUTES[0];
+  const route = REAL_ROUTES[0];
   return {
-    routeId: meta.id,
-    zone: ZONES[0],
-    sector: `${ZONES[0]} · ${meta.streets}`,
-    service: 'general',
-    days: ['lun'],
+    routeId: route.baseRouteId,
+    routeName: route.code,
+    truck: '',
+    zone: route.zone,
+    sector: route.sector,
+    service: route.service,
+    days: [route.day],
     shift: 'manana',
-    startTime: '07:00',
-    endTime: '09:00',
+    startTime: route.startTime,
+    endTime: route.endTime,
     crew: '',
     driverId: null,
     driverName: '',
     helpers: ['', '', ''],
-    notes: '',
+    notes: route.notes,
     active: true,
     geometry: [],
     routeSummary: '',
@@ -310,6 +314,8 @@ export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
   return {
     id: assignment.id,
     routeId: assignment.routeId,
+    routeName: assignment.routeName,
+    truck: assignment.truck,
     zone: assignment.zone,
     sector: assignment.sector,
     service: assignment.service,
@@ -339,7 +345,7 @@ export function validateDraft(draft: AssignmentDraft): string | null {
   if (draft.endTime <= draft.startTime) return 'La hora de fin debe ser posterior a la hora de inicio.';
   if (!draft.zone.trim()) return 'Selecciona la zona o sector de Pillcomarca.';
   if (!draft.sector.trim()) return 'Describe la zona o calle de referencia.';
-  if (!draft.driverName.trim()) return 'Escribe el nombre del conductor responsable.';
+  if (!draft.routeName.trim()) return 'Escribe el nombre de la ruta.';
   if (draft.geometry.length === 1) return 'El trazo de la ruta necesita al menos dos puntos.';
   if (cleanHelpers(draft.helpers).length > MAX_HELPERS) return `Puedes registrar hasta ${MAX_HELPERS} ayudantes.`;
   return null;
@@ -371,7 +377,9 @@ function normalizeDays(value: unknown): DayId[] {
 }
 
 function normalizeService(value: unknown): ServiceType {
-  return value === 'reciclaje' ? 'reciclaje' : 'general';
+  if (value === 'reciclaje') return 'reciclaje';
+  if (value === 'segregacion') return 'segregacion';
+  return 'general';
 }
 
 function normalizeShift(value: unknown): ShiftId {
@@ -422,6 +430,7 @@ function toRow(assignment: RouteAssignment) {
     id: assignment.id,
     ruta_id: assignment.routeId,
     ruta_nombre: assignment.routeName,
+    camion: assignment.truck,
     zona: assignment.zone,
     sector: assignment.sector,
     servicio: assignment.service,
@@ -517,8 +526,8 @@ export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignme
   const assignment: RouteAssignment = {
     ...draft,
     id: draft.id || localId(),
-    routeName: meta.name,
-    truck: meta.truck,
+    routeName: draft.routeName.trim() || meta.name,
+    truck: draft.truck.trim() || meta.truck,
     driverName: draft.driverName.trim(),
     helpers: cleanHelpers(draft.helpers),
     geometry,
