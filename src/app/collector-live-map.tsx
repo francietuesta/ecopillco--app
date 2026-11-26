@@ -203,7 +203,7 @@ export default function CollectorLiveMapScreen() {
             {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar.</Notice> : null}
 
             <View style={styles.legend}>
-              {['🚛 Camión', '❗ Punto crítico', '♻️ Reciclaje', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '❗ Punto crítico', '♻️ Segregación', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>

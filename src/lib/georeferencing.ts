@@ -107,8 +107,8 @@ export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind
 export const DEMO_POINTS: MapPoint[] = [
   { id: 'critico-1', kind: 'critical', title: 'Punto crítico de prueba · Cayhuayna', coordinate: point(-9.9617, -76.2470) },
   { id: 'critico-2', kind: 'critical', title: 'Punto crítico de prueba · sector este', coordinate: point(-9.9630, -76.2410) },
-  { id: 'reciclaje-1', kind: 'recycling', title: 'Punto de reciclaje simulado · Universitaria', coordinate: point(-9.9599, -76.2475) },
-  { id: 'reciclaje-2', kind: 'recycling', title: 'Punto de reciclaje simulado · Juan Velasco', coordinate: point(-9.9600, -76.2440) },
+  { id: 'reciclaje-1', kind: 'recycling', title: 'Punto de segregación simulado · Universitaria', coordinate: point(-9.9599, -76.2475) },
+  { id: 'reciclaje-2', kind: 'recycling', title: 'Punto de segregación simulado · Juan Velasco', coordinate: point(-9.9600, -76.2440) },
 ];
 
 export function isCoordinate(value: unknown): value is Coordinate {

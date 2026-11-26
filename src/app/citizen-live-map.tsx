@@ -287,7 +287,7 @@ export default function CitizenLiveMapScreen() {
             </View>
 
             <View style={styles.legend}>
-              {['🚛 Camión', '🔴 Punto crítico', '♻️ Reciclaje', '📍 Mi punto', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '🔴 Punto crítico', '♻️ Segregación', '📍 Mi punto', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>

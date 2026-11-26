@@ -17,7 +17,7 @@ export function MapFrame({ children, height = 340, error, ready, retry, recenter
     <View style={styles.legend}>
       <View style={styles.legendItem}><Text style={styles.legendText}>🚛 Camión</Text></View>
       <View style={styles.legendItem}><Text style={styles.legendText}>🔴 Punto crítico</Text></View>
-      <View style={styles.legendItem}><Text style={styles.legendText}>♻️ Reciclaje</Text></View>
+      <View style={styles.legendItem}><Text style={styles.legendText}>♻️ Segregación</Text></View>
       <View style={styles.legendItem}><Text style={styles.legendText}>┄ Geocerca</Text></View>
     </View>
   </View>;

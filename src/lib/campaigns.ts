@@ -78,7 +78,7 @@ export const CAMPAIGN_TYPES: {
   detail: string;
 }[] = [
   { id: 'institucional', label: 'Institucional', icon: '🏛️', detail: 'Avisos oficiales de la Municipalidad de Pillcomarca.' },
-  { id: 'educativo', label: 'Educativo', icon: '📚', detail: 'Buenas prácticas ambientales, reciclaje y cuidado del agua.' },
+  { id: 'educativo', label: 'Educativo', icon: '📚', detail: 'Buenas prácticas ambientales, segregación y cuidado del agua.' },
   { id: 'comercial', label: 'Comercial', icon: '🛍️', detail: 'Promociones de comercios aliados y beneficios vecinales.' },
 ];
 

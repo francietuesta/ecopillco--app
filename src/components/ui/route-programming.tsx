@@ -308,7 +308,7 @@ export function RouteProgramming() {
                     <Text style={styles.crewName} numberOfLines={1}>{crewOf(item)}</Text>
                     <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.routeName} · {item.truck || 'Sin unidad'}</Text>
                   </View>
-                  <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+                  <Badge tone={item.service === 'segregacion' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
                 </View>
                 <View style={styles.crewMeta}>
                   <View style={styles.metaPill}><Text style={styles.metaText}>🕒 {timeRange(item)}</Text></View>
@@ -400,7 +400,7 @@ export function RouteProgramming() {
               <Text style={styles.crewName} numberOfLines={1}>{crewOf(item)}</Text>
               <Text type="small" themeColor="textSecondary" numberOfLines={1}>{item.routeName} · {item.truck}</Text>
             </View>
-            <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+            <Badge tone={item.service === 'segregacion' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
           </View>
 
           <View style={styles.metaGrid}>

@@ -80,7 +80,7 @@ export default function ScheduleScreen() {
             <Text type="subtitle" style={styles.routeName}>{item.routeName}</Text>
             <Text type="small" themeColor="textSecondary">{locationLabel(item)}</Text>
           </View>
-          <Badge tone={item.service === 'reciclaje' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
+          <Badge tone={item.service === 'segregacion' ? 'blue' : 'green'}>{serviceShort(item.service)}</Badge>
         </View>
 
         <View style={styles.timeRow}>

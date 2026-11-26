@@ -88,7 +88,7 @@ export const DEMO_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'demo-notice-4',
     titulo: 'Mantenimiento de contenedores',
-    contenido: 'Los contenedores de reciclaje del Sector 2 serán vaciados el sábado por la mañana. El servicio se reanuda con normalidad el lunes.',
+    contenido: 'Los contenedores de segregación del Sector 2 serán vaciados el sábado por la mañana. El servicio se reanuda con normalidad el lunes.',
     tipo: 'mantenimiento', para: 'zona', sector: 'Sector 2', leido: false,
     fecha_enviado: '2026-11-15T09:30:00-05:00', created_at: '2026-11-15T09:30:00-05:00',
     banner: false, banner_ubicacion: null, imagen_url: null,
@@ -96,7 +96,7 @@ export const DEMO_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'demo-notice-5',
     titulo: 'Punto de encuentro de la cuadrilla',
-    contenido: 'La cuadrilla de reciclaje inicia la jornada en la losa deportiva de Cayhuayna a las 06:30. Lleva la balanza calibrada.',
+    contenido: 'La cuadrilla de segregación inicia la jornada en la losa deportiva de Cayhuayna a las 06:30. Lleva la balanza calibrada.',
     tipo: 'otro', para: 'conductor', sector: null, leido: false,
     fecha_enviado: '2026-11-14T19:00:00-05:00', created_at: '2026-11-14T19:00:00-05:00',
     banner: false, banner_ubicacion: null, imagen_url: null,

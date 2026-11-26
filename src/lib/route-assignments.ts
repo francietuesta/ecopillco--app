@@ -18,7 +18,7 @@ import { supabase } from '@/lib/supabase';
  * session has no Supabase JWT.
  * ------------------------------------------------------------------------- */
 
-export type ServiceType = 'general' | 'reciclaje' | 'segregacion';
+export type ServiceType = 'general' | 'segregacion';
 export type ShiftId = 'manana' | 'tarde' | 'noche';
 export type DayId = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom';
 
@@ -64,7 +64,6 @@ export const DAYS: { id: DayId; short: string; label: string }[] = [
 
 export const SERVICE_TYPES: { id: ServiceType; label: string; short: string; icon: string; detail: string }[] = [
   { id: 'general', label: 'Recolección general', short: 'General', icon: '🗑️', detail: 'Residuos domiciliarios no aprovechables' },
-  { id: 'reciclaje', label: 'Reciclaje / aprovechables', short: 'Reciclaje', icon: '♻️', detail: 'Plástico, papel, cartón, vidrio y metales' },
   { id: 'segregacion', label: 'Segregación en origen', short: 'Segregación', icon: '♻️', detail: 'Residuos segregados en la fuente para su recolección selectiva' },
 ];
 
@@ -331,8 +330,8 @@ function normalizeDays(value: unknown): DayId[] {
 }
 
 function normalizeService(value: unknown): ServiceType {
-  if (value === 'reciclaje') return 'reciclaje';
-  if (value === 'segregacion') return 'segregacion';
+  // Los datos anteriores usaban 'reciclaje'; ahora ese servicio es 'segregacion'.
+  if (value === 'segregacion' || value === 'reciclaje') return 'segregacion';
   return 'general';
 }
 

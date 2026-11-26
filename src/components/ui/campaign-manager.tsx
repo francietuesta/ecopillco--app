@@ -315,7 +315,7 @@ export function CampaignManager() {
 
           <View style={styles.formGroup}>
             <Text type="smallBold" style={styles.formLabel}>Título del mensaje</Text>
-            <Field icon="✏️" placeholder="Ej. Nueva ruta de reciclaje en tu zona" maxLength={160}
+            <Field icon="✏️" placeholder="Ej. Nueva ruta de segregación en tu zona" maxLength={160}
               value={draft.title} onChangeText={(title) => patch({ title })} editable={!saving} />
           </View>
 
