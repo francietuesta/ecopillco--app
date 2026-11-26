@@ -11,7 +11,7 @@ import { formatDistance, instantSummary, routeFromPoints, simplifyRoute, summari
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import {
   DAYS, MAX_HELPERS, SERVICE_TYPES, SHIFTS, ZONES,
-  activeAssignments, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
+  activeAssignments, assignmentRoute, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
   knownDrivers, loadAssignments, locationLabel, routeMeta, saveAssignment, serviceIcon, serviceShort,
   shiftLabel, sortAssignments, timeRange, todayDay, validateDraft,
   type AssignmentDraft, type AssignmentSource, type DayId, type RouteAssignment,
@@ -191,6 +191,9 @@ export function RouteProgramming() {
 
   const today = todayDay();
   const activeList = activeAssignments(assignments);
+  const mapRoutes = activeList
+    .map((item) => assignmentRoute(item))
+    .filter((item): item is NonNullable<typeof item> => !!item);
   const drivers = knownDrivers(assignments);
   const zoneNames = Array.from(new Set(activeList.map((item) => item.zone)));
 
@@ -240,6 +243,12 @@ export function RouteProgramming() {
       <Stat value={activeList.length} label="rutas programadas" icon="🚛" />
       <Stat value={zoneNames.length} label="zonas cubiertas" icon="📍" />
     </View>
+
+    <SectionTitle action={<Badge tone="blue">{mapRoutes.length} con trazo</Badge>}>Mapa de rutas</SectionTitle>
+    {mapRoutes.length
+      ? <CollectionMap routes={mapRoutes} height={360}
+          viewportKey={`programacion-${mapRoutes.map((item) => item.id).join(':')}`} />
+      : <Notice>Las rutas todavía no tienen trazo. Edita una cuadrilla y usa «Dibujar ruta en el mapa».</Notice>}
 
     <View style={styles.segment}>
       {VIEWS.map((item) => {

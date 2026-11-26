@@ -563,9 +563,6 @@ export function assignmentRoute(assignment: RouteAssignment): DemoRoute | null {
   const points = assignment.geometry;
   if (points.length < 2) return null;
   const meta = routeMeta(assignment.routeId);
-  const padding = 0.0012;
-  const latitudes = points.map((point) => point.latitude);
-  const longitudes = points.map((point) => point.longitude);
   return {
     id: `trazo-${assignment.id}`,
     name: `${assignment.routeName} · trazo diseñado`,
@@ -576,12 +573,7 @@ export function assignmentRoute(assignment: RouteAssignment): DemoRoute | null {
     schedule: `${assignment.startTime}–${assignment.endTime}`,
     days: daysLabel(assignment.days),
     points,
-    geofence: [
-      { latitude: Math.min(...latitudes) - padding, longitude: Math.min(...longitudes) - padding },
-      { latitude: Math.min(...latitudes) - padding, longitude: Math.max(...longitudes) + padding },
-      { latitude: Math.max(...latitudes) + padding, longitude: Math.max(...longitudes) + padding },
-      { latitude: Math.max(...latitudes) + padding, longitude: Math.min(...longitudes) - padding },
-    ],
+    geofence: [],
     referenceStop: points[Math.floor(points.length / 2)],
   };
 }

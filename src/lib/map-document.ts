@@ -194,7 +194,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       if(selection){map.removeLayer(selection);selection=null;}
       if(next.selected)selection=L.marker(xy(next.selected),{icon:icon('selected','#0F2137'),title:'Ubicación elegida'}).addTo(map);
       if(viewport!==next.viewportKey){
-        var bounds=[];next.routes.forEach(function(r){r.geofence.forEach(function(p){bounds.push(xy(p));});});
+        var bounds=[];next.routes.forEach(function(r){var outline=(r.geofence&&r.geofence.length>2)?r.geofence:r.points;outline.forEach(function(p){bounds.push(xy(p));});});
         next.vehicles.forEach(function(v){bounds.push(xy(v.coordinate));});
         if(edit&&edit.enabled&&Array.isArray(edit.points)){edit.points.forEach(function(p){bounds.push([p[0],p[1]]);});}
         if(bounds.length)map.fitBounds(bounds,{padding:[16,16],maxZoom:16});else map.setView([-9.9615,-76.2442],15);
