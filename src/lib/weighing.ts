@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { normalizeRouteId, normalizeRouteName } from '@/lib/route-catalog';
 import { formatKg } from '@/lib/field-records';
 
 /**
@@ -93,12 +94,15 @@ function normalizeWeighing(row: Record<string, unknown>, pending = false): Weigh
   const pesoKg = round2(Number(row.peso_kg ?? row.peso ?? row.kg) || 0);
   const unidad = normalizeUnit(row.unidad ?? row.unit);
   const ingresado = round2(Number(row.peso_ingresado ?? row.peso_original) || 0);
+  const rutaId = normalizeRouteId(String(row.ruta_id || ''));
+  const rutaNombre = normalizeRouteName(String(row.ruta_nombre || ''), rutaId)
+    || String(row.ruta_id || 'Ruta asignada');
   return {
     id: String(row.id || localId()),
     conductor_id: String(row.conductor_id || ''),
     conductor_nombre: String(row.conductor_nombre || 'Conductor'),
-    ruta_id: String(row.ruta_id || ''),
-    ruta_nombre: String(row.ruta_nombre || row.ruta_id || 'Ruta asignada'),
+    ruta_id: rutaId,
+    ruta_nombre: rutaNombre,
     sector: String(row.sector || 'Pillcomarca'),
     usuario_codigo: String(row.usuario_codigo || ''),
     usuario_nombre: String(row.usuario_nombre || ''),

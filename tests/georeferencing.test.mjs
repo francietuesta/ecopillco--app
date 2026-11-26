@@ -7,12 +7,14 @@ import {
   routeOffset, arrivalTo,
 } from '../src/lib/georeferencing.ts';
 
-test('three distinct routes, trucks, geofences and typed service points near Pillcomarca', () => {
+test('six numbered routes with distinct trucks, colors, geofences and typed service points near Pillcomarca', () => {
   assert.deepEqual(PILLCO, { latitude: -9.9615, longitude: -76.2442 });
-  assert.equal(DEMO_ROUTES.length, 3);
-  assert.equal(new Set(DEMO_ROUTES.map((r) => r.truck)).size, 3);
-  assert.equal(new Set(DEMO_ROUTES.map((r) => r.color)).size, 3);
+  assert.equal(DEMO_ROUTES.length, 6);
+  assert.deepEqual(DEMO_ROUTES.map((r) => r.name), ['RUTA I', 'RUTA II', 'RUTA III', 'RUTA IV', 'RUTA V', 'RUTA VI']);
+  assert.equal(new Set(DEMO_ROUTES.map((r) => r.truck)).size, 6);
+  assert.equal(new Set(DEMO_ROUTES.map((r) => r.color)).size, 6);
   for (const route of DEMO_ROUTES) {
+    assert.doesNotMatch(route.id + ' ' + route.name, /verde|azul|violeta|roja|amarilla|naranja/i);
     assert.ok(routeLength(route.points) > 600);
     assert.ok(routeLength(route.points) < 5000);
     for (let meters = 0; meters <= routeLength(route.points); meters += 10) {
@@ -54,7 +56,7 @@ test('driver test assignment is stable and starts stopped; monitors start with a
   assert.equal(assignedDemoRoute('a-user-id').id, assigned.id);
   const driverFleet = initialFleet(assigned.id);
   assert.equal(driverFleet.find((v) => v.routeId === assigned.id).status, 'pendiente');
-  assert.equal(initialFleet().filter((v) => v.status === 'en_curso').length, 3);
+  assert.equal(initialFleet().filter((v) => v.status === 'en_curso').length, 6);
   assert.deepEqual(advanceFleet(driverFleet, -1), driverFleet);
   assert.deepEqual(advanceFleet(driverFleet, NaN), driverFleet);
 });

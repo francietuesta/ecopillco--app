@@ -11,8 +11,8 @@ import {
   normalizeSegregationCode, type SegregationCatalog, type SegregationCode,
 } from '@/lib/segregation';
 import {
-  MATERIAL_STATES, MATERIAL_TYPES, WASTE_TYPING_KINDS, formatKg, materialColor, saveWasteTyping,
-  stateLabel, stateTone, type MaterialState, type MaterialType, type WasteTypingKind,
+  MATERIAL_STATES, MATERIAL_TYPES, formatKg, materialColor, saveWasteTyping,
+  stateLabel, stateTone, type MaterialState, type MaterialType,
 } from '@/lib/waste-typing';
 import { useSession } from '@/lib/session';
 
@@ -35,7 +35,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [kind, setKind] = useState<WasteTypingKind>('recoleccion');
+  // El conductor solo tipifica segregación con QR del vecino.
   const [segCode, setSegCode] = useState('');
   const [codeState, setCodeState] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [codeMessage, setCodeMessage] = useState('');
@@ -49,22 +49,21 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const [evidence, setEvidence] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
 
-  const segMode = kind === 'segregacion';
   // En segregación el QR es un candado: hasta validar al vecino no se muestra
   // ni se habilita ninguno de los pasos de tipificación.
-  const unlocked = !segMode || (codeState === 'valid' && !!verifiedEntry);
-  const materialStep = segMode ? 2 : 1;
-  const detailStep = segMode ? 3 : 2;
-  const summaryStep = segMode ? 4 : 3;
+  const unlocked = codeState === 'valid' && !!verifiedEntry;
+  const materialStep = 2;
+  const detailStep = 3;
+  const summaryStep = 4;
 
   useEffect(() => {
-    if (!segMode || catalogLoaded) return;
+    if (catalogLoaded) return;
     let active = true;
     void loadSegregationCodes()
       .then((result) => { if (active) { setCatalog(result); setCatalogLoaded(true); } })
       .catch(() => { if (active) setCatalogLoaded(true); });
     return () => { active = false; };
-  }, [segMode, catalogLoaded]);
+  }, [catalogLoaded]);
 
   const detail = useMemo(() => selected.map((material) => {
     const type = MATERIAL_TYPES.find((item) => item.id === material)!;
@@ -77,7 +76,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const totalKg = detail.reduce((sum, item) => sum + (item.valid ? item.kg : 0), 0);
   const selectedCount = detail.length;
   const invalidCount = detail.filter((item) => !item.valid).length;
-  const ready = selectedCount > 0 && invalidCount === 0 && (!segMode || codeState === 'valid');
+  const ready = selectedCount > 0 && invalidCount === 0 && codeState === 'valid';
 
   const toggleMaterial = (id: MaterialType) => {
     if (busy) return;
@@ -159,22 +158,6 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     }
   };
 
-  const changeKind = (next: WasteTypingKind) => {
-    if (busy) return;
-    setKind(next);
-    setError('');
-    setStatus('');
-    if (next === 'recoleccion') {
-      // Al salir de segregación se cierra el candado: volver a entrar exige
-      // escanear y validar de nuevo el QR del vecino.
-      setSegCode('');
-      setCodeState('idle');
-      setCodeMessage('');
-      setVerifiedEntry(null);
-      setEvidence(null);
-    }
-  };
-
   const changeVecino = () => {
     if (busy) return;
     setSegCode('');
@@ -195,7 +178,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     if (!detail.length) { setError('Selecciona al menos un tipo de residuo aprovechable.'); return; }
     if (!sector.trim()) { setError('Indica el sector o la parada donde realizaste la tipificación.'); return; }
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
-    if (segMode && !unlocked) {
+    if (!unlocked) {
       setError('Primero escanea y valida el QR del vecino. El formulario permanece bloqueado hasta reconocer su código.');
       return;
     }
@@ -211,8 +194,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       state: item.state,
     }));
     const savedTotal = totalKg;
-    const savedKind = kind;
-    const savedEvidence = segMode ? evidence : null;
+    const savedEvidence = evidence;
 
     setBusy(true); setError(''); setStatus('');
     try {
@@ -222,8 +204,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         ruta_id: route.id,
         sector: sector.trim(),
         observacion: observation.trim(),
-        tipo_registro: savedKind,
-        codigo_segregacion: segMode ? normalizeSegregationCode(segCode) : '',
+        tipo_registro: 'segregacion',
+        codigo_segregacion: normalizeSegregationCode(segCode),
         evidencia_local: savedEvidence,
         items,
       });
@@ -240,7 +222,6 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       setObservation('');
       // En segregación se mantiene el modo para escanear al siguiente vecino;
       // el candado vuelve a mostrarse hasta validar un nuevo código.
-      setKind(savedKind);
       setSegCode('');
       setCodeState('idle');
       setCodeMessage('');
@@ -268,28 +249,11 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
 
       {unlocked ? <Field label="Sector o parada" placeholder="Sector o zona de recolección" value={sector}
         onChangeText={(value) => { setSector(value); setStatus(''); setError(''); }} editable={!busy} maxLength={120} /> : null}
-
-      <Text type="smallBold">Tipo de tipificación</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de tipificación" style={styles.kindRow}>
-        {WASTE_TYPING_KINDS.map((item) => {
-          const active = kind === item.id;
-          return <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: active }}
-            aria-checked={active} disabled={busy} onPress={() => changeKind(item.id)}
-            style={({ pressed }) => [styles.kind, active && styles.kindActive, pressed && { opacity: 0.78 }]}>
-            <Text style={styles.kindIcon}>{item.icon}</Text>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text type="smallBold" style={{ color: active ? UI.primaryDark : UI.ink }}>{item.label}</Text>
-              <Text type="small" style={{ color: active ? '#3B5F8F' : UI.muted, fontSize: 11, lineHeight: 15 }}>{item.detail}</Text>
-            </View>
-            {active ? <View style={styles.kindCheck}><Text style={styles.kindCheckText}>✓</Text></View> : null}
-          </Pressable>;
-        })}
-      </View>
     </Card>
 
     {status ? <Notice success>{status}</Notice> : null}
 
-      {segMode ? (unlocked ? <Card style={styles.verifiedCard}>
+      {unlocked ? <Card style={styles.verifiedCard}>
         <View style={styles.verifiedHead}>
           <View style={styles.verifiedIcon}><Text style={styles.verifiedIconText}>✓</Text></View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -358,7 +322,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
             </Text>
           </View>
         </View>
-      </Card>) : null}
+      </Card>}
 
       {unlocked ? <Card>
         <Text type="smallBold">{materialStep}. Selecciona los tipos de residuo</Text>
@@ -381,7 +345,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         </View>
       </Card> : null}
 
-      {segMode && unlocked ? <Card>
+      {unlocked ? <Card>
         <Text type="smallBold">Evidencia de la entrega (opcional)</Text>
         <Text type="small" themeColor="textSecondary">La foto queda asociada al código del vecino como respaldo de la parada.</Text>
         <View style={styles.evidenceRow}>
@@ -480,7 +444,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
           <Text style={styles.totalValue}>{formatKg(totalKg)} kg</Text>
         </View>
 
-        {segMode ? <View style={styles.segSummary}>
+        <View style={styles.segSummary}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text type="smallBold">Segregación · {verifiedEntry?.codigo || normalizeSegregationCode(segCode)}</Text>
             <Text type="small" themeColor="textSecondary">
@@ -488,7 +452,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
             </Text>
           </View>
           <Badge tone="green" dot>Vecino validado</Badge>
-        </View> : null}
+        </View>
 
         {invalidCount ? <Notice error>Completa el peso estimado de {invalidCount} categoría(s) para guardar la tipificación.</Notice> : null}
       </> : <Notice>Selecciona una o varias categorías en el paso {materialStep} para ver el desglose por material.</Notice>}
@@ -516,12 +480,6 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   close: { width: 38, height: 38, borderRadius: 12, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border },
   closeText: { fontSize: 18, lineHeight: 22, color: UI.ink, fontWeight: '700' },
-  kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kind: { flexGrow: 1, flexBasis: '46%', minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, padding: 11, backgroundColor: UI.surface },
-  kindActive: { borderColor: UI.primary, backgroundColor: UI.tint },
-  kindIcon: { fontSize: 22, lineHeight: 28 },
-  kindCheck: { width: 18, height: 18, borderRadius: 9, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center' },
-  kindCheckText: { color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '800' },
   segHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   segIconWrap: { width: 46, height: 46, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   segIcon: { color: UI.primary, fontSize: 24, lineHeight: 30 },

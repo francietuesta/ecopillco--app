@@ -163,6 +163,7 @@ export default function AdminDashboardScreen() {
   const fieldSummary = summarizeFieldRecords(records);
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
+  const firstRoute = DEMO_ROUTES.find((route) => route.id === fleet[0]?.routeId) ?? DEMO_ROUTES[0];
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
@@ -314,8 +315,8 @@ export default function AdminDashboardScreen() {
             </Card>;
           })}
           <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
-          <AppButton secondary title={fleet[0].deviating ? 'Restaurar geocerca de EP-01' : 'Probar desvío de EP-01'} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
-          <Notice>Las tres rutas y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
+          <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.truck}` : `Probar desvío de ${firstRoute.truck}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+          <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
           <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
         </> : null}
 

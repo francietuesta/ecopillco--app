@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { normalizeRouteId } from '@/lib/route-catalog';
 
 export type WasteType = 'plastico' | 'papel' | 'carton' | 'vidrio' | 'metales';
 export type IncidenceType = 'normal' | 'obstruccion_vial' | 'rechazo_material' | 'problema_operativo';
@@ -87,7 +88,7 @@ function normalizeRecord(row: Record<string, unknown>, pending = false): FieldRe
     id: String(row.id || localId()),
     conductor_id: String(row.conductor_id || ''),
     conductor_nombre: String(row.conductor_nombre || 'Conductor'),
-    ruta_id: String(row.ruta_id || ''),
+    ruta_id: normalizeRouteId(String(row.ruta_id || '')),
     sector: String(row.sector || 'Pillcomarca'),
     tipo_residuo: normalizeWaste(row.tipo_residuo),
     kg: Number(row.kg) || 0,

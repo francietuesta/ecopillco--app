@@ -5,7 +5,7 @@ import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, SectionTitle, Stat,
 } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
-import { DEMO_ROUTES } from '@/lib/georeferencing';
+import { REAL_ROUTES } from '@/lib/route-catalog';
 import {
   addSegregationEntry, loadSegregationRegistry, nextSegregationCode, removeSegregationEntry,
   setSegregationActive, type SegregationCode,
@@ -13,7 +13,7 @@ import {
 
 const ALL = 'Todos';
 const FILTERS = [ALL, 'Activos', 'Inactivos'];
-const SECTORS = [...new Set(DEMO_ROUTES.map((route) => route.sector))];
+const SECTORS = Array.from(new Set(REAL_ROUTES.map((route) => route.sector)));
 
 /**
  * Panel administrativo del padrón de segregación en origen.
@@ -145,7 +145,7 @@ export function SegregationRegistry() {
         </View>
         <View style={styles.fieldWide}>
           <Field label="Sector o calle" icon="📍" value={draft.sector} maxLength={120}
-            placeholder="Ej. Cayhuayna · eje Universitaria"
+            placeholder="Ej. Calle San Andrés · Av. Juan Velasco Alvarado"
             hint="El sector debe coincidir con la ruta que pasa por su casa."
             onChangeText={(value) => setDraft((current) => ({ ...current, sector: value }))} />
         </View>

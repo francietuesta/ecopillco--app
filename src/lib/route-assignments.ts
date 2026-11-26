@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEMO_ROUTES, routeLength, type Coordinate, type DemoRoute } from '@/lib/georeferencing';
-import { REAL_ROUTES } from '@/lib/route-catalog';
+import { REAL_ROUTES, normalizeRouteId, normalizeRouteName } from '@/lib/route-catalog';
 import { normalizeRoutePoints, toGeoJSON } from '@/lib/route-geometry';
 import { supabase } from '@/lib/supabase';
 
@@ -88,86 +88,40 @@ const SHIFT_ORDER: Record<ShiftId, number> = { manana: 0, tarde: 1, noche: 2 };
 const STORAGE_KEY = 'ecopillco.route-assignments';
 const REMOTE_TABLE = 'asignaciones_rutas';
 
-/** Realistic demo programming used until Supabase (or the admin) provides rows. */
-const SEED_ROWS: Omit<RouteAssignment, 'geometry' | 'routeSummary' | 'distanceMeters'>[] = [
-  {
-    id: '11111111-1111-4111-8111-111111111101', routeId: 'ruta-verde',
-    routeName: 'Ruta Verde', truck: 'EP-01', zone: 'Cayhuayna',
-    sector: 'Cayhuayna · eje Av. Universitaria', service: 'general',
-    days: ['lun', 'mie', 'vie'], shift: 'manana', startTime: '07:00', endTime: '09:00',
-    crew: 'Cuadrilla municipal A', driverId: null, driverName: 'Luis Quispe',
-    helpers: ['Pedro Ñahui', 'Rosa De la Cruz', 'Miguel Soto'],
-    notes: 'Recojo domiciliario de residuos generales. Punto de encuentro: losa deportiva de Cayhuayna.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111102', routeId: 'ruta-azul',
-    routeName: 'Ruta Azul', truck: 'EP-02', zone: 'Cayhuayna',
-    sector: 'Cayhuayna · eje Av. Juan Velasco', service: 'general',
-    days: ['mar', 'jue', 'sab'], shift: 'manana', startTime: '09:00', endTime: '11:00',
-    crew: 'Cuadrilla municipal B', driverId: null, driverName: 'María Salazar',
-    helpers: ['Ana Beltrán', 'Hugo Tapia', 'Sofía Rojas'],
-    notes: 'Cobertura de Av. Juan Velasco Alvarado y calles aledañas. Campana previa al paso del camión.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111103', routeId: 'ruta-violeta',
-    routeName: 'Ruta Violeta', truck: 'EP-03', zone: 'Pillcomarca centro',
-    sector: 'Pillcomarca · eje Av. Túpac Amaru', service: 'general',
-    days: ['lun', 'jue', 'sab'], shift: 'tarde', startTime: '14:00', endTime: '16:00',
-    crew: 'Cuadrilla municipal C', driverId: null, driverName: 'Jorge Ramos',
-    helpers: ['Marco Villalba', 'Elena Cárdenas', 'Raúl Poma'],
-    notes: 'Recojo en el casco urbano. Evitar estacionar frente al mercado durante el horario de paso.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111201', routeId: 'ruta-verde',
-    routeName: 'Ruta Verde', truck: 'EP-01', zone: 'Aparicio Pomares',
-    sector: 'Aparicio Pomares · Jr. Los Álamos', service: 'reciclaje',
-    days: ['mar', 'vie'], shift: 'tarde', startTime: '16:00', endTime: '18:00',
-    crew: 'Cuadrilla de reciclaje A', driverId: null, driverName: 'Rosa Huamán',
-    helpers: ['Nelly Ayala', 'Julio Ccori', 'Marisol Ttito'],
-    notes: 'Solo residuos aprovechables limpios y secos: plástico, papel, cartón, vidrio y metales.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111202', routeId: 'ruta-azul',
-    routeName: 'Ruta Azul', truck: 'EP-02', zone: 'Huayopampa',
-    sector: 'Huayopampa · camino principal', service: 'reciclaje',
-    days: ['mie'], shift: 'manana', startTime: '08:00', endTime: '10:00',
-    crew: 'Cuadrilla de reciclaje B', driverId: null, driverName: 'Édgar Campos',
-    helpers: ['Fanny Ortiz', 'Luis Ponce', 'Carmen Ríos'],
-    notes: 'Punto de acopio temporal en la escuela del sector. Entrega tus bolsas verdes al paso de la unidad.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111203', routeId: 'ruta-violeta',
-    routeName: 'Ruta Violeta', truck: 'EP-03', zone: 'San Luis',
-    sector: 'San Luis · calles del sector', service: 'reciclaje',
-    days: ['sab'], shift: 'manana', startTime: '07:00', endTime: '09:00',
-    crew: 'Cuadrilla de reciclaje A', driverId: null, driverName: 'Rosa Huamán',
-    helpers: ['Nelly Ayala', 'Julio Ccori', 'Marisol Ttito'],
-    notes: 'Ruta quincenal de aprovechables. Se suspendió el domingo por feriado distrital.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111301', routeId: 'ruta-verde',
-    routeName: 'Ruta Verde', truck: 'EP-01', zone: 'Vista Alegre',
-    sector: 'Vista Alegre · calles del sector', service: 'general',
-    days: ['dom'], shift: 'manana', startTime: '06:00', endTime: '08:00',
-    crew: 'Cuadrilla municipal D', driverId: null, driverName: 'Raúl Espinoza',
-    helpers: ['Alberto Yupanqui', 'Yesenia Flores', 'Richard Gutiérrez'],
-    notes: 'Turno dominical de refuerzo para residuos generales. Horario sujeto a cambios por campañas.',
-    active: true, updatedAt: '2026-11-16T13:00:00.000Z',
-  },
-];
+/** Programación inicial: las seis rutas numeradas, sin conductor ni unidad. */
+const SEED_ROWS: Omit<RouteAssignment, 'geometry' | 'routeSummary' | 'distanceMeters'>[] = REAL_ROUTES.map(
+  (route, index): Omit<RouteAssignment, 'geometry' | 'routeSummary' | 'distanceMeters'> => ({
+    id: `33333333-3333-4333-8333-3333333333${String(index + 1).padStart(2, '0')}`,
+    routeId: route.id,
+    routeName: route.code,
+    truck: '',
+    zone: route.zone,
+    sector: route.sector,
+    service: route.service,
+    days: [route.day],
+    shift: 'manana',
+    startTime: route.startTime,
+    endTime: route.endTime,
+    crew: `Cuadrilla ${route.code}`,
+    driverId: null,
+    driverName: '',
+    helpers: [],
+    notes: route.notes,
+    active: true,
+    updatedAt: '2026-11-26T13:00:00.000Z',
+  }),
+);
+
+/** Filas de demostración por color de versiones anteriores; ya no se muestran. */
+const LEGACY_DEMO_ID = /^11111111-/;
 
 export const SEED_ASSIGNMENTS: RouteAssignment[] = SEED_ROWS.map((item) => ({
   ...item, geometry: [], routeSummary: '', distanceMeters: null,
 }));
 
 export function routeMeta(routeId: string) {
-  return DEMO_ROUTES.find((route) => route.id === routeId) ?? DEMO_ROUTES[0];
+  const normalized = normalizeRouteId(routeId);
+  return DEMO_ROUTES.find((route) => route.id === normalized) ?? DEMO_ROUTES[0];
 }
 
 export function dayLabel(id: DayId): string {
@@ -284,7 +238,7 @@ export function helpersLabel(assignment: Pick<RouteAssignment, 'helpers'>): stri
 export function emptyDraft(): AssignmentDraft {
   const route = REAL_ROUTES[0];
   return {
-    routeId: route.baseRouteId,
+    routeId: route.id,
     routeName: route.code,
     truck: '',
     zone: route.zone,
@@ -394,15 +348,15 @@ function normalizeHelpers(value: unknown): string[] {
 }
 
 function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
-  const routeId = String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id);
+  const routeId = normalizeRouteId(String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id));
   const meta = routeMeta(routeId);
   const geometry = normalizeRoutePoints(row.recorrido ?? row.geometry);
   const storedDistance = Number(row.distancia_m ?? row.distanceMeters);
   return {
     id: String(row.id || localId()),
     routeId,
-    routeName: String(row.ruta_nombre ?? row.routeName ?? meta.name),
-    truck: String(row.camion ?? row.truck ?? meta.truck),
+    routeName: normalizeRouteName(String(row.ruta_nombre ?? row.routeName ?? ''), routeId) || meta.name,
+    truck: String(row.camion ?? row.truck ?? ''),
     zone: String(row.zona ?? row.zone ?? ZONES[0]),
     sector: String(row.sector ?? ''),
     service: normalizeService(row.servicio ?? row.service),
@@ -459,10 +413,15 @@ async function readLocal(): Promise<RouteAssignment[] | null> {
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return null;
-    return parsed
+    const rows = parsed
       .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
       .map((row) => normalizeAssignment(row))
-      .slice(0, 200);
+      .slice(0, 300);
+    // Las programaciones de demostración por color de versiones anteriores se
+    // descartan para que solo queden las rutas numeradas.
+    const kept = rows.filter((row) => !LEGACY_DEMO_ID.test(row.id));
+    if (rows.length && !kept.length) return null;
+    return kept.slice(0, 200);
   } catch {
     return null;
   }
@@ -481,7 +440,9 @@ export async function fetchRemoteAssignments(): Promise<RouteAssignment[] | null
       .order('updated_at', { ascending: false })
       .limit(200);
     if (error || !data) return null;
-    return data.map((row) => normalizeAssignment(row as Record<string, unknown>));
+    return data
+      .map((row) => normalizeAssignment(row as Record<string, unknown>))
+      .filter((item) => !LEGACY_DEMO_ID.test(item.id));
   } catch {
     return null;
   }
@@ -527,7 +488,7 @@ export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignme
     ...draft,
     id: draft.id || localId(),
     routeName: draft.routeName.trim() || meta.name,
-    truck: draft.truck.trim() || meta.truck,
+    truck: draft.truck.trim(),
     driverName: draft.driverName.trim(),
     helpers: cleanHelpers(draft.helpers),
     geometry,

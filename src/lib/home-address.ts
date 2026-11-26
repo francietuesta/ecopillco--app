@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEMO_ROUTES, distanceMeters, isInsideGeofence, type Coordinate, type DemoRoute } from '@/lib/georeferencing';
+import { normalizeRouteId } from '@/lib/route-catalog';
 
 export type HomeAddress = {
   label: string;
@@ -23,7 +24,8 @@ export function routeForCoordinate(coordinate: Coordinate): DemoRoute {
 }
 
 export function homeRoute(home: HomeAddress): DemoRoute {
-  return DEMO_ROUTES.find((route) => route.id === home.routeId) ?? routeForCoordinate(homeCoordinate(home));
+  const routeId = normalizeRouteId(home.routeId);
+  return DEMO_ROUTES.find((route) => route.id === routeId) ?? routeForCoordinate(homeCoordinate(home));
 }
 
 export async function loadHomeAddress(userId: string): Promise<HomeAddress | null> {
@@ -40,7 +42,9 @@ export async function loadHomeAddress(userId: string): Promise<HomeAddress | nul
       label: typeof stored.label === 'string' && stored.label.trim() ? stored.label.trim() : 'Mi punto de recolección',
       latitude: coordinate.latitude,
       longitude: coordinate.longitude,
-      routeId: typeof stored.routeId === 'string' ? stored.routeId : routeForCoordinate(coordinate).id,
+      routeId: typeof stored.routeId === 'string'
+        ? normalizeRouteId(stored.routeId)
+        : routeForCoordinate(coordinate).id,
       savedAt: typeof stored.savedAt === 'string' ? stored.savedAt : '',
     };
   } catch {

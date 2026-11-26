@@ -1,3 +1,5 @@
+import { REAL_ROUTES } from './route-catalog.ts';
+
 /** All routes and service points here are approximate TEST data, not official routes. */
 export type Coordinate = { latitude: number; longitude: number };
 export const PILLCO: Coordinate = { latitude: -9.9615, longitude: -76.2442 };
@@ -45,32 +47,61 @@ export type DemoRoute = {
   geofence: Coordinate[]; referenceStop: Coordinate;
 };
 
-export const DEMO_ROUTES: DemoRoute[] = [
-  {
-    id: 'ruta-verde', name: 'Ruta Verde', sector: 'Cayhuayna · eje Universitaria',
-    color: '#0F62D6', truck: 'EP-01', streets: 'Av. Universitaria y vías del sector Cayhuayna',
-    schedule: '07:00–09:00', days: 'Lunes · Miércoles · Viernes',
-    points: [point(-9.9561, -76.2489), point(-9.9581, -76.2480), point(-9.9603, -76.2471), point(-9.9624, -76.2462), point(-9.9644, -76.2453), point(-9.9661, -76.2446)],
-    geofence: [point(-9.9548, -76.2505), point(-9.9548, -76.2427), point(-9.9674, -76.2427), point(-9.9674, -76.2505)],
-    referenceStop: point(-9.9624, -76.2462),
-  },
-  {
-    id: 'ruta-azul', name: 'Ruta Azul', sector: 'Cayhuayna · eje Juan Velasco',
-    color: '#F28A1E', truck: 'EP-02', streets: 'Av. Juan Velasco Alvarado y calles cercanas',
-    schedule: '09:00–11:00', days: 'Martes · Jueves · Sábado',
-    points: [point(-9.9618, -76.2502), point(-9.9613, -76.2484), point(-9.9608, -76.2466), point(-9.9602, -76.2448), point(-9.9596, -76.2430), point(-9.9590, -76.2412)],
-    geofence: [point(-9.9577, -76.2515), point(-9.9577, -76.2398), point(-9.9632, -76.2398), point(-9.9632, -76.2515)],
-    referenceStop: point(-9.9602, -76.2448),
-  },
-  {
-    id: 'ruta-violeta', name: 'Ruta Violeta', sector: 'Pillcomarca · eje Túpac Amaru',
-    color: '#0E7490', truck: 'EP-03', streets: 'Av. Túpac Amaru y conexiones de Pillcomarca',
-    schedule: '14:00–16:00', days: 'Lunes · Jueves · Sábado',
-    points: [point(-9.9582, -76.2430), point(-9.9600, -76.2422), point(-9.9618, -76.2414), point(-9.9637, -76.2406), point(-9.9656, -76.2398)],
-    geofence: [point(-9.9568, -76.2440), point(-9.9568, -76.2383), point(-9.9670, -76.2383), point(-9.9670, -76.2440)],
-    referenceStop: point(-9.9637, -76.2406),
-  },
+/** Colores solo para dibujar los trazos en el mapa; no identifican a la ruta. */
+const ROUTE_COLORS = ['#0F62D6', '#F28A1E', '#0E7490', '#7C3AED', '#16A34A', '#DC2626'];
+const ROUTE_TRUCKS = ['EP-01', 'EP-02', 'EP-03', 'EP-04', 'EP-05', 'EP-06'];
+
+const DAY_LABELS: Record<string, string> = {
+  lun: 'Lunes', mar: 'Martes', mie: 'Miércoles', jue: 'Jueves',
+  vie: 'Viernes', sab: 'Sábado', dom: 'Domingo',
+};
+
+/** Trazados aproximados de las seis rutas numeradas (RUTA I–VI). */
+const ROUTE_GEOMETRY: Coordinate[][] = [
+  [point(-9.9561, -76.2489), point(-9.9581, -76.2480), point(-9.9603, -76.2471), point(-9.9624, -76.2462), point(-9.9644, -76.2453), point(-9.9661, -76.2446)],
+  [point(-9.9618, -76.2502), point(-9.9613, -76.2484), point(-9.9608, -76.2466), point(-9.9602, -76.2448), point(-9.9596, -76.2430), point(-9.9590, -76.2412)],
+  [point(-9.9582, -76.2430), point(-9.9600, -76.2422), point(-9.9618, -76.2414), point(-9.9637, -76.2406), point(-9.9656, -76.2398)],
+  [point(-9.9561, -76.2480), point(-9.9581, -76.2471), point(-9.9603, -76.2462), point(-9.9624, -76.2453), point(-9.9644, -76.2444), point(-9.9661, -76.2437)],
+  [point(-9.9626, -76.2502), point(-9.9621, -76.2484), point(-9.9616, -76.2466), point(-9.9610, -76.2448), point(-9.9604, -76.2430), point(-9.9598, -76.2412)],
+  [point(-9.9574, -76.2430), point(-9.9592, -76.2422), point(-9.9610, -76.2414), point(-9.9629, -76.2406), point(-9.9648, -76.2398)],
 ];
+
+function geofenceAround(points: Coordinate[]): Coordinate[] {
+  const padding = 0.0015;
+  const latitudes = points.map((p) => p.latitude);
+  const longitudes = points.map((p) => p.longitude);
+  return [
+    point(Math.min(...latitudes) - padding, Math.min(...longitudes) - padding),
+    point(Math.min(...latitudes) - padding, Math.max(...longitudes) + padding),
+    point(Math.max(...latitudes) + padding, Math.max(...longitudes) + padding),
+    point(Math.max(...latitudes) + padding, Math.min(...longitudes) - padding),
+  ];
+}
+
+function streetSummary(notes: string): string {
+  const clean = notes.replace(/^Recorrido:\s*/i, '').replace(/[.;]$/, '').trim();
+  const streets = clean.split(',').map((street) => street.trim()).filter(Boolean);
+  return streets.slice(0, 4).join(', ') + (streets.length > 4 ? '…' : '');
+}
+
+/** Las seis rutas numeradas del catálogo, con trazado y geocerca de prueba. */
+export const DEMO_ROUTES: DemoRoute[] = REAL_ROUTES.map((route, index) => {
+  const points = ROUTE_GEOMETRY[index] ?? ROUTE_GEOMETRY[0];
+  return {
+    id: route.id,
+    name: route.code,
+    sector: `${route.zone} · ${route.sector}`,
+    color: ROUTE_COLORS[index % ROUTE_COLORS.length],
+    truck: ROUTE_TRUCKS[index % ROUTE_TRUCKS.length],
+    streets: streetSummary(route.notes),
+    schedule: `${route.startTime}–${route.endTime}`,
+    days: DAY_LABELS[route.day] ?? route.day,
+    points,
+    geofence: geofenceAround(points),
+    referenceStop: points[Math.floor(points.length / 2)],
+  };
+});
+
 
 export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind: 'critical' | 'recycling' | 'report' | 'selected' | 'home' | 'user' };
 export const DEMO_POINTS: MapPoint[] = [

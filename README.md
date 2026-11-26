@@ -8,7 +8,7 @@
 - Se requiere una cuenta en **Supabase Auth** y un registro en **usuarios**, con `usuarios.id = auth.users.id`, `nombre` y `rol`. Roles admitidos: `ciudadano`, `conductor`/`recolector`, `administrativo`/`administrador`/`admin`.
 - Se usan las variables `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La autorización de datos debe estar configurada con políticas RLS en Supabase; las protecciones de navegación son del cliente.
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
-- El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Los tres camiones, rutas, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
+- El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Las seis rutas numeradas (RUTA I–VI), sus camiones, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
 
 ## Tipificación de residuos (Conductor / Cuadrilla)
 
@@ -29,15 +29,15 @@
 - Al terminar, el formulario se completa con el listado de waypoints, el GeoJSON LineString, la distancia estimada (haversine sobre el trazo simplificado con Douglas–Peucker) y un resumen de calles principales obtenido con geocodificación inversa de OpenStreetMap Nominatim (máximo 4 consultas separadas 1,1 s; requiere internet). El resumen es editable.
 - El trazo se guarda por asignación (camión, turno y cuadrilla) en `recorrido` (jsonb), `resumen_ruta` y `distancia_m`. La vista `cronograma_distrital` los expone al público.
 - El panel muestra una vista previa del trazo y su resumen. La app del conductor reemplaza la geometría de referencia por la dibujada al cargar su asignación, y el cronograma ciudadano permite abrir el recorrido en el mapa.
-- Las seis rutas reales de recolección selectiva (RUTA I–VI, lunes a sábado, 06:30–13:00) se cargan con la migración `202611260001_real_segregation_routes.sql` y el catálogo `src/lib/route-catalog.ts`. Los conductores y vehículos quedan por asignar desde el panel.
+- Las seis rutas reales de recolección selectiva (RUTA I–VI, lunes a sábado, 06:30–13:00) se cargan con la migración `202611260001_real_segregation_routes.sql` y el catálogo `src/lib/route-catalog.ts`. La migración `202611260002_remove_color_routes.sql` elimina cualquier programación anterior con nombres de color y normaliza los identificadores a `ruta-1`…`ruta-6`. Los conductores y vehículos quedan por asignar desde el panel.
 
 ## Módulo 1: georreferenciación y pruebas por rol
 
-- `src/lib/georeferencing.ts`: tres trazados aproximados sobre ejes de Pillcomarca (Universitaria, Juan Velasco y Túpac Amaru), puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.
+- `src/lib/georeferencing.ts`: seis trazados aproximados de las rutas numeradas sobre la zona de Pillcomarca, puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.
 - `src/lib/simulation.tsx`: una flota compartida por las pantallas de cada sesión, actualizada cada segundo. La prueba acelera el tiempo ×5 a partir de una velocidad de referencia de 20 km/h. El recorrido se detiene al finalizar y los temporizadores se limpian al cerrar sesión.
 - **Ciudadano:** selecciona una ruta, ve su camión y la estimación hasta una parada fija de referencia; puede abrir el formulario y tocar el mapa para guardar un punto en `reportes`.
 - **Conductor:** tiene una asignación de prueba estable por ID de usuario. Iniciar/Finalizar controla su camión. Probar salida de geocerca desplaza el marcador fuera del polígono y muestra una alerta; volver a ruta la elimina.
-- **Administrador:** ve las tres rutas y camiones simultáneamente, puede probar una alerta de EP-01, consultar usuarios y asignar reportes ciudadanos.
+- **Administrador:** ve las seis rutas numeradas y sus camiones simultáneamente, puede probar una alerta de geocerca, consultar usuarios y asignar reportes ciudadanos.
 - Cada sesión tiene su propia simulación, que se reinicia al recargar o cambiar de cuenta. No se publican coordenadas falsas ni estados simulados en Supabase ni se sincroniza la flota entre dispositivos.
 - Las rutas no dependen de registros previos en `rutas`; funcionan desde fixtures. Los reportes y usuarios requieren conexión real a Supabase y tienen estados de carga/error independientes del mapa.
 

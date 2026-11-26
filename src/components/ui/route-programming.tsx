@@ -496,7 +496,7 @@ export function RouteProgramming() {
               onChange={(code) => {
                 const route = REAL_ROUTES.find((item) => item.code === code);
                 if (route) patch({
-                  routeId: route.baseRouteId, routeName: route.code, zone: route.zone,
+                  routeId: route.id, routeName: route.code, zone: route.zone,
                   sector: route.sector, service: route.service, days: [route.day],
                   shift: 'manana', startTime: route.startTime, endTime: route.endTime,
                   notes: route.notes,
