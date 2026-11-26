@@ -1,9 +1,11 @@
-import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 import { useSession } from '@/lib/session';
 import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, type SimulatedVehicle } from '@/lib/georeferencing';
 
 type Simulation = {
   fleet: SimulatedVehicle[]; assignedRouteId: string;
+  /** Sube cuando el trazo de una ruta cambia para que los mapas se repinten. */
+  routesVersion: number; refreshRoutes: () => void;
   setAssignedRoute: (routeId: string) => void;
   startAssigned: () => void; finishAssigned: () => void; toggleDeviation: () => void; resetDemo: () => void;
 };
@@ -13,6 +15,8 @@ const SimulationContext = createContext<Simulation | null>(null);
 export function SimulationProvider({ children }: PropsWithChildren) {
   const { profile } = useSession();
   const [assignedRouteId, setAssignedRouteId] = useState(() => assignedDemoRoute(profile?.id || '').id);
+  const [routesVersion, setRoutesVersion] = useState(0);
+  const refreshRoutes = useCallback(() => setRoutesVersion((value) => value + 1), []);
   const driver = profile?.role === 'conductor';
   const [fleet, setFleet] = useState(() => initialFleet(driver ? assignedRouteId : undefined));
   const running = !!profile && fleet.some((v) => v.status === 'en_curso');
@@ -54,7 +58,7 @@ export function SimulationProvider({ children }: PropsWithChildren) {
       ? { ...v, deviating: !v.deviating } : v));
   };
   const resetDemo = () => { if (profile && !driver) setFleet(initialFleet()); };
-  return <SimulationContext.Provider value={{ fleet, assignedRouteId, setAssignedRoute, startAssigned, finishAssigned, toggleDeviation, resetDemo }}>{children}</SimulationContext.Provider>;
+  return <SimulationContext.Provider value={{ fleet, assignedRouteId, routesVersion, refreshRoutes, setAssignedRoute, startAssigned, finishAssigned, toggleDeviation, resetDemo }}>{children}</SimulationContext.Provider>;
 }
 
 export function useSimulation() {

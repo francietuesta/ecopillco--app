@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEMO_ROUTES } from '@/lib/georeferencing';
+import { DEMO_ROUTES, routeLength, type Coordinate, type DemoRoute } from '@/lib/georeferencing';
+import { normalizeRoutePoints, toGeoJSON } from '@/lib/route-geometry';
 import { supabase } from '@/lib/supabase';
 
 /* ---------------------------------------------------------------------------
@@ -40,6 +41,11 @@ export type RouteAssignment = {
   notes: string;
   active: boolean;
   updatedAt: string;
+  /** Trazo dibujado por el administrador; vacío en las asignaciones antiguas. */
+  geometry: Coordinate[];
+  /** Calles principales y distancia detectadas por geocodificación inversa. */
+  routeSummary: string;
+  distanceMeters: number | null;
 };
 
 /** Form payload: the id is optional because new rows are created from the admin panel. */
@@ -81,7 +87,7 @@ const STORAGE_KEY = 'ecopillco.route-assignments';
 const REMOTE_TABLE = 'asignaciones_rutas';
 
 /** Realistic demo programming used until Supabase (or the admin) provides rows. */
-export const SEED_ASSIGNMENTS: RouteAssignment[] = [
+const SEED_ROWS: Omit<RouteAssignment, 'geometry' | 'routeSummary' | 'distanceMeters'>[] = [
   {
     id: '11111111-1111-4111-8111-111111111101', routeId: 'ruta-verde',
     routeName: 'Ruta Verde', truck: 'EP-01', zone: 'Cayhuayna',
@@ -153,6 +159,10 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = [
     active: true, updatedAt: '2026-11-16T13:00:00.000Z',
   },
 ];
+
+export const SEED_ASSIGNMENTS: RouteAssignment[] = SEED_ROWS.map((item) => ({
+  ...item, geometry: [], routeSummary: '', distanceMeters: null,
+}));
 
 export function routeMeta(routeId: string) {
   return DEMO_ROUTES.find((route) => route.id === routeId) ?? DEMO_ROUTES[0];
@@ -286,6 +296,9 @@ export function emptyDraft(): AssignmentDraft {
     helpers: ['', '', ''],
     notes: '',
     active: true,
+    geometry: [],
+    routeSummary: '',
+    distanceMeters: null,
   };
 }
 
@@ -310,6 +323,9 @@ export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
     helpers,
     notes: assignment.notes,
     active: assignment.active,
+    geometry: assignment.geometry.map((point) => ({ ...point })),
+    routeSummary: assignment.routeSummary,
+    distanceMeters: assignment.distanceMeters,
   };
 }
 
@@ -324,6 +340,7 @@ export function validateDraft(draft: AssignmentDraft): string | null {
   if (!draft.zone.trim()) return 'Selecciona la zona o sector de Pillcomarca.';
   if (!draft.sector.trim()) return 'Describe la zona o calle de referencia.';
   if (!draft.driverName.trim()) return 'Escribe el nombre del conductor responsable.';
+  if (draft.geometry.length === 1) return 'El trazo de la ruta necesita al menos dos puntos.';
   if (cleanHelpers(draft.helpers).length > MAX_HELPERS) return `Puedes registrar hasta ${MAX_HELPERS} ayudantes.`;
   return null;
 }
@@ -371,6 +388,8 @@ function normalizeHelpers(value: unknown): string[] {
 function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
   const routeId = String(row.ruta_id ?? row.routeId ?? DEMO_ROUTES[0].id);
   const meta = routeMeta(routeId);
+  const geometry = normalizeRoutePoints(row.recorrido ?? row.geometry);
+  const storedDistance = Number(row.distancia_m ?? row.distanceMeters);
   return {
     id: String(row.id || localId()),
     routeId,
@@ -390,6 +409,11 @@ function normalizeAssignment(row: Record<string, unknown>): RouteAssignment {
     notes: String(row.notas ?? row.notes ?? ''),
     active: row.activa === undefined && row.active === undefined ? true : Boolean(row.activa ?? row.active),
     updatedAt: String(row.updated_at ?? row.updatedAt ?? new Date().toISOString()),
+    geometry,
+    routeSummary: String(row.resumen_ruta ?? row.routeSummary ?? ''),
+    distanceMeters: Number.isFinite(storedDistance) && storedDistance > 0
+      ? Math.round(storedDistance)
+      : geometry.length > 1 ? Math.round(routeLength(geometry)) : null,
   };
 }
 
@@ -412,6 +436,9 @@ function toRow(assignment: RouteAssignment) {
     notas: assignment.notes,
     activa: assignment.active,
     updated_at: assignment.updatedAt,
+    recorrido: assignment.geometry.length > 1 ? toGeoJSON(assignment.geometry) : null,
+    resumen_ruta: assignment.routeSummary,
+    distancia_m: assignment.distanceMeters,
   };
 }
 
@@ -454,19 +481,30 @@ export async function fetchRemoteAssignments(): Promise<RouteAssignment[] | null
 export type AssignmentSource = 'supabase' | 'local' | 'demo';
 
 /**
- * Local copy first (keeps admin edits visible offline), then Supabase on first
- * run, then the realistic demo programming.
+ * Une la copia local con Supabase: las filas remotas llegan a cualquier
+ * dispositivo (por ejemplo el trazo diseñado por el administrador), pero una
+ * edición local más reciente que aún no se pudo sincronizar no se pierde.
  */
 export async function loadAssignments(): Promise<{ assignments: RouteAssignment[]; source: AssignmentSource }> {
   const local = await readLocal();
-  if (local) return { assignments: sortAssignments(local), source: 'local' };
-
   const remote = await fetchRemoteAssignments();
+
   if (remote && remote.length) {
-    const sorted = sortAssignments(remote);
-    await writeLocal(sorted).catch(() => undefined);
-    return { assignments: sorted, source: 'supabase' };
+    const remoteById = new Map(remote.map((item) => [item.id, item]));
+    const localOnlyOrNewer = (local || []).filter((item) => {
+      const match = remoteById.get(item.id);
+      if (!match) return true;
+      return new Date(item.updatedAt).getTime() > new Date(match.updatedAt).getTime();
+    });
+    const merged = sortAssignments([
+      ...localOnlyOrNewer,
+      ...remote.filter((item) => !localOnlyOrNewer.some((kept) => kept.id === item.id)),
+    ]);
+    await writeLocal(merged).catch(() => undefined);
+    return { assignments: merged, source: 'supabase' };
   }
+
+  if (local) return { assignments: sortAssignments(local), source: 'local' };
 
   const seeded = sortAssignments(SEED_ASSIGNMENTS);
   await writeLocal(seeded).catch(() => undefined);
@@ -475,6 +513,7 @@ export async function loadAssignments(): Promise<{ assignments: RouteAssignment[
 
 export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignment: RouteAssignment; synced: boolean }> {
   const meta = routeMeta(draft.routeId);
+  const geometry = draft.geometry.filter((point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
   const assignment: RouteAssignment = {
     ...draft,
     id: draft.id || localId(),
@@ -482,6 +521,8 @@ export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignme
     truck: meta.truck,
     driverName: draft.driverName.trim(),
     helpers: cleanHelpers(draft.helpers),
+    geometry,
+    distanceMeters: geometry.length > 1 ? Math.round(routeLength(geometry)) : null,
     updatedAt: new Date().toISOString(),
   };
   const local = (await readLocal()) ?? SEED_ASSIGNMENTS;
@@ -503,4 +544,35 @@ export async function deleteAssignment(id: string): Promise<{ synced: boolean }>
 /** Drivers of the demo programming, used as suggestions in the admin form. */
 export function knownDrivers(list: RouteAssignment[]): string[] {
   return Array.from(new Set(list.map((item) => item.driverName.trim()).filter(Boolean)));
+}
+
+/**
+ * Ruta visual del trazo guardado. Devuelve `null` si la asignación aún no tiene
+ * geometría, para que las pantallas puedan seguir usando la ruta de referencia.
+ */
+export function assignmentRoute(assignment: RouteAssignment): DemoRoute | null {
+  const points = assignment.geometry;
+  if (points.length < 2) return null;
+  const meta = routeMeta(assignment.routeId);
+  const padding = 0.0012;
+  const latitudes = points.map((point) => point.latitude);
+  const longitudes = points.map((point) => point.longitude);
+  return {
+    id: `trazo-${assignment.id}`,
+    name: `${assignment.routeName} · trazo diseñado`,
+    sector: assignment.zone,
+    color: meta.color,
+    truck: assignment.truck,
+    streets: assignment.routeSummary,
+    schedule: `${assignment.startTime}–${assignment.endTime}`,
+    days: daysLabel(assignment.days),
+    points,
+    geofence: [
+      { latitude: Math.min(...latitudes) - padding, longitude: Math.min(...longitudes) - padding },
+      { latitude: Math.min(...latitudes) - padding, longitude: Math.max(...longitudes) + padding },
+      { latitude: Math.max(...latitudes) + padding, longitude: Math.max(...longitudes) + padding },
+      { latitude: Math.max(...latitudes) + padding, longitude: Math.min(...longitudes) - padding },
+    ],
+    referenceStop: points[Math.floor(points.length / 2)],
+  };
 }

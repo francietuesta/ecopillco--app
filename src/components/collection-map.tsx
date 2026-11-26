@@ -41,6 +41,7 @@ export function CollectionMap(props: CollectionMapProps) {
       if (message?.type === 'ready') { setReady(true); setError(''); }
       if (message?.type === 'error') setError('No se pudo descargar el mapa. Comprueba tu conexión.');
       if (message?.type === 'select' && message.coordinate) (props.onSelect || props.onLongPress)?.(message.coordinate);
+      if (message?.type === 'draw') props.draw?.onChange(message.points, message.action);
     }} />;
   if (props.chrome === 'full') {
     return <View style={styles.full}>

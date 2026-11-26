@@ -22,6 +22,14 @@
 - **Saldo ecológico:** el ciudadano vincula su cuenta con su código `ECO-SEG` desde Inicio. Sus entregas de segregación se leen de `registros_residuos` y se convierten en kilos y eco-puntos con la regla provisional de `src/lib/citizen-balance.ts`. La migración `202611240008_segregation_account_balance.sql` agrega `usuarios.codigo_segregacion`, las funciones de vinculación y la política RLS para que cada vecino lea solo sus propias entregas. Los descuentos de la sección Beneficios siguen siendo un catálogo de referencia sin canje automático.
 
 
+## Módulo 3: rutas y trazado interactivo
+
+- La programación de cuadrillas está en `src/components/ui/route-programming.tsx` y se guarda en `asignaciones_rutas` (migraciones `202611180009`, `202611240006` y `202611250002`).
+- El administrador dibuja el recorrido sobre el mapa compartido: **clic a clic** para marcar inicio y vértices, **mano alzada** para trazar sobre las calles y **editar vértices** para arrastrar los puntos. También puede deshacer el último punto, limpiar el trazo y centrar el mapa.
+- Al terminar, el formulario se completa con el listado de waypoints, el GeoJSON LineString, la distancia estimada (haversine sobre el trazo simplificado con Douglas–Peucker) y un resumen de calles principales obtenido con geocodificación inversa de OpenStreetMap Nominatim (máximo 4 consultas separadas 1,1 s; requiere internet). El resumen es editable.
+- El trazo se guarda por asignación (camión, turno y cuadrilla) en `recorrido` (jsonb), `resumen_ruta` y `distancia_m`. La vista `cronograma_distrital` los expone al público.
+- El panel muestra una vista previa del trazo y su resumen. La app del conductor reemplaza la geometría de referencia por la dibujada al cargar su asignación, y el cronograma ciudadano permite abrir el recorrido en el mapa.
+
 ## Módulo 1: georreferenciación y pruebas por rol
 
 - `src/lib/georeferencing.ts`: tres trazados aproximados sobre ejes de Pillcomarca (Universitaria, Juan Velasco y Túpac Amaru), puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.

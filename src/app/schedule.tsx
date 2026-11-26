@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { CollectionMap } from '@/components/collection-map';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
+import { routeLength } from '@/lib/georeferencing';
+import { formatDistance } from '@/lib/route-geometry';
 import {
   DAYS, SERVICE_TYPES, ZONES,
-  daysLabel, loadAssignments, locationLabel, matchesFilters, routeMeta, serviceIcon, serviceShort,
+  assignmentRoute, daysLabel, loadAssignments, locationLabel, matchesFilters, routeMeta, serviceIcon, serviceShort,
   shiftLabel, timeRange, todayDay,
   type AssignmentSource, type RouteAssignment,
 } from '@/lib/route-assignments';
@@ -21,6 +24,7 @@ export default function ScheduleScreen() {
   const [zone, setZone] = useState('Todas');
   const [day, setDay] = useState(ALL_DAYS);
   const [service, setService] = useState(ALL_SERVICES);
+  const [openTraceId, setOpenTraceId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +111,21 @@ export default function ScheduleScreen() {
         </View>
 
         {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
+
+        {item.geometry.length > 1 ? <>
+          <View style={styles.traceRow}>
+            <Badge tone="blue" dot>Recorrido en mapa</Badge>
+            <Text type="small" themeColor="textSecondary">
+              {formatDistance(item.distanceMeters ?? routeLength(item.geometry))}
+            </Text>
+          </View>
+          <AppButton compact variant="secondary" icon="🗺️"
+            title={openTraceId === item.id ? 'Ocultar recorrido' : 'Ver recorrido en el mapa'}
+            onPress={() => setOpenTraceId((current) => current === item.id ? null : item.id)} />
+          {openTraceId === item.id ? <View style={styles.traceMap}>
+            <CollectionMap routes={[assignmentRoute(item)!]} height={230} viewportKey={`cronograma-${item.id}`} />
+          </View> : null}
+        </> : null}
       </Card>;
     }) : <EmptyState icon="🗓️" title="Sin recojo para este filtro"
       description="Prueba con otra zona, otro día o el servicio de recolección general." />}
@@ -142,5 +161,7 @@ const styles = StyleSheet.create({
 
   footRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   footIcon: { fontSize: 17, lineHeight: 23 },
+  traceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  traceMap: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: UI.border },
   footnote: { textAlign: 'center', fontSize: 11, lineHeight: 16, paddingHorizontal: 8 },
 });

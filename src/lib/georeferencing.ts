@@ -139,6 +139,28 @@ export function assignedDemoRoute(userId: string): DemoRoute {
   return DEMO_ROUTES[hash];
 }
 
+/**
+ * Sustituye el trazado de una ruta de referencia por el que el administrador
+ * dibujó en el panel. La simulación y los mapas leen `DEMO_ROUTES`, así que el
+ * cambio se refleja en cuanto la pantalla se vuelve a renderizar.
+ */
+export function applyRouteGeometry(routeId: string, points: Coordinate[]): boolean {
+  const route = DEMO_ROUTES.find((item) => item.id === routeId);
+  if (!route || points.length < 2) return false;
+  route.points = points.map((point) => ({ latitude: point.latitude, longitude: point.longitude }));
+  route.referenceStop = route.points[Math.floor(route.points.length / 2)];
+  const padding = 0.0015;
+  const latitudes = route.points.map((point) => point.latitude);
+  const longitudes = route.points.map((point) => point.longitude);
+  route.geofence = [
+    { latitude: Math.min(...latitudes) - padding, longitude: Math.min(...longitudes) - padding },
+    { latitude: Math.min(...latitudes) - padding, longitude: Math.max(...longitudes) + padding },
+    { latitude: Math.max(...latitudes) + padding, longitude: Math.max(...longitudes) + padding },
+    { latitude: Math.max(...latitudes) + padding, longitude: Math.min(...longitudes) - padding },
+  ];
+  return true;
+}
+
 export function initialFleet(driverRouteId?: string): SimulatedVehicle[] {
   return DEMO_ROUTES.map((route, i) => ({
     routeId: route.id, meters: driverRouteId === route.id ? 0 : routeLength(route.points) * i * 0.1,

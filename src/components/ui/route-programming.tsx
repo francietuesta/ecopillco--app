@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
+import { CollectionMap } from '@/components/collection-map';
+import { RouteDrawPanel } from '@/components/route-draw-panel';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
-import { DEMO_ROUTES } from '@/lib/georeferencing';
+import { DEMO_ROUTES, routeLength, type Coordinate } from '@/lib/georeferencing';
+import { formatDistance, instantSummary, routeFromPoints, simplifyRoute, summarizeRoute, toGeoJSON } from '@/lib/route-geometry';
 import {
   DAYS, MAX_HELPERS, SERVICE_TYPES, SHIFTS, ZONES,
   activeAssignments, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
@@ -55,6 +58,11 @@ export function RouteProgramming() {
   const [notice, setNotice] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [summaryError, setSummaryError] = useState('');
+  const [showGeoJSON, setShowGeoJSON] = useState(false);
+  const summaryJob = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -92,13 +100,53 @@ export function RouteProgramming() {
   const openCreate = () => {
     setDraft(emptyDraft());
     setError('');
+    setDrawing(false);
+    setAnalyzing(false);
+    setSummaryError('');
+    setShowGeoJSON(false);
     setEditing(true);
   };
 
   const openEdit = (assignment: RouteAssignment) => {
     setDraft(draftFrom(assignment));
     setError('');
+    setDrawing(false);
+    setAnalyzing(false);
+    setSummaryError('');
+    setShowGeoJSON(false);
     setEditing(true);
+  };
+
+  /** Aplica el trazo dibujado y completa la distancia, el resumen y el GeoJSON. */
+  const applyTrace = (raw: Coordinate[]) => {
+    const geometry = simplifyRoute(raw, 5);
+    const distance = Math.round(routeLength(geometry));
+    const job = ++summaryJob.current;
+    setDraft((current) => ({
+      ...current, geometry, distanceMeters: distance, routeSummary: instantSummary(geometry),
+    }));
+    setDrawing(false);
+    setShowGeoJSON(false);
+    setAnalyzing(true);
+    setSummaryError('');
+    void summarizeRoute(geometry)
+      .then((result) => {
+        if (job === summaryJob.current) setDraft((current) => ({ ...current, routeSummary: result.summary }));
+      })
+      .catch(() => {
+        if (job === summaryJob.current) setSummaryError('No pudimos detectar las calles automáticamente. Escribe el resumen a mano.');
+      })
+      .finally(() => {
+        if (job === summaryJob.current) setAnalyzing(false);
+      });
+  };
+
+  const clearTrace = () => {
+    summaryJob.current += 1;
+    setDraft((current) => ({ ...current, geometry: [], distanceMeters: null, routeSummary: '' }));
+    setAnalyzing(false);
+    setSummaryError('');
+    setShowGeoJSON(false);
   };
 
   const save = async () => {
@@ -161,6 +209,11 @@ export function RouteProgramming() {
     .sort((a, b) => SHIFTS.findIndex((shift) => shift.id === a.shift) - SHIFTS.findIndex((shift) => shift.id === b.shift) || byStartTime(a, b));
 
   const visible = assignments.filter((item) => zoneFilter === 'Todas' || item.zone === zoneFilter);
+  const traceMeta = routeMeta(draft.routeId);
+  const trace = draft.geometry.length > 1
+    ? routeFromPoints(draft.geometry, traceMeta.color, 'Trazo de la ruta', traceMeta.truck)
+    : null;
+  const traceDistance = draft.distanceMeters ?? (draft.geometry.length > 1 ? Math.round(routeLength(draft.geometry)) : 0);
 
   return <View style={styles.wrap}>
     <View style={styles.titleRow}>
@@ -376,6 +429,14 @@ export function RouteProgramming() {
 
           {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
 
+          {item.geometry.length > 1 ? <View style={styles.traceRow}>
+            <Badge tone="blue" dot>Trazo diseñado</Badge>
+            <Text type="small" themeColor="textSecondary" numberOfLines={2} style={{ flex: 1 }}>
+              {formatDistance(item.distanceMeters ?? routeLength(item.geometry))}
+              {item.routeSummary ? ` · ${item.routeSummary}` : ''}
+            </Text>
+          </View> : null}
+
           <View style={styles.actionRow}>
             {item.active ? <Badge tone="green" dot>Activa</Badge> : <Badge tone="gray">Inactiva</Badge>}
             <View style={styles.actionButtons}>
@@ -394,8 +455,14 @@ export function RouteProgramming() {
         description="Cambia el filtro o crea una nueva cuadrilla para la zona seleccionada." />}
     </> : null}
 
-    <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!saving) setEditing(false); }}>
+    <Modal visible={editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => {
+      if (saving) return;
+      if (drawing) { setDrawing(false); return; }
+      setEditing(false);
+    }}>
       <SafeAreaView style={styles.modalScreen} edges={['top', 'bottom']}>
+        {drawing ? <RouteDrawPanel initial={draft.geometry} color={routeMeta(draft.routeId).color}
+          onCancel={() => setDrawing(false)} onDone={applyTrace} /> : <>
         <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.modalHead}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -420,6 +487,63 @@ export function RouteProgramming() {
                 const match = DEMO_ROUTES.find((route) => route.name === name);
                 if (match) patch({ routeId: match.id });
               }} />
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Trazo del recorrido</Text>
+            <Text type="small" themeColor="textSecondary" style={styles.hint}>
+              Dibuja sobre el mapa el inicio, el recorrido y el fin. Al terminar se completan los
+              waypoints, la distancia y el resumen de calles.
+            </Text>
+
+            {trace ? <>
+              <View style={styles.tracePreview} pointerEvents="none">
+                <CollectionMap routes={[trace]} height={210} viewportKey={`trazo-${draft.id || 'nuevo'}-${draft.geometry.length}`} />
+              </View>
+              <View style={styles.traceStats}>
+                <Badge tone="blue">📍 {draft.geometry.length} puntos</Badge>
+                <Badge tone="green">📏 {formatDistance(traceDistance)}</Badge>
+              </View>
+              <Text type="small" themeColor="textSecondary">
+                Inicio {draft.geometry[0].latitude.toFixed(5)}, {draft.geometry[0].longitude.toFixed(5)}
+                {' · '}Fin {draft.geometry[draft.geometry.length - 1].latitude.toFixed(5)}, {draft.geometry[draft.geometry.length - 1].longitude.toFixed(5)}
+              </Text>
+            </> : <Text type="small" themeColor="textSecondary">
+              Aún no hay trazo. Usa «Dibujar ruta en el mapa» para diseñar el recorrido del camión.
+            </Text>}
+
+            <View style={styles.traceActions}>
+              <AppButton compact icon="✏️" title={trace ? 'Editar trazo' : 'Dibujar ruta en el mapa'}
+                onPress={() => { setShowGeoJSON(false); setDrawing(true); }} />
+              {trace ? <AppButton compact variant="danger" icon="🗑" title="Borrar trazo" onPress={clearTrace} /> : null}
+            </View>
+
+            {trace ? <>
+              <Pressable accessibilityRole="button" onPress={() => setShowGeoJSON((value) => !value)}>
+                <Text type="small" style={styles.geoToggle}>
+                  {showGeoJSON ? 'Ocultar' : 'Ver'} waypoints y GeoJSON
+                </Text>
+              </Pressable>
+              {showGeoJSON ? <View style={styles.geoBox}>
+                <ScrollView style={styles.geoScroll} nestedScrollEnabled>
+                  <Text selectable style={styles.geoText}>
+                    {draft.geometry.map((p, index) => `${index + 1}. ${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`).join('\n')}
+                  </Text>
+                  <Text selectable style={styles.geoText}>{JSON.stringify(toGeoJSON(draft.geometry))}</Text>
+                </ScrollView>
+              </View> : null}
+
+              {analyzing ? <View style={styles.analyzing}>
+                <ActivityIndicator color={UI.primary} />
+                <Text type="small" themeColor="textSecondary">Detectando calles principales…</Text>
+              </View> : null}
+              {summaryError ? <Notice error>{summaryError}</Notice> : null}
+
+              <Field label="Resumen de la ruta" icon="🧭" multiline value={draft.routeSummary}
+                placeholder="Calles principales y distancia"
+                hint="Se completa automáticamente; puedes corregirlo."
+                onChangeText={(routeSummary) => patch({ routeSummary })} />
+            </> : null}
           </View>
 
           <View style={styles.formGroup}>
@@ -553,6 +677,7 @@ export function RouteProgramming() {
             loading={saving} onPress={() => void save()} />
           <AppButton variant="secondary" title="Cancelar" disabled={saving} onPress={() => setEditing(false)} />
         </View>
+        </>}
       </SafeAreaView>
     </Modal>
   </View>;
@@ -668,4 +793,13 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', gap: 10 },
   timeField: { flex: 1, minWidth: 0 },
   modalFooter: { padding: 16, paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: UI.border, backgroundColor: UI.surface },
+  tracePreview: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: UI.border },
+  traceStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  traceActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  geoToggle: { color: UI.primaryDark, fontWeight: '800' },
+  geoBox: { backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 10 },
+  geoScroll: { maxHeight: 180 },
+  geoText: { fontSize: 11.5, lineHeight: 17, color: '#3B4F68', fontFamily: 'monospace' },
+  analyzing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  traceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
 });

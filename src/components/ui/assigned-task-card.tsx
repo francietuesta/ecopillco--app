@@ -8,6 +8,7 @@ import {
   serviceIcon, serviceShort, shiftLabel, timeRange, todayDay,
   type RouteAssignment,
 } from '@/lib/route-assignments';
+import { applyRouteGeometry } from '@/lib/georeferencing';
 import { useSession } from '@/lib/session';
 import { useSimulation } from '@/lib/simulation';
 
@@ -17,7 +18,7 @@ import { useSimulation } from '@/lib/simulation';
  */
 export function AssignedTaskCard() {
   const { profile } = useSession();
-  const { assignedRouteId, fleet, startAssigned, setAssignedRoute } = useSimulation();
+  const { assignedRouteId, fleet, startAssigned, setAssignedRoute, refreshRoutes } = useSimulation();
   const [assignment, setAssignment] = useState<RouteAssignment | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
@@ -26,11 +27,17 @@ export function AssignedTaskCard() {
     let active = true;
     void loadAssignments()
       .then((result) => {
-        if (active) setAssignment(resolveDriverAssignment(result.assignments, profile?.id || '', profile?.name));
+        if (!active) return;
+        const next = resolveDriverAssignment(result.assignments, profile?.id || '', profile?.name);
+        setAssignment(next);
+        // El trazo diseñado en el panel reemplaza la ruta de referencia del mapa.
+        if (next && next.geometry.length > 1 && applyRouteGeometry(next.routeId, next.geometry)) {
+          refreshRoutes();
+        }
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [profile?.id, profile?.name]);
+  }, [profile?.id, profile?.name, refreshRoutes]);
 
   if (loading) return <Card style={styles.loading}>
     <ActivityIndicator color={UI.primary} />

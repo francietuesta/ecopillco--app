@@ -14,6 +14,8 @@ export function CollectionMap(props: CollectionMapProps) {
   const [attempt, setAttempt] = useState(0);
   const callback = useRef(props.onSelect || props.onLongPress);
   useEffect(() => { callback.current = props.onSelect || props.onLongPress; }, [props.onSelect, props.onLongPress]);
+  const drawCallback = useRef(props.draw?.onChange);
+  useEffect(() => { drawCallback.current = props.draw?.onChange; }, [props.draw?.onChange]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
@@ -21,6 +23,7 @@ export function CollectionMap(props: CollectionMapProps) {
       if (message?.type === 'ready') { setReady(true); setError(''); }
       if (message?.type === 'error') setError('No se pudo descargar el mapa. Comprueba tu conexión.');
       if (message?.type === 'select' && message.coordinate) callback.current?.(message.coordinate);
+      if (message?.type === 'draw') drawCallback.current?.(message.points, message.action);
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
