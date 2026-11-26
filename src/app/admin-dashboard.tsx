@@ -6,6 +6,7 @@ import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, St
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
+import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { FleetMap } from '@/components/fleet-map';
@@ -95,7 +96,7 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
   Equipo: {
     badge: 'Talento municipal',
     title: 'Equipo del distrito',
-    subtitle: 'Personal registrado en EcoPillco y su rol dentro de la operación.',
+    subtitle: 'Registra a los titulares y auxiliares con su celular y vehículo, y revisa las cuentas de acceso del personal.',
   },
 };
 
@@ -410,6 +411,9 @@ export default function AdminDashboardScreen() {
         {tab === 'Segregación' ? <SegregationRegistry /> : null}
 
         {tab === 'Equipo' ? <>
+          <OperationsTeam />
+
+          <SectionTitle action={<Badge tone="gray">{users.length}</Badge>}>Cuentas de acceso al sistema</SectionTitle>
           <Notice>{team.data.demo
             ? 'Equipo de demostración: aplica la migración de la tabla usuarios para listar al personal real del distrito.'
             : 'Personal registrado en EcoPillco y su rol dentro de la operación.'}</Notice>
@@ -424,7 +428,7 @@ export default function AdminDashboardScreen() {
                 <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
               </View>
             </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
-          <AppButton secondary title="Actualizar equipo" disabled={team.loading} onPress={team.refresh} />
+          <AppButton secondary title="Actualizar cuentas" disabled={team.loading} onPress={team.refresh} />
         </> : null}
       </ScrollView>
     </View>

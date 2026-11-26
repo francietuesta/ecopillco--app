@@ -31,6 +31,12 @@
 - El panel muestra una vista previa del trazo y su resumen. La app del conductor reemplaza la geometría de referencia por la dibujada al cargar su asignación, y el cronograma ciudadano permite abrir el recorrido en el mapa.
 - Las seis rutas reales de recolección selectiva (RUTA I–VI, lunes a sábado, 06:30–13:00) se cargan con la migración `202611260001_real_segregation_routes.sql` y el catálogo `src/lib/route-catalog.ts`. La migración `202611260002_remove_color_routes.sql` elimina cualquier programación anterior con nombres de color y normaliza los identificadores a `ruta-1`…`ruta-6`. Los conductores y vehículos quedan por asignar desde el panel.
 
+## Equipo operativo
+
+- La pestaña **Equipo** del panel registra a los titulares y auxiliares de recolección con su nombre, celular, vehículo y rol (`src/components/ui/operations-team.tsx`), sin exigir que tengan una cuenta en la aplicación.
+- La información se guarda en `equipo_operativo` con la migración `202611260003_operations_team.sql`; si la tabla o la conexión no están disponibles, se conserva una copia local en el dispositivo.
+- Las cuentas de acceso (correo, contraseña, rol y suspensiones) siguen gestionándose aparte en **Usuarios y Roles**.
+
 ## Módulo 1: georreferenciación y pruebas por rol
 
 - `src/lib/georeferencing.ts`: seis trazados aproximados de las rutas numeradas sobre la zona de Pillcomarca, puntos críticos y de reciclaje, interpolación por distancia y detección de geocerca por punto en polígono. No son rutas oficiales ni navegación vial certificada.
