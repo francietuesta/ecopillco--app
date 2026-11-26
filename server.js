@@ -3,6 +3,13 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Leaflet se sirve local en web; se cachea un año para que el mapa del panel
+// arranque de inmediato en visitas posteriores.
+app.use('/leaflet', express.static(path.join(__dirname, 'dist', 'leaflet'), {
+  maxAge: '365d',
+  immutable: true,
+}));
+
 // Servir archivos estáticos del build de Expo (modo static).
 // Con extensions: ['html'] una URL como /admin-dashboard entrega
 // admin-dashboard.html en vez de index.html, para que la hidratación

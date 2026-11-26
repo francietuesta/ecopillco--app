@@ -61,6 +61,7 @@ export function RouteProgramming() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState<{ done: number; total: number } | null>(null);
   const [summaryError, setSummaryError] = useState('');
   const [showGeoJSON, setShowGeoJSON] = useState(false);
   const summaryJob = useRef(0);
@@ -103,6 +104,7 @@ export function RouteProgramming() {
     setError('');
     setDrawing(false);
     setAnalyzing(false);
+    setAnalysisProgress(null);
     setSummaryError('');
     setShowGeoJSON(false);
     setEditing(true);
@@ -113,6 +115,7 @@ export function RouteProgramming() {
     setError('');
     setDrawing(false);
     setAnalyzing(false);
+    setAnalysisProgress(null);
     setSummaryError('');
     setShowGeoJSON(false);
     setEditing(true);
@@ -129,8 +132,11 @@ export function RouteProgramming() {
     setDrawing(false);
     setShowGeoJSON(false);
     setAnalyzing(true);
+    setAnalysisProgress(null);
     setSummaryError('');
-    void summarizeRoute(geometry)
+    void summarizeRoute(geometry, (done, total) => {
+      if (job === summaryJob.current) setAnalysisProgress({ done, total });
+    })
       .then((result) => {
         if (job === summaryJob.current) setDraft((current) => ({ ...current, routeSummary: result.summary }));
       })
@@ -138,7 +144,10 @@ export function RouteProgramming() {
         if (job === summaryJob.current) setSummaryError('No pudimos detectar las calles automáticamente. Escribe el resumen a mano.');
       })
       .finally(() => {
-        if (job === summaryJob.current) setAnalyzing(false);
+        if (job === summaryJob.current) {
+          setAnalyzing(false);
+          setAnalysisProgress(null);
+        }
       });
   };
 
@@ -146,6 +155,7 @@ export function RouteProgramming() {
     summaryJob.current += 1;
     setDraft((current) => ({ ...current, geometry: [], distanceMeters: null, routeSummary: '' }));
     setAnalyzing(false);
+    setAnalysisProgress(null);
     setSummaryError('');
     setShowGeoJSON(false);
   };
@@ -557,13 +567,17 @@ export function RouteProgramming() {
 
               {analyzing ? <View style={styles.analyzing}>
                 <ActivityIndicator color={UI.primary} />
-                <Text type="small" themeColor="textSecondary">Detectando calles principales…</Text>
+                <Text type="small" themeColor="textSecondary">
+                  {analysisProgress && analysisProgress.done > 0
+                    ? `Detectando calles… ${analysisProgress.done} de ${analysisProgress.total}. Puede tardar unos segundos.`
+                    : 'Detectando calles del recorrido…'}
+                </Text>
               </View> : null}
               {summaryError ? <Notice error>{summaryError}</Notice> : null}
 
               <Field label="Resumen de la ruta" icon="🧭" multiline value={draft.routeSummary}
                 placeholder="Calles principales y distancia"
-                hint="Se completa automáticamente; puedes corregirlo."
+                hint="Se completa automáticamente con hasta 12 calles según la distancia; puedes corregirlo."
                 onChangeText={(routeSummary) => patch({ routeSummary })} />
             </> : null}
           </View>

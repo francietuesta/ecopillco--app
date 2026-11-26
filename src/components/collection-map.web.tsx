@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MapFrame } from '@/components/map-frame';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, UI } from '@/constants/theme';
-import { MAP_DOCUMENT } from '@/lib/map-document';
+import { WEB_MAP_DOCUMENT } from '@/lib/map-document';
 import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
 export { PILLCO, type Coordinate } from '@/lib/georeferencing';
 
@@ -48,8 +48,8 @@ export function CollectionMap(props: CollectionMapProps) {
     frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, '*');
   }, [props.focusSignal, props.focusCoordinate, ready]);
   const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
-  const map = <iframe key={attempt} ref={frame} srcDoc={MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
-    sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin"
+  const map = <iframe key={attempt} ref={frame} srcDoc={WEB_MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
+    sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="eager"
     style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />;
   if (props.chrome === 'full') {
     return <View style={styles.full}>

@@ -81,7 +81,7 @@ function geofenceAround(points: Coordinate[]): Coordinate[] {
 function streetSummary(notes: string): string {
   const clean = notes.replace(/^Recorrido:\s*/i, '').replace(/[.;]$/, '').trim();
   const streets = clean.split(',').map((street) => street.trim()).filter(Boolean);
-  return streets.slice(0, 4).join(', ') + (streets.length > 4 ? '…' : '');
+  return streets.slice(0, 8).join(', ') + (streets.length > 8 ? '…' : '');
 }
 
 /** Las seis rutas numeradas del catálogo, con trazado y geocerca de prueba. */

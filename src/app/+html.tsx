@@ -13,6 +13,14 @@ export default function Root({ children }: PropsWithChildren) {
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
         <meta name="theme-color" content="#0F62D6" />
+        {/* El mapa del panel usa Leaflet local: se precarga para que el iframe
+            arranque de inmediato en la primera visita. */}
+        <link rel="preload" href="/leaflet/leaflet.css" as="style" />
+        <link rel="preload" href="/leaflet/leaflet.js" as="script" />
+        <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://tile.googleapis.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
+        <link rel="dns-prefetch" href="https://tile.googleapis.com" />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="EcoPillco" />
         <meta property="og:description" content="Recolección de residuos, reportes ciudadanos, cronograma y beneficios de Pillcomarca." />

@@ -189,7 +189,21 @@ async function reverseStreet(point: Coordinate): Promise<string | null> {
   }
 }
 
-/** Puntos repartidos por la longitud del recorrido (inicio, tercios y fin). */
+/** Muestreo adaptativo: más puntos en rutas largas, con un máximo por la política de Nominatim. */
+const ROUTE_SAMPLE_SPACING_METERS = 800;
+const MIN_ROUTE_SAMPLES = 4;
+const MAX_ROUTE_SAMPLES = 12;
+const NOMINATIM_DELAY_MS = 1100;
+
+export function routeSampleCount(points: Coordinate[]): number {
+  const clean = points.filter(isCoordinate);
+  const total = routeLength(clean);
+  if (total < 40) return 2;
+  const byDistance = Math.ceil(total / ROUTE_SAMPLE_SPACING_METERS) + 1;
+  return Math.max(MIN_ROUTE_SAMPLES, Math.min(MAX_ROUTE_SAMPLES, byDistance));
+}
+
+/** Puntos repartidos por la longitud del recorrido (inicio, intermedios y fin). */
 export function sampleRoutePoints(points: Coordinate[], count = 4): Coordinate[] {
   const clean = points.filter(isCoordinate);
   if (!clean.length) return [];
@@ -207,22 +221,29 @@ export function sampleRoutePoints(points: Coordinate[], count = 4): Coordinate[]
 }
 
 /**
- * Resumen textual con las calles principales detectadas y la distancia total.
- * Respeta el límite de 1 solicitud/segundo de Nominatim con una pausa entre puntos.
+ * Resumen textual con las calles detectadas y la distancia total. El número de
+ * puntos crece con la longitud del trazo (hasta 12) para no quedarse con solo
+ * cuatro calles en recorridos largos. Respeta el límite de 1 solicitud/segundo
+ * de Nominatim con una pausa entre puntos.
  */
-export async function summarizeRoute(points: Coordinate[]): Promise<{ summary: string; streets: string[] }> {
+export async function summarizeRoute(
+  points: Coordinate[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ summary: string; streets: string[] }> {
   const clean = points.filter(isCoordinate);
   const distance = formatDistance(routeLength(clean));
   if (clean.length < 2) return { summary: '', streets: [] };
 
   const names: string[] = [];
-  const samples = sampleRoutePoints(clean, 4);
+  const samples = sampleRoutePoints(clean, routeSampleCount(clean));
+  onProgress?.(0, samples.length);
   for (let i = 0; i < samples.length; i++) {
-    if (i > 0) await wait(1100);
+    if (i > 0) await wait(NOMINATIM_DELAY_MS);
     const street = await reverseStreet(samples[i]);
     if (street && !names.some((name) => name.toLowerCase() === street.toLowerCase())) {
       names.push(street);
     }
+    onProgress?.(i + 1, samples.length);
   }
 
   const route = names.length ? names.join(' → ') : 'Trazo dibujado manualmente';

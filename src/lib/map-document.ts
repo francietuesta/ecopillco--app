@@ -2,9 +2,17 @@
  * Only the public, referrer-restricted Google key from .env (plus its Map Tiles session) is passed
  * to this document; no user credentials. User text uses textContent.
  */
-export const MAP_DOCUMENT = `<!doctype html>
+const LEAFLET_CDN_CSS = '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">';
+const LEAFLET_CDN_JS = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" onload="window.ecopillcoStart()" onerror="window.ecopillcoFailed()"></script>';
+// En web los archivos se sirven desde /public/leaflet y se precargan en +html.tsx.
+const LEAFLET_LOCAL_CSS = '<link rel="stylesheet" href="/leaflet/leaflet.css">';
+const LEAFLET_LOCAL_JS = '<script src="/leaflet/leaflet.js" onload="window.ecopillcoStart()" onerror="window.ecopillcoFailed()"></script>';
+
+const MAP_TEMPLATE = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+<link rel="preconnect" href="https://tile.googleapis.com" crossorigin>
+__LEAFLET_CSS__
 <style>
 html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:system-ui,sans-serif}
 .leaflet-container{font:12px system-ui,sans-serif}.leaflet-control-attribution{font-size:10px!important}
@@ -230,5 +238,16 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
   };
 })();
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" onload="window.ecopillcoStart()" onerror="window.ecopillcoFailed()"></script>
+__LEAFLET_JS__
 </body></html>`;
+
+function mapDocument(assets: 'cdn' | 'local'): string {
+  const css = assets === 'local' ? LEAFLET_LOCAL_CSS : LEAFLET_CDN_CSS;
+  const js = assets === 'local' ? LEAFLET_LOCAL_JS : LEAFLET_CDN_JS;
+  return MAP_TEMPLATE.replace('__LEAFLET_CSS__', css).replace('__LEAFLET_JS__', js);
+}
+
+/** Documento para el WebView nativo: mantiene Leaflet desde el CDN. */
+export const MAP_DOCUMENT = mapDocument('cdn');
+/** Documento para la web: Leaflet local, sin depender de unpkg.com. */
+export const WEB_MAP_DOCUMENT = mapDocument('local');
