@@ -152,7 +152,12 @@ function buildItems(reports: Report[], records: FieldRecord[], requests: Support
     group: request.rol === 'conductor' ? 'conductor' : 'ciudadano',
     kind: 'solicitud',
     title: `Solicitud · ${supportCategory(request.categoria).label}`,
-    detail: request.mensaje,
+    detail: [
+      request.mensaje,
+      request.latitud !== null && request.longitud !== null
+        ? `📍 Coordenadas: ${request.latitud.toFixed(5)}, ${request.longitud.toFixed(5)}`
+        : '',
+    ].filter(Boolean).join(' · '),
     author: request.nombre || 'Vecino',
     contact: request.contacto,
     createdAt: request.created_at,

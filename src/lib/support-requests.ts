@@ -26,6 +26,9 @@ export type SupportRequest = {
   mensaje: string;
   /** Foto adjunta (URL pública de Supabase o URI local mientras está pendiente). */
   imagen_url: string;
+  /** Coordenadas opcionales del punto reportado (por ahora las usa el conductor). */
+  latitud: number | null;
+  longitud: number | null;
   estado: SupportStatus;
   respuesta: string;
   created_at: string;
@@ -58,6 +61,8 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     rol: 'ciudadano',
     mensaje: 'Buenas tardes, el camión pasa por mi calle antes de las 6 de la mañana y todavía tengo la basura adentro. ¿Pueden decirme el horario exacto para Cayhuayna?',
     imagen_url: '',
+    latitud: null,
+    longitud: null,
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-19T18:40:00-05:00',
@@ -71,6 +76,8 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     rol: 'ciudadano',
     mensaje: 'En el jirón Los Álamos llevamos tres días sin recolección. Hay bolsas acumuladas en la esquina y ya empieza a oler mal.',
     imagen_url: '',
+    latitud: null,
+    longitud: null,
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-19T16:15:00-05:00',
@@ -84,6 +91,8 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     rol: 'conductor',
     mensaje: 'Cuando intento enviar un reporte con foto, la aplicación se cierra sola. Uso un celular Android. ¿Qué puedo hacer?',
     imagen_url: '',
+    latitud: null,
+    longitud: null,
     estado: 'en_revision',
     respuesta: '',
     created_at: '2026-11-19T11:05:00-05:00',
@@ -97,6 +106,8 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     rol: 'conductor',
     mensaje: 'Registré un punto crítico frente al mercado hace una semana y sigue apareciendo como pendiente. ¿Ya lo revisaron?',
     imagen_url: '',
+    latitud: -9.9598,
+    longitud: -76.2421,
     estado: 'atendida',
     respuesta: 'El reporte fue validado por la cuadrilla del sector y el punto ya fue limpiado. Gracias por avisar.',
     created_at: '2026-11-18T09:30:00-05:00',
@@ -110,6 +121,8 @@ export const DEMO_SUPPORT_REQUESTS: SupportRequest[] = [
     rol: 'conductor',
     mensaje: 'El camión dejó residuos regados en la Av. Túpac Amaru después de pasar. Solicito que la cuadrilla regrese a limpiar la zona.',
     imagen_url: '',
+    latitud: -9.9641,
+    longitud: -76.2470,
     estado: 'pendiente',
     respuesta: '',
     created_at: '2026-11-17T17:50:00-05:00',
@@ -144,11 +157,20 @@ function normalize(row: Record<string, unknown>): SupportRequest {
     rol: row.rol === 'conductor' ? 'conductor' : 'ciudadano',
     mensaje: String(row.mensaje || ''),
     imagen_url: String(row.imagen_url || ''),
+    latitud: coordinate(row.latitud, 90),
+    longitud: coordinate(row.longitud, 180),
     estado: (row.estado || 'pendiente') as SupportStatus,
     respuesta: String(row.respuesta || ''),
     created_at: String(row.created_at || new Date().toISOString()),
     pending: row.pending === true,
   };
+}
+
+/** Lee una coordenada suelta de Supabase y descarta valores fuera de rango. */
+function coordinate(value: unknown, limit: number): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
 }
 
 function sortRequests(items: SupportRequest[]) {
@@ -263,6 +285,8 @@ export async function createSupportRequest(input: {
   imagenUrl?: string | null;
   /** URI local de la foto, para mostrarla mientras la solicitud es local. */
   imagenLocal?: string | null;
+  /** Coordenadas opcionales del punto reportado. */
+  coordenadas?: { latitude: number; longitude: number } | null;
 }): Promise<{ request: SupportRequest; synced: boolean }> {
   const fallback: SupportRequest = {
     id: `local-${Date.now()}`,
@@ -273,6 +297,8 @@ export async function createSupportRequest(input: {
     rol: input.rol === 'conductor' ? 'conductor' : 'ciudadano',
     mensaje: input.mensaje.trim(),
     imagen_url: input.imagenUrl || input.imagenLocal || '',
+    latitud: coordinate(input.coordenadas?.latitude, 90),
+    longitud: coordinate(input.coordenadas?.longitude, 180),
     estado: 'pendiente',
     respuesta: '',
     created_at: new Date().toISOString(),
@@ -288,13 +314,15 @@ export async function createSupportRequest(input: {
       rol: fallback.rol,
       mensaje: fallback.mensaje,
       imagen_url: input.imagenUrl || null,
+      latitud: fallback.latitud,
+      longitud: fallback.longitud,
       estado: 'pendiente',
       created_at: fallback.created_at,
       updated_at: fallback.created_at,
     };
     let { data, error } = await supabase.from('solicitudes_ayuda').insert(payload).select('*').single();
-    if (error && (/imagen_url|rol/i.test(`${error.message} ${error.details || ''}`))) {
-      // La migración que agrega la foto o el rol aún no se aplicó: guarda lo básico.
+    if (error && (/imagen_url|rol|latitud|longitud/i.test(`${error.message} ${error.details || ''}`))) {
+      // La migración que agrega la foto, el rol o las coordenadas aún no se aplicó: guarda lo básico.
       const { usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at } = payload;
       const retry = await supabase.from('solicitudes_ayuda').insert({
         usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at,
@@ -309,6 +337,8 @@ export async function createSupportRequest(input: {
       ...normalized,
       rol: typeof row.rol === 'string' ? normalized.rol : fallback.rol,
       imagen_url: normalized.imagen_url || fallback.imagen_url,
+      latitud: normalized.latitud ?? fallback.latitud,
+      longitud: normalized.longitud ?? fallback.longitud,
     };
     const local = await readLocal();
     await writeLocal([request, ...local.filter((item) => item.id !== request.id)]);

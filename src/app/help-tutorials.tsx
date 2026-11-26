@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
@@ -149,11 +150,24 @@ function GuideCard({ guide }: { guide: Guide }) {
 
 /* ----------------------------- Vecino / conductor ------------------------- */
 
+/** Acepta coma o punto decimal; devuelve null si falta un valor o está fuera de rango. */
+function parseCoordinates(lat: string, lng: string): { latitude: number; longitude: number } | null {
+  if (!lat.trim() || !lng.trim()) return null;
+  const latitude = Number(lat.replace(',', '.'));
+  const longitude = Number(lng.replace(',', '.'));
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}
+
 function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
   const { profile } = useSession();
   const [categoria, setCategoria] = useState<SupportCategory>('recoleccion');
   const [mensaje, setMensaje] = useState('');
   const [contacto, setContacto] = useState('');
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
+  const [locating, setLocating] = useState(false);
   const [imagen, setImagen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -203,11 +217,37 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
     }
   };
 
+  const coordenadas = parseCoordinates(lat, lng);
+
+  const locate = async () => {
+    if (locating || sending) return;
+    setLocating(true);
+    setError('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        throw new Error('Permite el acceso a tu ubicación o escribe las coordenadas manualmente.');
+      }
+      const coords = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })).coords;
+      setLat(coords.latitude.toFixed(6));
+      setLng(coords.longitude.toFixed(6));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos obtener tu ubicación. Escribe las coordenadas manualmente.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const send = async () => {
     setFeedback('');
     setError('');
     if (mensaje.trim().length < 10) {
       setError('Cuéntanos un poco más: escribe al menos 10 caracteres sobre lo que necesitas.');
+      return;
+    }
+    const hasCoordinates = lat.trim() !== '' || lng.trim() !== '';
+    if (hasCoordinates && !coordenadas) {
+      setError('Escribe latitud y longitud válidas, por ejemplo -9.9615 y -76.2442, o usa tu ubicación actual.');
       return;
     }
     setSending(true);
@@ -222,10 +262,13 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       mensaje,
       imagenUrl,
       imagenLocal: imagen,
+      coordenadas: role === 'conductor' ? coordenadas : null,
     });
     setSending(false);
     setMensaje('');
     setContacto('');
+    setLat('');
+    setLng('');
     setImagen(null);
     const photoWarning = imagen && !imagenUrl
       ? ' La foto no se pudo subir al panel; quedó guardada en tu dispositivo.'
@@ -269,6 +312,32 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
 
       <Field label="Teléfono o correo para responderte (opcional)" icon="📞" value={contacto}
         onChangeText={setContacto} placeholder="Ej. 987 654 321" maxLength={120} />
+
+      {role === 'conductor' ? <View style={styles.coordsGroup}>
+        <Text type="smallBold" style={styles.formLabel}>Coordenadas del punto (opcional)</Text>
+        <Text type="small" themeColor="textSecondary">
+          Adjunta la ubicación exacta del lugar que reportas. Puedes tomarla con el GPS del celular o escribirla manualmente.
+        </Text>
+        <View style={styles.coordsRow}>
+          <View style={styles.coordCell}>
+            <Field label="Latitud" icon="📍" placeholder="Ej. -9.9615" value={lat} onChangeText={setLat}
+              keyboardType="numbers-and-punctuation" editable={!sending} maxLength={20} />
+          </View>
+          <View style={styles.coordCell}>
+            <Field label="Longitud" icon="🧭" placeholder="Ej. -76.2442" value={lng} onChangeText={setLng}
+              keyboardType="numbers-and-punctuation" editable={!sending} maxLength={20} />
+          </View>
+        </View>
+        <View style={styles.photoButtons}>
+          <AppButton compact icon="📡" variant="secondary" title="Usar mi ubicación actual"
+            loading={locating} disabled={sending || picking} onPress={() => void locate()} />
+          {lat.trim() || lng.trim() ? <AppButton compact variant="outline" title="Borrar coordenadas"
+            disabled={sending || locating} onPress={() => { setLat(''); setLng(''); }} /> : null}
+        </View>
+        {coordenadas ? <Text type="small" themeColor="textSecondary">
+          Coordenadas listas: {coordenadas.latitude.toFixed(6)}, {coordenadas.longitude.toFixed(6)}
+        </Text> : null}
+      </View> : null}
 
       <View style={styles.photoGroup}>
         <Text type="smallBold" style={styles.formLabel}>Foto de referencia (opcional)</Text>
@@ -321,6 +390,11 @@ function RequestSummary({ request }: { request: SupportRequest }) {
       <Badge tone={status.tone}>{status.label}</Badge>
     </View>
     <Text type="small" style={styles.requestMessage}>{request.mensaje}</Text>
+    {request.latitud !== null && request.longitud !== null
+      ? <Text type="small" themeColor="textSecondary">
+        📍 Coordenadas: {request.latitud.toFixed(5)}, {request.longitud.toFixed(5)}
+      </Text>
+      : null}
     {request.imagen_url ? <Image source={{ uri: request.imagen_url }} style={styles.attachment}
       accessibilityLabel="Foto adjunta a la solicitud" /> : null}
     {request.respuesta ? <View style={styles.replyBox}>
@@ -350,6 +424,9 @@ const styles = StyleSheet.create({
   formCard: { gap: 14 },
   formGroup: { gap: 8 },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
+  coordsGroup: { gap: 8 },
+  coordsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  coordCell: { flex: 1, minWidth: 140 },
   photoGroup: { gap: 8 },
   photoPreviewBox: { alignItems: 'flex-start', gap: 6 },
   photoPreview: { width: 148, height: 148, borderRadius: 14, backgroundColor: '#E6EBF3' },
