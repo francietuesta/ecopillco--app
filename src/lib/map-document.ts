@@ -71,7 +71,9 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       if(googleFailedType===wanted){if(!googleLayer)osmLayer();if(wanted==='satellite')satelliteNotice();return;}
       baseType=wanted;
       if(googleLayer){map.removeLayer(googleLayer);googleLayer=null;}
-      if(!baseLayer)osmLayer();
+      // No se pinta OSM mientras se crea la sesión de Google: OSM bloquea estas
+      // teselas con 403 y solo generaba el parpadeo de "Access blocked".
+      notice('Cargando mapa…');
       var token=++tileRequest;
       fetch(config.sessionUrl+'?key='+encodeURIComponent(config.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:wanted,language:'es-419',region:'PE'})})
         .then(function(response){if(!response.ok)throw new Error('session');return response.json();})
@@ -97,7 +99,6 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
           send('tiles');
         });
     }
-    osmLayer();
     function xy(p){return[p.latitude,p.longitude];}
     function selectAt(e){
       if(!selectable||!e.latlng)return;
@@ -234,7 +235,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     if(window.ResizeObserver)new ResizeObserver(function(){map.invalidateSize();}).observe(document.getElementById('map'));
     window.ecopillcoRecenter=function(){viewport='';if(scene)window.ecopillcoRender(scene);};
     window.ecopillcoFocus=function(lat,lng){var la=Number(lat),lo=Number(lng);if(!map||!isFinite(la)||!isFinite(lo))return;map.setView([la,lo],17,{animate:true});};
-    document.getElementById('notice').style.display='none';send('ready');
+    send('ready');
   };
 })();
 </script>
