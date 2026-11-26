@@ -109,11 +109,11 @@ function metadataText(user: User, keys: string[]): string {
   return '';
 }
 
-function defaultRole(user: User, selectedRole?: Role): Role {
-  // Administrative roles are never created from client input or metadata.
-  if (selectedRole === 'conductor') return 'conductor';
-  if (selectedRole === 'ciudadano') return 'ciudadano';
-  return normalizeRole(metadataText(user, ['rol', 'role']).toLowerCase()) === 'conductor' ? 'conductor' : 'ciudadano';
+function defaultRole(): Role {
+  // Public signups and missing-profile repairs can only create citizens.
+  // Driver and administrative roles are assigned from the admin dashboard or
+  // by a trusted database operator, never from client input or metadata.
+  return 'ciudadano';
 }
 
 function readProfile(id: string) {
@@ -132,11 +132,11 @@ function readProfile(id: string) {
     });
 }
 
-async function createProfile(user: User, selectedRole?: Role): Promise<void> {
+async function createProfile(user: User): Promise<void> {
   const profile: Record<string, unknown> = {
     id: user.id,
     nombre: metadataText(user, ['nombre', 'full_name', 'name']) || 'Vecino',
-    rol: defaultRole(user, selectedRole),
+    rol: defaultRole(),
     email: user.email?.trim() || null,
   };
   let { error } = await supabase.from('usuarios').insert(profile);
@@ -151,7 +151,7 @@ async function createProfile(user: User, selectedRole?: Role): Promise<void> {
   if (error && error.code !== '23505') throw error;
 }
 
-async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
+async function loadProfile(user: User): Promise<Profile> {
   let { data, error } = await readProfile(user.id);
   if (!data) {
     // Repair a missing public profile through a server-side function that only
@@ -162,9 +162,9 @@ async function loadProfile(user: User, selectedRole?: Role): Promise<Profile> {
   if (!data) {
     // The trigger may not be installed for a legacy account. Create the default
     // profile from the authenticated session; RLS only accepts id = auth.uid()
-    // and public roles, so this cannot grant administrative access.
+    // and citizen profiles, so this cannot grant driver or admin access.
     try {
-      await createProfile(user, selectedRole);
+      await createProfile(user);
     } catch {
       // A read below reports the friendly error if RLS or the table is missing.
     }
@@ -252,7 +252,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       try {
         // Valida rol y estado antes de enviar el código: una cuenta suspendida
         // no debe recibir el paso de 2FA.
-        const next = await loadProfile(data.user, selectedRole);
+        const next = await loadProfile(data.user);
         if (next.role !== selectedRole) {
           throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
         }
@@ -265,7 +265,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       return { status: 'code_sent', email: normalizedEmail };
     }
     try {
-      const next = await loadProfile(data.user, selectedRole);
+      const next = await loadProfile(data.user);
       if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
       await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       resetCampaignSession();
@@ -336,7 +336,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       setProfile(ADMIN_PROFILE);
       return;
     }
-    const next = await loadProfile(data.user, pending.role);
+    const next = await loadProfile(data.user);
     await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
     setPending(null);
     setProfile(next);

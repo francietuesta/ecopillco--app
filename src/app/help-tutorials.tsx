@@ -109,8 +109,8 @@ const OPERATIVE_GUIDES: Guide[] = [
     steps: [
       'En Tipificación elige el tipo «Segregación».',
       'Escanea el QR de la tarjeta del vecino o escribe el código ECO-SEG-0000.',
-      'Toma una foto o sube una imagen como evidencia (opcional).',
-      'Completa los materiales y guarda: el código y la foto quedan en el registro.',
+      'El formulario se desbloquea solo cuando el sistema reconoce al vecino y muestra su código, titular y sector.',
+      'Selecciona materiales, pesos y la foto de evidencia; guarda la entrega asociada a ese vecino.',
     ],
   },
   {

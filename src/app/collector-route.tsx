@@ -162,7 +162,7 @@ export default function CollectorRouteScreen() {
           <Text type="subtitle">Tipificación de Residuos</Text>
         </View>
       </View>
-      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación puedes escanear el QR del vecino y adjuntar una foto de evidencia.</Text>
+      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación primero escanea el QR del vecino: el formulario se habilita al validar su código y luego puedes adjuntar una foto de evidencia.</Text>
       <View style={styles.materialPreview}>
         {MATERIAL_TYPES.map((type) => <View key={type.id} style={[styles.materialChip, { backgroundColor: `${type.color}14` }]} accessibilityLabel={type.label}>
           <Text style={{ color: type.color, fontSize: 21, lineHeight: 26 }}>{type.icon}</Text>

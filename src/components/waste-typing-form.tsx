@@ -8,7 +8,7 @@ import { UI } from '@/constants/theme';
 import { assignedDemoRoute } from '@/lib/georeferencing';
 import {
   DEMO_SEGREGATION_CODES, findSegregationCode, isValidSegregationCodeFormat, loadSegregationCodes,
-  normalizeSegregationCode, type SegregationCatalog,
+  normalizeSegregationCode, type SegregationCatalog, type SegregationCode,
 } from '@/lib/segregation';
 import {
   MATERIAL_STATES, MATERIAL_TYPES, WASTE_TYPING_KINDS, formatKg, materialColor, saveWasteTyping,
@@ -39,6 +39,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const [segCode, setSegCode] = useState('');
   const [codeState, setCodeState] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [codeMessage, setCodeMessage] = useState('');
+  const [verifiedEntry, setVerifiedEntry] = useState<SegregationCode | null>(null);
   const [catalog, setCatalog] = useState<SegregationCatalog>({
     codes: DEMO_SEGREGATION_CODES,
     source: 'demo',
@@ -49,6 +50,10 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const [picking, setPicking] = useState(false);
 
   const segMode = kind === 'segregacion';
+  // En segregación el QR es un candado: hasta validar al vecino no se muestra
+  // ni se habilita ninguno de los pasos de tipificación.
+  const unlocked = !segMode || (codeState === 'valid' && !!verifiedEntry);
+  const materialStep = segMode ? 2 : 1;
   const detailStep = segMode ? 3 : 2;
   const summaryStep = segMode ? 4 : 3;
 
@@ -91,20 +96,31 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
   const checkCode = (raw = segCode) => {
     const code = normalizeSegregationCode(raw);
     if (code && code !== raw) setSegCode(code);
-    if (!code) { setCodeState('idle'); setCodeMessage(''); return false; }
+    if (!code) {
+      setCodeState('idle');
+      setCodeMessage('');
+      setVerifiedEntry(null);
+      return false;
+    }
     if (!isValidSegregationCodeFormat(code)) {
       setCodeState('invalid');
       setCodeMessage('El código debe tener el formato ECO-SEG-0000.');
+      setVerifiedEntry(null);
       return false;
     }
     const entry = findSegregationCode(code, catalog.codes);
     if (!entry) {
       setCodeState('invalid');
       setCodeMessage('Código no registrado o inactivo. Verifica el QR del vecino o el padrón de segregación.');
+      setVerifiedEntry(null);
       return false;
     }
+    setVerifiedEntry(entry);
     setCodeState('valid');
-    setCodeMessage(`Código válido · ${entry.sector}${entry.titular ? ` · ${entry.titular}` : ''}`);
+    setCodeMessage(`Vecino reconocido · ${entry.titular || 'Sin titular'} · ${entry.sector}`);
+    // El sector de la parada se toma del padrón del vecino al validar un
+    // código distinto, para no mezclar entregas de viviendas diferentes.
+    if (verifiedEntry?.codigo !== entry.codigo) setSector(entry.sector);
     return true;
   };
 
@@ -148,6 +164,30 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     setKind(next);
     setError('');
     setStatus('');
+    if (next === 'recoleccion') {
+      // Al salir de segregación se cierra el candado: volver a entrar exige
+      // escanear y validar de nuevo el QR del vecino.
+      setSegCode('');
+      setCodeState('idle');
+      setCodeMessage('');
+      setVerifiedEntry(null);
+      setEvidence(null);
+    }
+  };
+
+  const changeVecino = () => {
+    if (busy) return;
+    setSegCode('');
+    setCodeState('idle');
+    setCodeMessage('');
+    setVerifiedEntry(null);
+    setSelected([]);
+    setDrafts({});
+    setObservation('');
+    setEvidence(null);
+    setError('');
+    setStatus('');
+    setScannerOpen(true);
   };
 
   const submit = async () => {
@@ -155,8 +195,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     if (!detail.length) { setError('Selecciona al menos un tipo de residuo aprovechable.'); return; }
     if (!sector.trim()) { setError('Indica el sector o la parada donde realizaste la tipificación.'); return; }
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
-    if (segMode && !checkCode()) {
-      setError('Escanea o escribe un código de segregación válido antes de guardar.');
+    if (segMode && !unlocked) {
+      setError('Primero escanea y valida el QR del vecino. El formulario permanece bloqueado hasta reconocer su código.');
       return;
     }
     const invalid = detail.find((item) => !item.valid);
@@ -198,10 +238,13 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
       setSelected([]);
       setDrafts({});
       setObservation('');
-      setKind('recoleccion');
+      // En segregación se mantiene el modo para escanear al siguiente vecino;
+      // el candado vuelve a mostrarse hasta validar un nuevo código.
+      setKind(savedKind);
       setSegCode('');
       setCodeState('idle');
       setCodeMessage('');
+      setVerifiedEntry(null);
       setEvidence(null);
       onSaved?.({ synced: result.synced, totalKg: savedTotal, items: items.length, tipificacionId: result.tipificacionId });
     } catch (caught) {
@@ -223,8 +266,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
           onPress={onCancel} hitSlop={8} style={styles.close}><Text style={styles.closeText}>✕</Text></Pressable> : null}
       </View>
 
-      <Field label="Sector o parada" placeholder="Sector o zona de recolección" value={sector}
-        onChangeText={(value) => { setSector(value); setStatus(''); setError(''); }} editable={!busy} maxLength={120} />
+      {unlocked ? <Field label="Sector o parada" placeholder="Sector o zona de recolección" value={sector}
+        onChangeText={(value) => { setSector(value); setStatus(''); setError(''); }} editable={!busy} maxLength={120} /> : null}
 
       <Text type="smallBold">Tipo de tipificación</Text>
       <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de tipificación" style={styles.kindRow}>
@@ -242,88 +285,126 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
           </Pressable>;
         })}
       </View>
-
-      <Text type="smallBold">1. Selecciona los tipos de residuo</Text>
-      <Text type="small" themeColor="textSecondary">Puedes elegir varios materiales en la misma parada.</Text>
-      <View accessibilityLabel="Categorías de residuo sólido aprovechable" style={styles.grid}>
-        {MATERIAL_TYPES.map((type) => {
-          const active = selected.includes(type.id);
-          return <Pressable key={type.id} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
-            aria-checked={active} accessibilityLabel={`${type.label}, ${type.detail}`} disabled={busy}
-            onPress={() => toggleMaterial(type.id)}
-            style={({ pressed }) => [styles.material, active && styles.materialActive, pressed && { opacity: 0.75 }]}>
-            {active ? <View style={styles.check}><Text style={styles.checkText}>✓</Text></View> : null}
-            <View style={[styles.materialIconWrap, { backgroundColor: active ? `${type.color}18` : '#F1F5FA' }]}>
-              <Text style={[styles.materialIcon, { color: active ? type.color : UI.muted }]}>{type.icon}</Text>
-            </View>
-            <Text type="smallBold" style={{ textAlign: 'center', color: active ? UI.ink : UI.muted }}>{type.label}</Text>
-            <Text style={[styles.materialDetail, { color: active ? 'UI.primaryDark' : UI.muted }]}>{type.detail}</Text>
-          </Pressable>;
-        })}
-      </View>
     </Card>
 
-    {segMode ? <Card>
-      <View style={styles.segHeading}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Badge tone="blue">Segregación en origen</Badge>
-          <Text type="subtitle">2. Código QR y evidencia</Text>
-          <Text type="small" themeColor="textSecondary">
-            Escanea el QR de la tarjeta del vecino o escribe su código. La foto es opcional y queda como evidencia de la parada.
-          </Text>
+    {status ? <Notice success>{status}</Notice> : null}
+
+      {segMode ? (unlocked ? <Card style={styles.verifiedCard}>
+        <View style={styles.verifiedHead}>
+          <View style={styles.verifiedIcon}><Text style={styles.verifiedIconText}>✓</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Badge tone="green" dot>Paso 1 completado</Badge>
+            <Text type="subtitle">{verifiedEntry?.titular || 'Vecino empadronado'}</Text>
+            <Text type="small" themeColor="textSecondary">{verifiedEntry?.sector}</Text>
+          </View>
         </View>
-        <View style={styles.segIconWrap}><Text style={styles.segIcon}>▣</Text></View>
-      </View>
-
-      <View style={styles.segActions}>
-        <AppButton icon="▣" title="Escanear código QR" disabled={busy || picking}
-          onPress={() => setScannerOpen(true)} />
-        <AppButton variant="secondary" icon="⌨" title="Validar código" disabled={busy || !segCode.trim()}
-          onPress={() => checkCode()} />
-      </View>
-
-      <Field label="Código de segregación" placeholder="Ej. ECO-SEG-0001" icon="⌨"
-        autoCapitalize="characters" autoCorrect={false} maxLength={40} value={segCode}
-        editable={!busy} onChangeText={(value) => {
-          setSegCode(value.toUpperCase());
-          setCodeState('idle');
-          setCodeMessage('');
-          setError('');
-          setStatus('');
-        }} onBlur={() => checkCode()} />
-
-      {codeState === 'valid' ? <Notice success>{codeMessage}</Notice> : null}
-      {codeState === 'invalid' ? <Notice error>{codeMessage}</Notice> : null}
-      {catalog.source === 'demo'
-        ? <Text type="small" style={styles.help}>Modo demostración: puedes probar con los códigos ECO-SEG-0001 a ECO-SEG-0012.</Text>
-        : catalog.codes.length === 0
-          ? <Notice error>No hay códigos de segregación activos. La municipalidad debe cargar el padrón antes de registrar una segregación.</Notice>
-          : catalog.source === 'local'
-            ? <Text type="small" style={styles.help}>Padrón disponible sin conexión: {catalog.codes.length} código(s) válido(s).</Text>
-            : null}
-
-      <Text type="smallBold">Evidencia fotográfica (opcional)</Text>
-      <View style={styles.evidenceRow}>
-        {evidence
-          ? <Image source={{ uri: evidence }} style={styles.thumb} accessibilityLabel="Evidencia de la segregación" />
-          : <View style={[styles.thumb, styles.thumbEmpty]}>
-            <Text style={{ fontSize: 24, color: UI.muted }}>▧</Text>
-            <Text type="small" style={{ color: UI.muted, fontSize: 10 }}>Sin foto</Text>
-          </View>}
-        <View style={styles.evidenceActions}>
-          <AppButton secondary title="Tomar foto" loading={picking} disabled={busy}
-            onPress={() => void pickEvidence('camera')} />
-          <AppButton secondary title="Subir imagen" disabled={picking || busy}
-            onPress={() => void pickEvidence('library')} />
-          {evidence ? <Pressable accessibilityRole="button" disabled={busy || picking}
-            onPress={() => setEvidence(null)} hitSlop={8}>
-            <Text type="smallBold" style={{ color: UI.danger, textAlign: 'center' }}>Quitar foto</Text>
-          </Pressable> : null}
+        <View style={styles.codeRow}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text type="smallBold">Código QR validado</Text>
+            <Text type="small" themeColor="textSecondary">Formulario de tipificación habilitado para esta entrega.</Text>
+          </View>
+          <Badge tone="green">{verifiedEntry?.codigo}</Badge>
         </View>
-      </View>
-    </Card> : null}
+        <AppButton variant="secondary" icon="▣" title="Escanear otro vecino" disabled={busy || picking}
+          onPress={changeVecino} />
+        <Text type="small" style={styles.help}>
+          La entrega quedará asociada a este código. Al cambiar de vecino se limpia la tipificación actual.
+        </Text>
+      </Card> : <Card>
+        <View style={styles.segHeading}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Badge tone="blue">Paso 1 · Obligatorio</Badge>
+            <Text type="subtitle">Escanea el QR del vecino</Text>
+            <Text type="small" themeColor="textSecondary">
+              Escanea la tarjeta o bolsa del vecino o escribe su código. El formulario de tipificación se habilitará solo cuando el sistema reconozca al vecino.
+            </Text>
+          </View>
+          <View style={styles.segIconWrap}><Text style={styles.segIcon}>▣</Text></View>
+        </View>
 
-    {selectedCount ? <Card>
+        <View style={styles.segActions}>
+          <AppButton icon="▣" title="Escanear código QR" disabled={busy || picking}
+            onPress={() => setScannerOpen(true)} />
+          <AppButton variant="secondary" icon="⌨" title="Validar código" disabled={busy || !segCode.trim()}
+            onPress={() => checkCode()} />
+        </View>
+
+        <Field label="Código de segregación" placeholder="Ej. ECO-SEG-0001" icon="⌨"
+          autoCapitalize="characters" autoCorrect={false} maxLength={40} value={segCode}
+          editable={!busy} onChangeText={(value) => {
+            setSegCode(value.toUpperCase());
+            setCodeState('idle');
+            setCodeMessage('');
+            setVerifiedEntry(null);
+            setError('');
+            setStatus('');
+          }} onBlur={() => checkCode()} />
+
+        {codeState === 'invalid' ? <Notice error>{codeMessage}</Notice> : null}
+        {catalog.source === 'demo'
+          ? <Text type="small" style={styles.help}>Modo demostración: puedes probar con los códigos ECO-SEG-0001 a ECO-SEG-0012.</Text>
+          : catalog.codes.length === 0
+            ? <Notice error>No hay códigos de segregación activos. La municipalidad debe cargar el padrón antes de registrar una segregación.</Notice>
+            : catalog.source === 'local'
+              ? <Text type="small" style={styles.help}>Padrón disponible sin conexión: {catalog.codes.length} código(s) válido(s).</Text>
+              : null}
+
+        <View style={styles.lockedCard}>
+          <View style={styles.lockedIcon}><Text style={styles.lockedIconText}>🔒</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text type="smallBold">Formulario bloqueado</Text>
+            <Text type="small" themeColor="textSecondary">
+              Materiales, pesos, observaciones y evidencia permanecen ocultos hasta validar el QR del vecino.
+            </Text>
+          </View>
+        </View>
+      </Card>) : null}
+
+      {unlocked ? <Card>
+        <Text type="smallBold">{materialStep}. Selecciona los tipos de residuo</Text>
+        <Text type="small" themeColor="textSecondary">Puedes elegir varios materiales en la misma parada.</Text>
+        <View accessibilityLabel="Categorías de residuo sólido aprovechable" style={styles.grid}>
+          {MATERIAL_TYPES.map((type) => {
+            const active = selected.includes(type.id);
+            return <Pressable key={type.id} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+              aria-checked={active} accessibilityLabel={`${type.label}, ${type.detail}`} disabled={busy}
+              onPress={() => toggleMaterial(type.id)}
+              style={({ pressed }) => [styles.material, active && styles.materialActive, pressed && { opacity: 0.75 }]}>
+              {active ? <View style={styles.check}><Text style={styles.checkText}>✓</Text></View> : null}
+              <View style={[styles.materialIconWrap, { backgroundColor: active ? `${type.color}18` : '#F1F5FA' }]}>
+                <Text style={[styles.materialIcon, { color: active ? type.color : UI.muted }]}>{type.icon}</Text>
+              </View>
+              <Text type="smallBold" style={{ textAlign: 'center', color: active ? UI.ink : UI.muted }}>{type.label}</Text>
+              <Text style={[styles.materialDetail, { color: active ? 'UI.primaryDark' : UI.muted }]}>{type.detail}</Text>
+            </Pressable>;
+          })}
+        </View>
+      </Card> : null}
+
+      {segMode && unlocked ? <Card>
+        <Text type="smallBold">Evidencia de la entrega (opcional)</Text>
+        <Text type="small" themeColor="textSecondary">La foto queda asociada al código del vecino como respaldo de la parada.</Text>
+        <View style={styles.evidenceRow}>
+          {evidence
+            ? <Image source={{ uri: evidence }} style={styles.thumb} accessibilityLabel="Evidencia de la segregación" />
+            : <View style={[styles.thumb, styles.thumbEmpty]}>
+              <Text style={{ fontSize: 24, color: UI.muted }}>▧</Text>
+              <Text type="small" style={{ color: UI.muted, fontSize: 10 }}>Sin foto</Text>
+            </View>}
+          <View style={styles.evidenceActions}>
+            <AppButton secondary title="Tomar foto" loading={picking} disabled={busy}
+              onPress={() => void pickEvidence('camera')} />
+            <AppButton secondary title="Subir imagen" disabled={picking || busy}
+              onPress={() => void pickEvidence('library')} />
+            {evidence ? <Pressable accessibilityRole="button" disabled={busy || picking}
+              onPress={() => setEvidence(null)} hitSlop={8}>
+              <Text type="smallBold" style={{ color: UI.danger, textAlign: 'center' }}>Quitar foto</Text>
+            </Pressable> : null}
+          </View>
+        </View>
+      </Card> : null}
+
+      {unlocked && selectedCount ? <Card>
       <Text type="smallBold">{detailStep}. Registro detallado por ítem</Text>
       <Text type="small" themeColor="textSecondary">Indica el peso estimado y el estado de cada material seleccionado.</Text>
       {detail.map((item, index) => <View key={item.type.id} style={[styles.item, index > 0 && styles.itemDivider]}>
@@ -365,7 +446,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         multiline maxLength={600} value={observation} editable={!busy} onChangeText={setObservation} />
     </Card> : null}
 
-    <Card>
+    {unlocked ? <Card>
       <View style={styles.summaryHeading}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text type="smallBold">{summaryStep}. Resumen y confirmación</Text>
@@ -401,32 +482,25 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
 
         {segMode ? <View style={styles.segSummary}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text type="smallBold">Segregación · {normalizeSegregationCode(segCode) || 'Sin código'}</Text>
+            <Text type="smallBold">Segregación · {verifiedEntry?.codigo || normalizeSegregationCode(segCode)}</Text>
             <Text type="small" themeColor="textSecondary">
-              {evidence ? 'Con evidencia fotográfica' : 'Sin foto de evidencia'}
+              {verifiedEntry?.titular || 'Vecino empadronado'} · {evidence ? 'con evidencia fotográfica' : 'sin foto de evidencia'}
             </Text>
           </View>
-          <Badge tone={codeState === 'valid' ? 'green' : 'amber'}>
-            {codeState === 'valid' ? 'Código válido' : 'Verifica el código'}
-          </Badge>
+          <Badge tone="green" dot>Vecino validado</Badge>
         </View> : null}
 
-        {segMode && codeState !== 'valid'
-          ? <Notice>Escanea o valida el código de segregación para completar la parada.</Notice>
-          : null}
-
         {invalidCount ? <Notice error>Completa el peso estimado de {invalidCount} categoría(s) para guardar la tipificación.</Notice> : null}
-      </> : <Notice>Selecciona una o varias categorías en el paso 1 para ver el desglose por material.</Notice>}
+      </> : <Notice>Selecciona una o varias categorías en el paso {materialStep} para ver el desglose por material.</Notice>}
 
       {error ? <Notice error>{error}</Notice> : null}
-      {status ? <Notice>{status}</Notice> : null}
       <AppButton title="Guardar Tipificación" loading={busy} disabled={!selectedCount}
         onPress={() => void submit()} />
       <Text type="small" style={styles.help}>
         Se guarda una fila detallada por material en Supabase (<Text type="smallBold">registros_residuos</Text>).
         Si la tabla o la conexión no están disponibles, el registro queda pendiente en este dispositivo.
       </Text>
-    </Card>
+    </Card> : null}
 
     {scannerOpen ? <QrScannerModal visible onClose={() => setScannerOpen(false)} onScanned={handleScanned} /> : null}
   </>;
@@ -457,6 +531,14 @@ const styles = StyleSheet.create({
   thumbEmpty: { alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: UI.border },
   evidenceActions: { flex: 1, gap: 8 },
   segSummary: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 11 },
+  verifiedCard: { borderColor: UI.primary, backgroundColor: '#F7FBFF' },
+  verifiedHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  verifiedIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  verifiedIconText: { color: UI.primaryDark, fontSize: 22, lineHeight: 28, fontWeight: '800' },
+  codeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 11 },
+  lockedCard: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#F1F5FA', borderWidth: 1, borderStyle: 'dashed', borderColor: UI.border, borderRadius: 14, padding: 12 },
+  lockedIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#E4EBF5', alignItems: 'center', justifyContent: 'center' },
+  lockedIconText: { fontSize: 19, lineHeight: 24 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   material: { flexGrow: 1, flexBasis: '30%', minHeight: 104, borderWidth: 1.5, borderColor: UI.border, borderRadius: 16, padding: 12, alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: UI.surface },
   materialActive: { borderColor: UI.primary, backgroundColor: UI.tint },

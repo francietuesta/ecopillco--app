@@ -47,6 +47,8 @@ const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string 
   { id: 'ciudadano', title: 'Ciudadano', icon: '👤' },
   { id: 'conductor', title: 'Conductor', icon: '🚛' },
 ];
+/** Public self-registration only creates citizen accounts. */
+const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadano');
 
 // Cuenta administrativa de demostración (solo escritorio)
 const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD} · el acceso pide un código enviado a ese correo`;
@@ -138,6 +140,10 @@ export default function LoginScreen() {
         }
         return;
       }
+      // Public signups can only create citizen accounts. Driver accounts are
+      // created by the municipality from the admin dashboard.
+      const signupRole = 'ciudadano' as const;
+      setPendingRole(signupRole);
       await assertRegistrationAvailable();
       const normalizedEmail = email.trim().toLowerCase();
       const { data, error: signupError } = await supabase.auth.signUp({
@@ -145,7 +151,7 @@ export default function LoginScreen() {
         password,
         // The database trigger also uses these fields when email confirmation is enabled.
         options: {
-          data: { nombre: name.trim(), rol: selectedRole },
+          data: { nombre: name.trim(), rol: signupRole },
           ...(Platform.OS === 'web' && typeof window !== 'undefined'
             ? { emailRedirectTo: `${window.location.origin}/login` } : {}),
         },
@@ -158,14 +164,14 @@ export default function LoginScreen() {
       if (!data.session) {
         // Without a session, the client must not insert into usuarios anonymously.
         // The auth.users trigger saves the profile in the same registration transaction.
-        setSuccess('Solicitud de registro recibida. Revisa tu correo y confirma tu cuenta si recibiste el enlace. Después inicia sesión con el perfil que seleccionaste. Si ya tenías una cuenta, puedes ingresar con ella.');
+        setSuccess('Solicitud de registro recibida. Revisa tu correo y confirma tu cuenta si recibiste el enlace. Después inicia sesión con tu cuenta de ciudadano. Si ya tenías una cuenta, puedes ingresar con ella.');
         setMode('login'); setPassword(''); setVisible(false);
         return;
       }
       setSuccess('¡Cuenta creada correctamente! Estamos abriendo tu inicio.');
       // The session provider reads usuarios.rol and creates the default profile
       // if the signup trigger did not run, then opens the matching dashboard.
-      const result = await signIn(normalizedEmail, password, selectedRole);
+      const result = await signIn(normalizedEmail, password, signupRole);
       if (result.status === 'code_sent') {
         setStep('code'); setCode('');
         setSuccess(`¡Cuenta creada! Enviamos un código de 6 dígitos a ${result.email} para confirmar tu acceso.`);
@@ -272,7 +278,8 @@ export default function LoginScreen() {
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
             {registering ? <Notice>
-              Crea tu cuenta como ciudadano o como conductor con los botones de abajo. Usa al menos 8 caracteres en la contraseña.
+              Crea tu cuenta como ciudadano. Las cuentas de conductor las crea la municipalidad desde el panel administrativo.
+              Usa al menos 8 caracteres en la contraseña.
             </Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}
 
@@ -280,7 +287,7 @@ export default function LoginScreen() {
               <AppButton title="Iniciar sesión" icon="→" onPress={() => void submit()} loading={loading} />
             ) : (
               <View style={styles.roleButtons}>
-                {accessRoles.map((option) => <AppButton key={option.id}
+                {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
                   title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.id}`}
                   icon={option.icon}
                   variant={option.id === 'conductor' ? 'secondary' : 'primary'}
@@ -295,7 +302,7 @@ export default function LoginScreen() {
             <Text type="small" style={styles.help}>
               {isDesktop
                 ? 'Acceso exclusivo del panel municipal. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
-                : registering ? 'La cuenta se creará con el rol que elijas: ciudadano o conductor. Podrás cambiarlo con la municipalidad si te asignan otro rol.' :
+                : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la municipalidad debe crear tu cuenta desde el panel administrativo.' :
                   'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo.'}
             </Text>
             </>}
