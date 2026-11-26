@@ -24,6 +24,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Cronograma distrital', icon: '🗓️', href: '/schedule' },
   { label: 'Cómo funciona la app', icon: '🎓', href: { pathname: '/citizen-tour', params: { replay: '1' } } },
   { label: 'Tutoriales', icon: '📚', href: '/tutorials' },
+  { label: 'Mi perfil', icon: '👤', href: '/account' },
   { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
 ];
 
@@ -80,13 +81,17 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
 
         <View style={[styles.panel, { marginTop: insets.top + 58, maxHeight: Math.max(320, height - insets.top - 90) }]}>
           <View style={styles.profileRow}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
-              <Text style={styles.profileRole} numberOfLines={1}>
-                {ROLE_LABEL[profile?.role ?? 'ciudadano']} · EcoPillco
-              </Text>
-            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Ver mi perfil"
+              onPress={() => { setOpen(false); router.push('/account'); }}
+              style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
+                <Text style={styles.profileRole} numberOfLines={1}>
+                  {ROLE_LABEL[profile?.role ?? 'ciudadano']} · Ver mi perfil ›
+                </Text>
+              </View>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Cerrar menú" hitSlop={8}
               onPress={close} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Text style={styles.closeText}>✕</Text>
@@ -135,6 +140,7 @@ const styles = StyleSheet.create({
   },
 
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingBottom: 4 },
+  profileButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, minWidth: 0 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontSize: 18, lineHeight: 24, fontWeight: '800' },
   profileName: { color: UI.ink, fontSize: 15, lineHeight: 20, fontWeight: '800' },

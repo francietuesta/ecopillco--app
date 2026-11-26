@@ -9,6 +9,7 @@ import {
   loadCampaigns, markCampaignShown, pickCampaignForUser, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
+import { playNotificationSound } from '@/lib/notification-sound';
 
 /**
  * Popup of Module 4 for citizens and drivers. It loads the campaigns, chooses
@@ -38,6 +39,8 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
         if (!active) return;
         setCampaign(next);
         setVisible(true);
+        // Cada pop-up visible reproduce el chime de aviso de la app.
+        playNotificationSound();
       } catch {
         // Publicidad no crítica: si falla, la app sigue funcionando.
       }

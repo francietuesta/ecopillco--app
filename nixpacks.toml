@@ -2,4 +2,7 @@
 nixPkgs = ["nodejs_22", "python3"]
 
 [start]
-cmd = "npx serve -s dist -l 80"
+# Sin -s: el build usa output "static" y genera un HTML por ruta
+# (privacy.html, login.html, ...). Con -s, serve reescribe todo a index.html
+# y /privacy terminaba mostrando la pantalla de inicio de sesión.
+cmd = "npx serve dist -l 80"

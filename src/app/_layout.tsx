@@ -8,6 +8,7 @@ import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
+import { usePushNotifications } from '@/lib/push-notifications';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -33,9 +34,11 @@ function SessionContent({ isDesktop }: { isDesktop: boolean }) {
 
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
+  usePushNotifications();
   const stack = isDesktop ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />
+      <Stack.Screen name="eliminar-cuenta" />
       <Stack.Protected guard={profile?.role !== 'administrativo'}><Stack.Screen name="login" /></Stack.Protected>
       <Stack.Protected guard={profile?.role === 'administrativo'}>
         <Stack.Screen name="admin-dashboard" />
@@ -43,10 +46,12 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
         <Stack.Screen name="waste-typing" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="help-tutorials" />
+        <Stack.Screen name="account" />
       </Stack.Protected>
     </Stack> : <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
     <Stack.Screen name="privacy" />
+    <Stack.Screen name="eliminar-cuenta" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano'}>
       <Stack.Screen name="news" /><Stack.Screen name="works" />
@@ -59,6 +64,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="help-tutorials" />
       <Stack.Screen name="notifications" />
+      <Stack.Screen name="account" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor'}>
       <Stack.Screen name="collector-route" />

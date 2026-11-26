@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { ConductorMenu } from '@/components/ui/conductor-menu';
+import { DeleteAccountCard } from '@/components/ui/delete-account-card';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
@@ -119,6 +120,10 @@ export default function ConductorProfileScreen() {
       </Pressable>
       {signOutError ? <Text type="small" style={styles.error}>{signOutError}</Text> : null}
     </Card>
+
+    <SectionTitle>Mi cuenta</SectionTitle>
+    <DeleteAccountCard />
+
     <Text type="small" themeColor="textSecondary" style={styles.footnote}>
       Si tus datos no son correctos, comunícate con la Municipalidad Distrital de Pillcomarca para actualizar tu cuenta.
     </Text>

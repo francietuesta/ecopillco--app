@@ -1,6 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, Badge, Card, Notice } from '@/components/ui/app-ui';
+import { DELETE_ACCOUNT_PATH, PRIVACY_EMAIL, deletionMailto } from '@/constants/contact';
 import { UI } from '@/constants/theme';
 
 /**
@@ -72,7 +74,9 @@ const SECTIONS: Section[] = [
     title: '6. Con quién compartimos la información',
     bullets: [
       'Con el personal municipal autorizado (administrativos y conductores) que atiende rutas, reportes y avisos.',
-      'Con proveedores tecnológicos que alojan la base de datos y el servicio de mapas, quienes tratan la información solo por encargo nuestro y bajo obligaciones de confidencialidad.',
+      'Con Supabase, proveedor que aloja la base de datos, la autenticación y las fotografías de evidencia. Trata la información solo por encargo nuestro y bajo obligaciones de confidencialidad.',
+      'Con Google Maps y OpenStreetMap, que entregan las imágenes del mapa y convierten coordenadas en direcciones. Para eso reciben el área del mapa o el punto que consultas.',
+      'Con el proveedor de correo que envía los códigos de verificación a tu dirección.',
       'Con autoridades competentes, únicamente cuando exista una obligación legal o un requerimiento válido.',
       'Nunca vendemos ni alquilamos tus datos personales a terceros con fines publicitarios.',
     ],
@@ -83,6 +87,7 @@ const SECTIONS: Section[] = [
     paragraphs: [
       'Los datos de tu cuenta se conservan mientras la cuenta esté activa. Los reportes y registros operativos se mantienen durante el plazo que exige la normativa municipal y luego se eliminan o se anonimizan.',
       'Si solicitas la eliminación de tu cuenta, borramos tus datos personales salvo aquellos que debamos conservar por obligación legal.',
+      'Puedes eliminar tu cuenta desde la sección "Mi cuenta" de la app o solicitarlo en ecopillco.com/eliminar-cuenta y en el correo de contacto. Si eres conductor y tienes registros operativos, coordinamos la baja por correo para no perder el historial del servicio.',
     ],
   },
   {
@@ -139,7 +144,7 @@ export default function PrivacyScreen() {
           </Text>
         </View>
       </View>
-      <Badge tone="green" dot>Última actualización: noviembre de 2026</Badge>
+      <Badge tone="green" dot>Última actualización: 26 de noviembre de 2026</Badge>
     </Card>
 
     {SECTIONS.map((section) => <Card key={section.title} style={styles.section}>
@@ -159,12 +164,20 @@ export default function PrivacyScreen() {
     <Card style={styles.contact}>
       <Text type="subtitle">13. Contacto</Text>
       <Text type="small" themeColor="textSecondary">
-        ¿Dudas sobre tus datos personales? Escríbenos y te respondemos.
+        ¿Dudas sobre tus datos personales o quieres ejercer tus derechos? Escríbenos y te respondemos.
       </Text>
-      <View style={styles.contactRow}>
-        <Text style={styles.contactIcon}>💡</Text>
-        <Text type="smallBold" style={{ flex: 1 }}>Centro de ayuda de la app</Text>
-      </View>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Escribir a ${PRIVACY_EMAIL}`}
+        onPress={() => Linking.openURL(deletionMailto()).catch(() => undefined)}
+        style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
+        <Text style={styles.contactIcon}>✉️</Text>
+        <Text type="smallBold" style={{ flex: 1 }}>{PRIVACY_EMAIL}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="link" accessibilityLabel="Cómo eliminar mi cuenta"
+        onPress={() => router.push(DELETE_ACCOUNT_PATH)}
+        style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
+        <Text style={styles.contactIcon}>🗑️</Text>
+        <Text type="smallBold" style={{ flex: 1 }}>Eliminar mi cuenta</Text>
+      </Pressable>
       <View style={styles.contactRow}>
         <Text style={styles.contactIcon}>📍</Text>
         <Text type="small" themeColor="textSecondary" style={{ flex: 1 }}>
@@ -199,4 +212,6 @@ const styles = StyleSheet.create({
   contact: { gap: 9 },
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   contactIcon: { fontSize: 16, lineHeight: 22 },
+
+  pressed: { opacity: 0.7 },
 });

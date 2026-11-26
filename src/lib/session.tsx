@@ -25,6 +25,12 @@ const SessionContext = createContext<{
   verifyCode: (code: string) => Promise<void>;
   cancelCode: () => Promise<void>;
   signOut: () => Promise<void>;
+  /**
+   * Limpia la sesión local sin consultar al servidor. Se usa después de
+   * eliminar la cuenta: el usuario ya no existe en Supabase y `signOut`
+   * fallaría al intentar cerrar un token que el servidor ya invalidó.
+   */
+  resetSession: () => Promise<void>;
 } | null>(null);
 
 /** Resultado del primer paso del acceso: sesión lista o código enviado al correo. */
@@ -348,15 +354,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut().catch(() => undefined);
   };
 
-  const signOut = async () => {
-    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
-    const { error } = await supabase.auth.signOut();
-    if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+  const resetSession = async () => {
+    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY).catch(() => undefined);
     setPending(null);
     resetCampaignSession();
     setProfile(null);
   };
-  return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut }}>{children}</SessionContext.Provider>;
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut().catch((cause: unknown) => ({
+      error: cause as { message?: string } | null,
+    }));
+    if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+    await resetSession();
+  };
+  return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut, resetSession }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {
