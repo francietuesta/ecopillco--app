@@ -117,6 +117,9 @@ function buildItems(reports: Report[], records: FieldRecord[], requests: Support
     kind: 'alerta',
     title: report.descripcion,
     detail: [
+      Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
+        ? `Coordenadas: ${Number(report.lat).toFixed(5)}, ${Number(report.lng).toFixed(5)}`
+        : '',
       report.tipo_desecho ? `Tipo de desecho: ${report.tipo_desecho}` : '',
       report.volumen ? `Volumen: ${report.volumen}` : '',
     ].filter(Boolean).join(' · '),

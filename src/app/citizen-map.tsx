@@ -200,6 +200,11 @@ export default function CitizenMapScreen() {
         <View style={{ flex: 1, gap: 4 }}>
           <Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'} dot>{r.estado || 'pendiente'}</Badge>
           <Text type="smallBold">{r.descripcion}</Text>
+          <Text type="small" themeColor="textSecondary">
+            {Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng))
+              ? `📍 ${Number(r.lat).toFixed(5)}, ${Number(r.lng).toFixed(5)}`
+              : 'Sin coordenadas registradas'}
+          </Text>
         </View>
       </View>
     </Card>) : <EmptyState title="Sin reportes disponibles" description="Los reportes que puedas consultar aparecerán aquí." icon="🗺️" />}

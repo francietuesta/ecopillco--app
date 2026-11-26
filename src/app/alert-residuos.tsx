@@ -1,78 +1,72 @@
-import { useState, useEffect } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View, Platform } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
+import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
-import { AppButton, AppScreen, Card, EmptyState, Field, Notice, Chips } from '@/components/ui/app-ui';
+import {
+  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
+} from '@/components/ui/app-ui';
 import type { TextStyle } from 'react-native';
-
 import type { Report } from '@/lib/models';
 
+const WASTE_TYPES = ['bolsa-domiciliario', 'montículo-grande', 'escombros-desmonte', 'residuos-mixteados'];
+
+/**
+ * Alerta Ciudadana · el vecino completa el punto crítico de un reporte que ya
+ * creó en "Mi domicilio y reportes". La ubicación y la descripción viven en el
+ * reporte; aquí solo se agregan volumen, tipo de desecho y foto.
+ */
 export default function AlertResiduosScreen() {
   const { profile } = useSession();
-  const [lat, setLat] = useState('');
-  const [lng, setLng] = useState('');
-  const [description, setDescription] = useState('');
-  const [volume, setVolume] = useState<string>('');
-  const [wasteType, setWasteType] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [volume, setVolume] = useState('');
+  const [wasteType, setWasteType] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string>('');
-  const [success, setSuccess] = useState(false);
-  const [alerts, setAlerts] = useState<Report[]>([]);
-  const [locating, setLocating] = useState(false);
-  // Sección unificada: el vecino elige entre reportar un punto crítico o recibir ayuda.
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [mode, setMode] = useState<'report' | 'help'>('report');
 
-  // Cargar alertas del usuario al montar
-  useEffect(() => {
-    if (profile) {
-      void loadAlerts();
-    }
-  }, [profile]);
+  const profileId = profile?.id;
 
-  async function loadAlerts() {
-    if (!profile) return;
-    try {
-      const { data, error } = await supabase
-        .from('reportes')
-        .select('*, usuario:usuarios (nombre, rol)')
-        .eq('usuario_id', profile.id)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setAlerts(data || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar tus alertas.');
-    }
-  }
+  const loadReports = useCallback(async (): Promise<Report[]> => {
+    if (!profileId) return [];
+    const { data, error: loadError } = await supabase
+      .from('reportes')
+      .select('*')
+      .eq('usuario_id', profileId)
+      .order('created_at', { ascending: false });
+    if (loadError) throw loadError;
+    return (data || []) as Report[];
+  }, [profileId]);
 
-  const locate = async () => {
-    setLocating(true); setError('');
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) {
-        setError('Permiso de ubicación denegado. Puedes ingresar coordenadas manualmente o permitir el acceso.');
-        return;
-      }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setLat(position.coords.latitude.toString());
-      setLng(position.coords.longitude.toString());
-      setSuccess(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.');
-    } finally { setLocating(false); }
+  const { data: alerts, loading, error: loadError, refresh: reload } = useRemoteData(loadReports, [] as Report[]);
+
+  const selected = alerts.find((report) => String(report.id) === selectedId) ?? null;
+
+  const startCompletion = (report: Report) => {
+    if ((report.estado ?? 'pendiente') !== 'pendiente') {
+      setError('Ese reporte ya fue revisado por la municipalidad y no se puede modificar.');
+      return;
+    }
+    setSelectedId(String(report.id));
+    setVolume(report.volumen || '');
+    setWasteType(report.tipo_desecho || '');
+    setImageUri(null);
+    setError('');
+    setSuccess('');
   };
 
-  const selectWasteType = (type: string) => {
-    setWasteType(type);
-    // Limpia el volumen si cambian el tipo
-    if (!['bolsa-domiciliario', 'escombros'].includes(type)) {
-      setVolume('');
-    }
+  const cancelCompletion = () => {
+    setSelectedId(null);
+    setVolume('');
+    setWasteType('');
+    setImageUri(null);
+    setError('');
   };
 
   const pickImage = async (source: 'camera' | 'library') => {
@@ -90,7 +84,6 @@ export default function AlertResiduosScreen() {
         return;
       }
 
-      // En web el navegador abre su propio selector; no hace falta pedir permiso.
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) {
@@ -98,7 +91,9 @@ export default function AlertResiduosScreen() {
           return;
         }
       }
-      const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'] });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
+      });
       if (!result.canceled && result.assets?.[0]) { setImageUri(result.assets[0].uri); setError(''); }
     } catch {
       setError(source === 'camera' ? 'No pudimos abrir la cámara.' : 'No pudimos abrir la galería.');
@@ -106,79 +101,57 @@ export default function AlertResiduosScreen() {
   };
 
   const submit = async () => {
-    if (!profile) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión para enviar la alerta.');
-    if (!lat.trim() || !lng.trim()) {
-      setError('Selecciona o ingresa tu ubicación actual antes de enviar.'); return;
-    }
-    if (!description.trim()) {
-      setError('Describe el punto crítico de acumulación antes de enviar.'); return;
-    }
-    if (!wasteType) {
-      setError('Selecciona el tipo de desecho acumulado.'); return;
-    }
-    if (!volume) {
-      setError('Ingresa el volumen estimado.'); return;
-    }
+    if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!selected) { setError('Selecciona uno de tus reportes para completar el punto crítico.'); return; }
+    if (!wasteType) { setError('Selecciona el tipo de desecho acumulado.'); return; }
+    if (!volume.trim()) { setError('Ingresa el volumen estimado del punto crítico.'); return; }
 
-    setSubmitting(true); setError(''); setSuccess(false);
-
+    setSubmitting(true); setError(''); setSuccess('');
     try {
-      // La foto es opcional: solo se sube si el vecino la adjuntó.
-      let photoUrl: string | null = null;
+      let photoUrl = selected.foto_url || null;
       if (imageUri) {
-        // En web la imagen llega como data/blob URI y en móvil como file://.
-        // Se convierte a Blob para que el archivo se suba como imagen real.
         const response = await fetch(imageUri);
         const blob = await response.blob();
         const mime = blob.type || 'image/jpeg';
-        const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-        const filePath = `alertas-${profile.id}-${Date.now()}.${extension}`;
+        const filePath = uploadFilePath(profile.id, mime);
         const { error: uploadError } = await supabase.storage
           .from('reportes')
           .upload(filePath, blob, { contentType: mime, upsert: false });
-
         if (uploadError) throw uploadError;
-
-        const { data: publicUrl } = supabase.storage
-          .from('reportes')
-          .getPublicUrl(filePath);
-        photoUrl = publicUrl.publicUrl;
+        photoUrl = supabase.storage.from('reportes').getPublicUrl(filePath).data.publicUrl;
       }
 
-      // Guardar reporte en la tabla reportes
-      const { error: insertError } = await supabase.from('reportes').insert({
-        descripcion: description.trim(),
-        lat: Number(lat),
-        lng: Number(lng),
-        usuario_id: profile.id,
-        volumen: volume,
-        tipo_desecho: wasteType,
-        estado: 'pendiente',
-        ...(photoUrl ? { foto_url: photoUrl } : {}),
-      });
+      // Se actualiza el reporte ya creado, no se crea otro.
+      const { error: updateError } = await supabase
+        .from('reportes')
+        .update({
+          volumen: volume.trim(),
+          tipo_desecho: wasteType,
+          ...(photoUrl ? { foto_url: photoUrl } : {}),
+        })
+        .eq('id', selected.id)
+        .eq('usuario_id', profile.id);
+      if (updateError) throw updateError;
 
-      if (insertError) throw insertError;
-
-      setSuccess(true);
-      setDescription('');
+      setSuccess('Punto crítico guardado en tu reporte. La municipalidad ya puede verlo.');
+      setSelectedId(null);
       setVolume('');
       setWasteType('');
       setImageUri(null);
-      void loadAlerts();
+      void reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo enviar la alerta. Tus datos están aquí para volver a intentarlo.');
+      setError(e instanceof Error ? e.message : 'No se pudo guardar el punto crítico. Inténtalo otra vez.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return <AppScreen title="Alerta Ciudadana" subtitle="Reportes y ayuda · Pillcomarca">
-    {/* Sección única: el vecino elige qué quiere hacer */}
     <Card style={styles.choiceCard}>
       <View style={{ gap: 3 }}>
         <Text type="subtitle">¿Qué quieres hacer?</Text>
         <Text type="small" themeColor="textSecondary">
-          Elige una opción y te mostramos los pasos justo aquí abajo.
+          Completa el punto crítico de un reporte que ya hiciste, o consulta el centro de ayuda.
         </Text>
       </View>
       <View style={styles.choiceRow}>
@@ -193,10 +166,10 @@ export default function AlertResiduosScreen() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text type="smallBold" style={mode === 'report' ? styles.choiceLabelActive : styles.choiceLabel}>
-              Reportar punto crítico
+              Completar alerta
             </Text>
             <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
-              Foto, ubicación y tipo de desecho
+              Punto crítico de un reporte existente
             </Text>
           </View>
         </Pressable>
@@ -222,182 +195,147 @@ export default function AlertResiduosScreen() {
       </View>
     </Card>
 
-    {mode === 'report' && <>
-    {/* Ubicación */}
-    <Card>
-      <View style={styles.sectionHeader}>
-        <Text type="subtitle">Ubicación del incidente</Text>
-      </View>
-      <View style={styles.locationContainer}>
-        {locating ? (
-          <ActivityIndicator size="small" />
-        ) : null}
-        <View style={styles.locationBox}>
-          <Text style={styles.locationIcon}>📍</Text>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold" style={{ flex: 1 }}>
-              {lat && lng ? `Coordenadas registradas: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Ubicación no detectada'}
-            </Text>
-            <Text type="small" themeColor="textSecondary">
-              {lat && lng ? `Pillcomarca, Huánuco - Perú` : 'Toca "Usar ubicación actual" para geolocalizar automáticamente'}
-            </Text>
+    {mode === 'report' ? <>
+      {success ? <Notice success>{success}</Notice> : null}
+      {error ? <Notice error>{error}</Notice> : null}
+
+      {selected ? <Card style={styles.formCard}>
+        <View style={styles.sectionHeader}>
+          <Text type="subtitle">Punto crítico del reporte</Text>
+        </View>
+
+        <View style={styles.reportSummary}>
+          <Text type="smallBold">{selected.descripcion}</Text>
+          <Text type="small" themeColor="textSecondary">📍 {coordinateLabel(selected)}</Text>
+          <View style={styles.statusRow}>
+            <Text type="smallBold" style={statusStyle(selected.estado ?? '')}>{estadoLabel(selected.estado ?? '')}</Text>
+            <Text type="small" themeColor="textSecondary">{formatDate(selected.created_at)}</Text>
           </View>
         </View>
-        <AppButton
-          icon="📍"
-          title={locating ? 'Obteniendo ubicación…' : 'Usar ubicación actual'}
-          variant="secondary"
-          loading={locating}
-          disabled={submitting}
-          onPress={() => void locate()}
-        />
-      </View>
-    </Card>
 
-    {/* Fotografía y descripción */}
-    <Card>
-      <View style={styles.sectionHeader}>
-        <Text type="subtitle">Foto de referencia (opcional)</Text>
-      </View>
-      <View style={styles.imageWrapper}>
-        <Text type="small" themeColor="textSecondary" style={styles.photoHint}>
-          Adjunta una foto del punto crítico si ayuda a identificarlo. Puedes tomarla en el momento o elegir una de tu galería. No es obligatoria.
+        <Text type="small" themeColor="textSecondary">
+          La ubicación y la descripción ya están guardadas en tu reporte. Solo completa el detalle del punto crítico.
         </Text>
-        {imageUri ? (
-          <View style={styles.previewContainer}>
+
+        <View style={styles.chipsContainer}>
+          <Chips values={WASTE_TYPES} value={wasteType} onChange={setWasteType} />
+        </View>
+
+        <Field
+          label="Volumen estimado"
+          placeholder="Ej. 3 bolsas, montículo mediano, etc."
+          value={volume}
+          onChangeText={setVolume}
+          editable={!submitting}
+        />
+
+        <View style={styles.imageWrapper}>
+          <Text type="small" themeColor="textSecondary" style={styles.photoHint}>
+            Adjunta o cambia la foto del punto crítico. Es opcional.
+          </Text>
+          {imageUri ? <View style={styles.previewContainer}>
             <Image source={{ uri: imageUri }} style={styles.imagePreview} />
             <Pressable onPress={() => setImageUri(null)} style={styles.removePreview}>
               <Text style={styles.removeText}>Quitar imagen</Text>
             </Pressable>
-          </View>
-        ) : null}
-        <View style={styles.photoButtons}>
-          <AppButton
-            icon="📷"
-            title={imageUri ? 'Cambiar foto' : 'Tomar foto'}
-            variant="secondary"
-            disabled={submitting}
-            onPress={() => void pickImage('camera')}
-          />
-          <AppButton
-            icon="🖼️"
-            title={imageUri ? 'Elegir otra' : 'Elegir de galería'}
-            variant="outline"
-            disabled={submitting}
-            onPress={() => void pickImage('library')}
-          />
-        </View>
-      </View>
-      <Field
-        label="Descripción / referencia de la calle"
-        placeholder="Ej. Acumulación de basura en la esquina de Jirón Bellavista y calle principal..."
-        multiline
-        maxLength={300}
-        value={description}
-        onChangeText={setDescription}
-        editable={!submitting}
-      />
-      <Text type="small" themeColor="textSecondary" style={styles.counter}>
-        {description.length}/300 caracteres
-      </Text>
-    </Card>
-
-    {/* Tipo de desecho y volumen */}
-    <Card>
-      <View style={styles.sectionHeader}>
-        <Text type="subtitle">Tipo y volumen de desecho</Text>
-      </View>
-      <View style={styles.chipsContainer}>
-        <Chips
-          values={['bolsa-domiciliario', 'montículo-grande', 'escombros-desmonte', 'residuos-mixteados']}
-          value={wasteType}
-          onChange={selectWasteType}
-        />
-      </View>
-      <Field
-        label="Volumen estimado"
-        placeholder="Ej. 3 bolsas, montículo mediano, etc."
-        value={volume}
-        onChangeText={setVolume}
-        keyboardType="default"
-        editable={!submitting}
-      />
-    </Card>
-
-    {/* Botón de enviar */}
-    <View style={styles.buttonContainer}>
-      <AppButton
-        icon="→"
-        title="Enviar alerta"
-        loading={submitting}
-        disabled={locating || !lat.trim() || !lng.trim() || !description.trim() || !wasteType || !volume}
-        onPress={() => void submit()}
-        color="#F28A1E"
-      />
-    </View>
-
-    {success && <Notice success>✓ Tu alerta fue enviada exitosamente al municipio. Gracias por cuidar Pillcomarca.</Notice>}
-    {error && <Notice error>{error}</Notice>}
-
-    {/* Historial de alertas propias */}
-    <Card>
-      <View style={styles.sectionHeader}>
-        <Text type="subtitle">Mi historial de alertas</Text>
-      </View>
-      {alerts.length === 0 ? (
-        <EmptyState title="Sin alertas aún" description="Tus reportes aparecerán aquí una vez enviados." icon="📝" />
-      ) : (
-        alerts.map((r) => <Card key={r.id} style={styles.alertCard}>
-          <View style={styles.alertRow}>
-            <View style={styles.alertStatusBadge}>
-              <Text type="smallBold" style={statusStyle(r.estado ?? '')}>{estadoLabel(r.estado ?? '')}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text type="smallBold">{r.descripcion}</Text>
-              <Text type="small" themeColor="textSecondary">
-                {new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(r.created_at ?? new Date().toISOString()))}
-              </Text>
-            </View>
-            {r.foto_url && <View style={styles.photoThumb}><Text type="small" themeColor="textSecondary">📸</Text></View>}
-          </View>
-        </Card>
-      ))}
-    </Card>
-    </>}
-
-    {mode === 'help' && <>
-      <Card style={styles.helpCard}>
-        <View style={styles.helpHead}>
-          <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text type="subtitle">Centro de ayuda</Text>
-            <Text type="small" themeColor="textSecondary">
-              Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
-            </Text>
+          </View> : selected.foto_url ? <Text type="small" themeColor="textSecondary">📸 Este reporte ya tiene una foto adjunta.</Text> : null}
+          <View style={styles.photoButtons}>
+            <AppButton icon="📷" title={imageUri ? 'Cambiar foto' : 'Tomar foto'} variant="secondary"
+              disabled={submitting} onPress={() => void pickImage('camera')} />
+            <AppButton icon="🖼️" title={imageUri ? 'Elegir otra' : 'Elegir de galería'} variant="outline"
+              disabled={submitting} onPress={() => void pickImage('library')} />
           </View>
         </View>
-        <View style={styles.helpTopics}>
-          <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
-          <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
-          <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
+
+        <AppButton icon="✓" title="Guardar punto crítico" loading={submitting}
+          disabled={!wasteType || !volume.trim()} onPress={() => void submit()} color="#F28A1E" />
+        <AppButton title="Cancelar" variant="secondary" disabled={submitting} onPress={cancelCompletion} />
+      </Card> : <>
+        <SectionTitle action={<Badge tone="gray">{alerts.length}</Badge>}>Mis reportes</SectionTitle>
+        {loadError ? <Notice error>No pudimos cargar tus reportes. Inténtalo de nuevo.</Notice> : null}
+        <Notice>
+          El punto crítico se completa sobre un reporte ya creado. Si todavía no tienes uno, créalo primero en
+          «Mi domicilio y reportes».
+        </Notice>
+
+        {loading ? <ActivityIndicator color={UI.primary} /> : alerts.length ? alerts.map((report) => <Card key={String(report.id)} style={styles.alertCard}>
+          <View style={styles.alertTop}>
+            <Text type="smallBold" style={statusStyle(report.estado ?? '')}>{estadoLabel(report.estado ?? '')}</Text>
+            <Text type="small" themeColor="textSecondary">{formatDate(report.created_at)}</Text>
+          </View>
+          <Text type="smallBold">{report.descripcion}</Text>
+          <Text type="small" themeColor="textSecondary">📍 {coordinateLabel(report)}</Text>
+          <Text type="small" themeColor="textSecondary">
+            {report.tipo_desecho ? `Tipo: ${report.tipo_desecho}` : 'Punto crítico sin completar'}
+            {report.volumen ? ` · ${report.volumen}` : ''}
+          </Text>
+          <AppButton compact
+            icon={report.volumen || report.tipo_desecho ? '✏️' : '🚨'}
+            title={report.volumen || report.tipo_desecho ? 'Editar punto crítico' : 'Completar punto crítico'}
+            disabled={(report.estado ?? 'pendiente') !== 'pendiente'}
+            onPress={() => startCompletion(report)} />
+          {(report.estado ?? 'pendiente') !== 'pendiente' ? <Text type="small" themeColor="textSecondary">
+            Este reporte ya fue revisado por la municipalidad.
+          </Text> : null}
+        </Card>) : <EmptyState title="Sin reportes todavía"
+          description="Primero crea un reporte en «Mi domicilio y reportes»; luego vuelve aquí para completar el punto crítico."
+          icon="📝" />}
+
+        <AppButton icon="＋" title="Crear un reporte nuevo" variant="secondary"
+          onPress={() => router.push('/citizen-map')} />
+      </>}
+    </> : null}
+
+    {mode === 'help' ? <Card style={styles.helpCard}>
+      <View style={styles.helpHead}>
+        <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text type="subtitle">Centro de ayuda</Text>
+          <Text type="small" themeColor="textSecondary">
+            Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
+          </Text>
         </View>
-        <AppButton icon="💡" title="Abrir centro de ayuda"
-          onPress={() => router.push('/help-tutorials')} />
-        <AppButton icon="🚨" variant="secondary" title="Volver al reporte"
-          onPress={() => setMode('report')} />
-      </Card>
-    </>}
+      </View>
+      <View style={styles.helpTopics}>
+        <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
+        <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
+        <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
+      </View>
+      <AppButton icon="💡" title="Abrir centro de ayuda" onPress={() => router.push('/help-tutorials')} />
+      <AppButton icon="🚨" variant="secondary" title="Volver a la alerta" onPress={() => setMode('report')} />
+    </Card> : null}
   </AppScreen>;
+}
+
+/** Nombre único para la foto del punto crítico. */
+function uploadFilePath(userId: string, mime: string): string {
+  const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+  return `alertas-${userId}-${Date.now()}.${extension}`;
+}
+
+function coordinateLabel(report: Report): string {
+  const lat = Number(report.lat);
+  const lng = Number(report.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    ? `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+    : 'Sin coordenadas registradas';
+}
+
+function formatDate(value?: string): string {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  return new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
 }
 
 const statusStyle = (estado: string): TextStyle => {
   const colors: Record<string, string> = {
-    pendiente: '#F28A1E',   // naranja
-    validado: '#0F62D6',    // azul
-    en_atencion: '#1E40AF', // azul profundo
-    atendido: '#0E7490',    // azul petróleo
+    pendiente: '#F28A1E',
+    validado: '#0F62D6',
+    en_atencion: '#1E40AF',
+    atendido: '#0E7490',
   };
-  return { backgroundColor: colors[estado] || '#64748B', color: '#FFFFFF', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '600' } as TextStyle;
+  return { backgroundColor: colors[estado] || '#64748B', color: '#FFFFFF', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, fontSize: 11, fontWeight: '700' } as TextStyle;
 };
 
 const estadoLabel = (estado: string) => {
@@ -411,7 +349,6 @@ const estadoLabel = (estado: string) => {
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.background },
   choiceCard: { padding: 12, gap: 12 },
   choiceRow: { gap: 8 },
   choice: {
@@ -434,21 +371,17 @@ const styles = StyleSheet.create({
   helpEmoji: { fontSize: 22, lineHeight: 28 },
   helpTopics: { gap: 3, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: UI.border },
   sectionHeader: { padding: 12, borderBottomWidth: 1, borderBottomColor: UI.border },
-  locationContainer: { padding: 12 },
-  locationBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
-  locationIcon: { fontSize: 20, lineHeight: 26 },
-  imageWrapper: { padding: 12 },
-  photoHint: { marginBottom: 10 },
+  formCard: { gap: 10 },
+  reportSummary: { gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  alertCard: { padding: 12, gap: 8 },
+  alertTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  imageWrapper: { gap: 8, paddingTop: 4 },
+  photoHint: { lineHeight: 17 },
   photoButtons: { gap: 8 },
-  previewContainer: { alignItems: 'center', marginTop: 8 },
-  imagePreview: { width: 150, height: 150, borderRadius: 12, marginBottom: 8 },
-  removePreview: { marginTop: 4, alignSelf: 'flex-end', padding: 4 },
+  previewContainer: { alignItems: 'center' },
+  imagePreview: { width: 150, height: 150, borderRadius: 12, marginBottom: 4 },
+  removePreview: { alignSelf: 'flex-end', padding: 4 },
   removeText: { color: UI.danger, fontWeight: '600' },
-  chipsContainer: { padding: 8, gap: 8, flexWrap: 'wrap' },
-  buttonContainer: { padding: 12, gap: 8 },
-  alertCard: { padding: 12 },
-  alertRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
-  alertStatusBadge: { width: 'auto' },
-  photoThumb: { width: 24, height: 24, borderRadius: 6, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
-  counter: { color: UI.muted, fontSize: 12, lineHeight: 17, textAlign: 'right' },
+  chipsContainer: { padding: 2, gap: 8, flexWrap: 'wrap' },
 });
