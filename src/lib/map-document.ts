@@ -22,6 +22,8 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
 #map.eco-drawing .leaflet-top.leaflet-left{display:block}
 #notice{position:absolute;bottom:24px;left:10px;right:10px;z-index:1000;background:white;padding:8px 12px;border-radius:10px;font-size:12px;color:#64748B;pointer-events:none}
 #map.eco-drawing{cursor:crosshair}
+#map.eco-drawing.eco-pan{cursor:grab}
+#map.eco-drawing.eco-pan:active{cursor:grabbing}
 .eco-vertex{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #0F62D6;box-shadow:0 1px 5px #0F213740}
 .eco-vertex-start{background:#16A34A;border-color:#065F46}
 .eco-vertex-end{background:#DC2626;border-color:#7F1D1D}
@@ -165,12 +167,12 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
         editSignature=nextEditSignature;edit=nextEdit;
         var drawingElement=document.getElementById('map');
         if(edit&&edit.enabled){
-          if(drawingElement)drawingElement.classList.add('eco-drawing');
-          if(edit.mode==='edit')map.dragging.enable();else map.dragging.disable();
+          if(drawingElement){drawingElement.classList.add('eco-drawing');drawingElement.classList.toggle('eco-pan',edit.mode==='pan');}
+          if(edit.mode==='edit'||edit.mode==='pan')map.dragging.enable();else map.dragging.disable();
           map.doubleClickZoom.disable();
           map.scrollWheelZoom.enable();
         }else{
-          if(drawingElement)drawingElement.classList.remove('eco-drawing');
+          if(drawingElement){drawingElement.classList.remove('eco-drawing');drawingElement.classList.remove('eco-pan');}
           map.dragging.enable();
           map.doubleClickZoom.enable();
           map.scrollWheelZoom.disable();

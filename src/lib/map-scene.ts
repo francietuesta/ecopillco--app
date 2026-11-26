@@ -7,7 +7,7 @@ export type MapType = 'roadmap' | 'satellite';
  * Modo del editor de trazos: clic a clic, mano alzada o arrastre de vértices.
  * La geometría vive en React Native; el mapa solo la dibuja y reporta cambios.
  */
-export type MapDrawMode = 'click' | 'freehand' | 'edit';
+export type MapDrawMode = 'click' | 'freehand' | 'edit' | 'pan';
 export type MapDrawConfig = {
   points: Coordinate[];
   mode: MapDrawMode;

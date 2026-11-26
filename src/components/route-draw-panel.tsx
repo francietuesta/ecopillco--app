@@ -12,6 +12,7 @@ const MODES: { id: MapDrawMode; label: string; icon: string; hint: string }[] = 
   { id: 'click', label: 'Clic a clic', icon: '✏️', hint: 'Toca el mapa para marcar el inicio y cada vértice del recorrido.' },
   { id: 'freehand', label: 'Mano alzada', icon: '✍️', hint: 'Arrastra el mouse o el dedo sobre las calles para dibujar el trazo.' },
   { id: 'edit', label: 'Editar vértices', icon: '↔️', hint: 'Arrastra los puntos blancos para corregir el recorrido.' },
+  { id: 'pan', label: 'Mover mapa', icon: '🖐️', hint: 'Arrastra el mapa para moverte de zona sin agregar puntos.' },
 ];
 
 /**
