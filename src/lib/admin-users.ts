@@ -1,3 +1,4 @@
+import { normalizePermissions, type Permission } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -11,7 +12,7 @@ import { supabase } from '@/lib/supabase';
  * del panel y de la app del conductor.
  */
 
-export type ManagedRole = 'ciudadano' | 'conductor' | 'administrativo';
+export type ManagedRole = 'ciudadano' | 'conductor' | 'administrativo' | 'supervisor';
 
 export type ManagedUser = {
   id: string;
@@ -19,6 +20,14 @@ export type ManagedUser = {
   email: string;
   rol: ManagedRole;
   activo: boolean;
+  permisos: Permission[];
+  /** Datos que el ciudadano registra al crear su cuenta. */
+  dni: string | null;
+  fechaNacimiento: string | null;
+  telefono: string | null;
+  departamento: string | null;
+  provincia: string | null;
+  distrito: string | null;
 };
 
 export type NewManagedUser = {
@@ -32,7 +41,8 @@ export const MANAGED_ROLES: {
   id: ManagedRole; label: string; detail: string; icon: string;
 }[] = [
   { id: 'conductor', label: 'Conductor', detail: 'App de campo · 2FA por correo', icon: '🚛' },
-  { id: 'administrativo', label: 'Administrativo', detail: 'Panel de escritorio · 2FA por correo', icon: '🏛️' },
+  { id: 'supervisor', label: 'Supervisor', detail: 'Panel operativo · 2FA por correo', icon: '📋' },
+  { id: 'administrativo', label: 'Administrativo', detail: 'Panel completo · 2FA por correo', icon: '🏛️' },
   { id: 'ciudadano', label: 'Ciudadano', detail: 'Portal ciudadano', icon: '👤' },
 ];
 
@@ -40,7 +50,9 @@ export function roleMeta(role: string) {
   const normalized = role.trim().toLowerCase();
   const id: ManagedRole = normalized === 'conductor' || normalized === 'recolector'
     ? 'conductor'
-    : ['admin', 'administrador', 'administrativo'].includes(normalized) ? 'administrativo' : 'ciudadano';
+    : normalized === 'supervisor' || normalized === 'supervisora'
+      ? 'supervisor'
+      : ['admin', 'administrador', 'administrativo'].includes(normalized) ? 'administrativo' : 'ciudadano';
   return MANAGED_ROLES.find((item) => item.id === id)!;
 }
 
@@ -73,6 +85,10 @@ function describeError(error: unknown): string {
   return 'No se pudo completar la operación. Revisa tu conexión e inténtalo otra vez.';
 }
 
+function readableText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 function mapUser(row: Record<string, unknown>): ManagedUser {
   return {
     id: String(row.id),
@@ -80,16 +96,47 @@ function mapUser(row: Record<string, unknown>): ManagedUser {
     email: String(row.email || ''),
     rol: roleMeta(String(row.rol || 'ciudadano')).id,
     activo: row.activo !== false,
+    permisos: normalizePermissions(row.permisos, String(row.rol || 'ciudadano')),
+    dni: readableText(row.dni),
+    fechaNacimiento: readableText(row.fecha_nacimiento),
+    telefono: readableText(row.telefono),
+    departamento: readableText(row.departamento),
+    provincia: readableText(row.provincia),
+    distrito: readableText(row.distrito),
   };
 }
 
+const BASE_COLUMNS = 'id, nombre, email, rol, activo, permisos';
+const LEGACY_COLUMNS = 'id, nombre, email, rol, activo';
+const CITIZEN_COLUMNS = `${BASE_COLUMNS}, dni, fecha_nacimiento, telefono, departamento, provincia, distrito`;
+
 export async function fetchManagedUsers(): Promise<ManagedUser[]> {
-  const { data, error } = await supabase
+  const full = await supabase
     .from('usuarios')
-    .select('id, nombre, email, rol, activo')
+    .select(CITIZEN_COLUMNS)
     .order('nombre', { ascending: true });
+  let data = full.data as Record<string, unknown>[] | null;
+  let error = full.error;
+
+  // La migración con los datos del ciudadano o con permisos puede no estar aplicada.
+  if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+    const base = await supabase
+      .from('usuarios')
+      .select(BASE_COLUMNS)
+      .order('nombre', { ascending: true });
+    data = base.data as Record<string, unknown>[] | null;
+    error = base.error;
+  }
+  if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+    const legacy = await supabase
+      .from('usuarios')
+      .select(LEGACY_COLUMNS)
+      .order('nombre', { ascending: true });
+    data = legacy.data as Record<string, unknown>[] | null;
+    error = legacy.error;
+  }
   if (error) throw error;
-  return (data || []).map((row) => mapUser(row as Record<string, unknown>));
+  return (data || []).map((row) => mapUser(row));
 }
 
 export async function createManagedUser(input: NewManagedUser): Promise<string> {
@@ -120,5 +167,13 @@ export async function setManagedUserActive(userId: string, active: boolean): Pro
 
 export async function resetManagedUserPassword(userId: string, password: string): Promise<void> {
   const { error } = await supabase.rpc('ecopillco_admin_reset_password', { p_user_id: userId, p_password: password });
+  if (error) throw new Error(describeError(error));
+}
+
+export async function setManagedUserPermissions(userId: string, permissions: string[]): Promise<void> {
+  const { error } = await supabase.rpc('ecopillco_admin_set_permissions', {
+    p_user_id: userId,
+    p_permisos: permissions,
+  });
   if (error) throw new Error(describeError(error));
 }

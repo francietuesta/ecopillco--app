@@ -414,7 +414,7 @@ function AdminHelpCenter() {
 
 export default function HelpTutorialsScreen() {
   const { profile } = useSession();
-  if (profile?.role === 'administrativo') return <AdminHelpCenter />;
+  if (profile?.role === 'administrativo' || profile?.role === 'supervisor') return <AdminHelpCenter />;
   return <CitizenHelpScreen role={profile?.role === 'conductor' ? 'conductor' : 'ciudadano'} />;
 }
 

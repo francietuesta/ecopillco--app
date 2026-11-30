@@ -1,11 +1,12 @@
 import { resetCampaignSession } from '@/lib/campaigns';
+import { normalizePermissions, permissionsForRole, type PanelRole } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 
-export type Role = 'ciudadano' | 'conductor' | 'administrativo';
-type Profile = { id: string; role: Role; name: string; email?: string };
+export type Role = PanelRole;
+export type Profile = { id: string; role: Role; name: string; email?: string; permissions: string[] };
 
 // Cuenta administrativa de demostración para el panel de escritorio.
 // Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
@@ -16,7 +17,12 @@ export const ADMIN_PASSWORD = 'francie123#';
 const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
 /** Identificador de la sesión administrativa local (sin JWT de Supabase). */
 export const LOCAL_ADMIN_ID = 'admin-local';
-const ADMIN_PROFILE: Profile = { id: LOCAL_ADMIN_ID, role: 'administrativo', name: 'Administrador municipal' };
+const ADMIN_PROFILE: Profile = {
+  id: LOCAL_ADMIN_ID,
+  role: 'administrativo',
+  name: 'Administrador municipal',
+  permissions: permissionsForRole('administrativo'),
+};
 
 const SessionContext = createContext<{
   profile: Profile | null; ready: boolean; pendingEmail: string | null;
@@ -99,6 +105,7 @@ function normalizeRole(value: string): Role | null {
   const role = value.trim().toLowerCase();
   if (role === 'ciudadano') return 'ciudadano';
   if (role === 'conductor' || role === 'recolector') return 'conductor';
+  if (role === 'supervisor' || role === 'supervisora') return 'supervisor';
   if (['admin', 'administrador', 'administrativo'].includes(role)) return 'administrativo';
   return null;
 }
@@ -122,20 +129,29 @@ function defaultRole(): Role {
   return 'ciudadano';
 }
 
-function readProfile(id: string) {
-  // `activo` llega con la migración de gestión de cuentas; si aún no existe se
-  // consulta el contrato anterior para no romper el inicio de sesión.
-  return supabase
+async function readProfile(id: string) {
+  // `activo` y `permisos` llegan con migraciones posteriores; si aún no existen
+  // se consulta el contrato anterior para no romper el inicio de sesión.
+  const full = await supabase
     .from('usuarios')
-    .select('rol, nombre, activo')
+    .select('rol, nombre, activo, permisos')
     .eq('id', id)
-    .maybeSingle()
-    .then(async (result) => {
-      if (result.error && (result.error.code === '42703' || result.error.code === 'PGRST204' || /activo/i.test(result.error.message))) {
-        return supabase.from('usuarios').select('rol, nombre').eq('id', id).maybeSingle();
-      }
-      return result;
-    });
+    .maybeSingle();
+  if (!full.error) return full;
+
+  const missingPermissions = full.error.code === '42703'
+    || full.error.code === 'PGRST204'
+    || /permisos/i.test(full.error.message);
+  if (missingPermissions) {
+    const withActive = await supabase
+      .from('usuarios')
+      .select('rol, nombre, activo')
+      .eq('id', id)
+      .maybeSingle();
+    if (!withActive.error) return withActive;
+  }
+
+  return supabase.from('usuarios').select('rol, nombre').eq('id', id).maybeSingle();
 }
 
 async function createProfile(user: User): Promise<void> {
@@ -145,7 +161,22 @@ async function createProfile(user: User): Promise<void> {
     rol: defaultRole(),
     email: user.email?.trim() || null,
   };
-  let { error } = await supabase.from('usuarios').insert(profile);
+  // El formulario de alta envía los datos personales del ciudadano en los
+  // metadatos. Si el esquema todavía no tiene esas columnas, el insert vuelve
+  // al contrato base sin romper el inicio de sesión.
+  const citizenData: Record<string, unknown> = {
+    dni: metadataText(user, ['dni']) || null,
+    fecha_nacimiento: metadataText(user, ['fecha_nacimiento']) || null,
+    telefono: metadataText(user, ['telefono']) || null,
+    departamento: metadataText(user, ['departamento']) || null,
+    provincia: metadataText(user, ['provincia']) || null,
+    distrito: metadataText(user, ['distrito']) || null,
+  };
+  let { error } = await supabase.from('usuarios').insert({ ...profile, ...citizenData });
+  // Antes de aplicar la migración de datos del ciudadano, reintenta sin ellos.
+  if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+    ({ error } = await supabase.from('usuarios').insert(profile));
+  }
   // Before the email column migration is applied, retry with the base contract.
   if (error && profile.email && (error.code === 'PGRST204' || error.code === '42703') && /email/i.test(error.message)) {
     const withoutEmail = { ...profile };
@@ -180,7 +211,14 @@ async function loadProfile(user: User): Promise<Profile> {
   const role = normalizeRole(data.rol);
   if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la municipalidad.');
   if ((data as { activo?: boolean | null }).activo === false) throw new Error(SUSPENDED_PROFILE_ERROR);
-  return { id: user.id, role, name: data.nombre || 'Vecino', email: user.email?.trim() || undefined };
+  const permissions = normalizePermissions((data as { permisos?: unknown }).permisos, role);
+  return {
+    id: user.id,
+    role,
+    name: data.nombre || 'Vecino',
+    email: user.email?.trim() || undefined,
+    permissions,
+  };
 }
 
 type AdminSignInResult =
@@ -199,9 +237,9 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
     if (error || !data.user) return { authError: error };
     try {
       const profile = await loadProfile(data.user);
-      if (profile.role !== 'administrativo') {
+      if (profile.role !== 'administrativo' && profile.role !== 'supervisor') {
         await supabase.auth.signOut().catch(() => undefined);
-        return { roleError: 'Esta cuenta existe, pero no tiene rol administrativo. La municipalidad debe asignarle el rol administrativo en la tabla usuarios para entrar al panel.' };
+        return { roleError: 'Esta cuenta existe, pero no tiene rol administrativo ni supervisor. La municipalidad debe asignarle un rol interno en la tabla usuarios para entrar al panel.' };
       }
       return { profile };
     } catch (profileError) {

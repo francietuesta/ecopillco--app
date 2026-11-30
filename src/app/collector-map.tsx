@@ -48,7 +48,7 @@ export default function CollectorMapScreen() {
       </View>
     </Card>
 
-    <SectionTitle action={<Badge tone="amber" dot>GPS simulado</Badge>}>Ruta en el mapa</SectionTitle>
+    <SectionTitle>Ruta en el mapa</SectionTitle>
     {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar el mapa.</Notice> : null}
     <FleetMap routeId={route.id} reports={reports} />
     <AppButton title="Ver mapa en pantalla completa" icon="⛶"

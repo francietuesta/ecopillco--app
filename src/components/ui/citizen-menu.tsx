@@ -31,6 +31,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
 const ROLE_LABEL: Record<Role, string> = {
   ciudadano: 'Ciudadano',
   conductor: 'Conductor',
+  supervisor: 'Supervisor',
   administrativo: 'Administrativo',
 };
 

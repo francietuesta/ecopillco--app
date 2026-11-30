@@ -9,6 +9,7 @@ import { ConductorMenu } from '@/components/ui/conductor-menu';
 import { LiveFleetMap } from '@/components/fleet-map';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, TRUCK_SPEED_MPS, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
@@ -31,9 +32,15 @@ export default function CollectorLiveMapScreen() {
   const { data: reports, error, refresh } = useRemoteData(fetchReports, []);
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId) ?? DEMO_ROUTES[0];
   const vehicle = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
-  const position = vehiclePosition(vehicle);
-  const outside = vehicleOutside(vehicle);
-  const running = vehicle.status === 'en_curso';
+  const { positions } = useLiveFleet();
+  const liveCandidate = positions[route.id];
+  const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
+  const position = livePosition
+    ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
+    : vehiclePosition(vehicle);
+  const outside = livePosition ? livePosition.outside : vehicleOutside(vehicle);
+  const running = livePosition ? livePosition.status === 'en_curso' : vehicle.status === 'en_curso';
+  const finished = livePosition ? livePosition.status === 'completada' : vehicle.status === 'completada';
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [recenterSignal, setRecenterSignal] = useState(0);
@@ -58,7 +65,7 @@ export default function CollectorLiveMapScreen() {
   }, []);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/collector-route'));
-  const connection = running ? 'En línea' : vehicle.status === 'completada' ? 'Finalizado' : 'Desconectado';
+  const connection = running ? (livePosition ? 'En vivo' : 'En línea') : finished ? 'Finalizado' : 'Desconectado';
 
   return <View style={styles.screen}>
     <StatusBar style="dark" />
@@ -170,7 +177,7 @@ export default function CollectorLiveMapScreen() {
           <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
             <Text type="subtitle">Información del mapa</Text>
             <Text type="small" themeColor="textSecondary">
-              Vista de calles y satélite del distrito de Pillcomarca. El camión y la ruta se mueven con GPS simulado para pruebas.
+              Vista de calles y satélite del distrito de Pillcomarca. El camión y la ruta se muestran como referencia del servicio.
             </Text>
 
             <View style={styles.infoRow}>
@@ -188,7 +195,7 @@ export default function CollectorLiveMapScreen() {
             <View style={styles.infoRow}>
               <Text type="smallBold">Estado</Text>
               <Badge tone={running && !outside ? 'green' : outside ? 'amber' : 'gray'} dot>
-                {outside ? 'Fuera de geocerca' : routeStatus(vehicle.status)}
+                {outside ? 'Fuera de geocerca' : routeStatus(livePosition?.status ?? vehicle.status)}
               </Badge>
             </View>
             <View style={styles.infoRow}>

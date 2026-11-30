@@ -13,33 +13,127 @@ export type Report = {
   tipo_desecho?: 'bolsa-domiciliario' | 'montículo-grande' | 'escombros-desmonte' | 'residuos-mixteados';
   estado?: 'pendiente' | 'validado' | 'en_atencion' | 'atendido';
   foto_url?: string;
+  urgencia?: 'alta' | 'media' | 'baja';
+  cuadrilla?: string;
+  vehiculo?: string;
+  asignado_a?: string;
+  despachado_en?: string;
+  despachado_por?: string;
+  nota_despacho?: string;
 };
 
 export async function fetchReports(): Promise<Report[]> {
   const { data, error } = await supabase.from('reportes').select('*').order('created_at', { ascending: false }).limit(150);
   if (error) throw error;
-  return (data || []).map((r) => ({
-    ...r,
-    descripcion: String(r.descripcion || 'Reporte sin descripción'),
-    estado: String(r.estado || 'pendiente'),
-    lat: Number(r.lat),
-    lng: Number(r.lng),
-    volumen: String(r.volumen || ''),
-    tipo_desecho: String(r.tipo_desecho || ''),
-    foto_url: String(r.foto_url || ''),
-  }));
+  return (data || []).map((row) => normalizeReport(row as Record<string, unknown>));
 }
 
-export async function createReport(description: string, coordinate: Coordinate, userId: string, volumen?: string, tipo_desecho?: string): Promise<void> {
+function normalizeReport(row: Record<string, unknown>): Report {
+  return {
+    ...(row as unknown as Report),
+    descripcion: String(row.descripcion || 'Reporte sin descripción'),
+    estado: String(row.estado || 'pendiente') as Report['estado'],
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    volumen: String(row.volumen || ''),
+    tipo_desecho: String(row.tipo_desecho || '') as Report['tipo_desecho'],
+    foto_url: String(row.foto_url || ''),
+    urgencia: (row.urgencia === 'alta' || row.urgencia === 'baja' ? row.urgencia : 'media') as Report['urgencia'],
+    cuadrilla: String(row.cuadrilla || ''),
+    vehiculo: String(row.vehiculo || ''),
+    asignado_a: String(row.asignado_a || ''),
+    despachado_en: row.despachado_en ? String(row.despachado_en) : undefined,
+    despachado_por: row.despachado_por ? String(row.despachado_por) : undefined,
+    nota_despacho: String(row.nota_despacho || ''),
+  };
+}
+
+/** Reports created by the signed-in citizen, used by the account screen. */
+export async function fetchReportsForUser(userId: string): Promise<Report[]> {
+  const { data, error } = await supabase
+    .from('reportes')
+    .select('*')
+    .eq('usuario_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return (data || []).map((row) => normalizeReport(row as Record<string, unknown>));
+}
+
+export async function createReport(
+  description: string,
+  coordinate: Coordinate,
+  userId: string,
+  volumen?: string,
+  tipo_desecho?: string,
+  fotoUrl?: string | null,
+): Promise<void> {
   if (!isCoordinate(coordinate)) throw new Error('Selecciona una ubicación válida en el mapa.');
   if (description.trim().length < 10 || description.trim().length > 600) throw new Error('Describe el problema usando entre 10 y 600 caracteres.');
-  const { error } = await supabase.from('reportes').insert({
+  const payload: Record<string, unknown> = {
     descripcion: description.trim(), lat: coordinate.latitude, lng: coordinate.longitude,
     usuario_id: userId, estado: 'pendiente', volumen, tipo_desecho,
-  });
+    ...(fotoUrl ? { foto_url: fotoUrl } : {}),
+  };
+  let { error } = await supabase.from('reportes').insert(payload);
+  if (error && /foto_url/i.test(`${error.message} ${error.details || ''}`)) {
+    delete payload.foto_url;
+    ({ error } = await supabase.from('reportes').insert(payload));
+  }
   if (error) {
     if (error.code === '42501') throw new Error('Tu cuenta no tiene permiso para guardar reportes. La administración debe aplicar las políticas de acceso de EcoPillco.');
     if (error.code === 'PGRST204' || error.code === '42P01') throw new Error('La base de datos necesita la migración del Módulo 5 para guardar los reportes con los nuevos campos.');
     throw new Error('No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.');
+  }
+}
+
+/** Sube la foto de una alerta ciudadana al bucket público `reportes`. */
+export async function uploadReportPhoto(uri: string, userId: string): Promise<string | null> {
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    const mime = blob.type || 'image/jpeg';
+    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+    const path = `alertas/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const bucket = supabase.storage.from('reportes');
+    let { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
+    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
+
+    // Algunas instalaciones no tienen el bucket `reportes`; se usa el bucket
+    // de evidencias que ya existe en las migraciones.
+    const fallback = supabase.storage.from('evidencias');
+    const fallbackPath = `reportes/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    ({ error } = await fallback.upload(fallbackPath, blob, { contentType: mime, upsert: false }));
+    if (error) return null;
+    return fallback.getPublicUrl(fallbackPath).data.publicUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** Despacha una alerta a una cuadrilla y deja el registro en el reporte. */
+export async function dispatchReport(id: string, input: {
+  urgencia: 'alta' | 'media' | 'baja';
+  cuadrilla: string;
+  vehiculo: string;
+  asignadoA: string;
+  nota: string;
+  despachadoPor?: string | null;
+}): Promise<void> {
+  const { error } = await supabase.from('reportes').update({
+    estado: 'en_atencion',
+    urgencia: input.urgencia,
+    cuadrilla: input.cuadrilla.trim(),
+    vehiculo: input.vehiculo.trim(),
+    asignado_a: input.asignadoA.trim(),
+    nota_despacho: input.nota.trim(),
+    despachado_en: new Date().toISOString(),
+    despachado_por: input.despachadoPor || null,
+  }).eq('id', id);
+  if (error) {
+    if (error.code === 'PGRST204' || error.code === '42703') {
+      throw new Error('Falta aplicar la migración 202611290003 para guardar el despacho.');
+    }
+    throw new Error('No se pudo despachar el reporte. Revisa la conexión y tus permisos.');
   }
 }

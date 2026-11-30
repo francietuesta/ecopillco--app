@@ -11,6 +11,7 @@ import { LiveFleetMap } from '@/components/fleet-map';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
@@ -39,9 +40,15 @@ export default function CitizenLiveMapScreen() {
   const { data: reports } = useRemoteData(fetchReports, []);
   const route = DEMO_ROUTES.find((r) => r.id === params.routeId) ?? DEMO_ROUTES.find((r) => r.id === assignedRouteId) ?? DEMO_ROUTES[0];
   const truck = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
-  const position = vehiclePosition(truck);
-  const outside = vehicleOutside(truck);
-  const moving = truck.status === 'en_curso';
+  const { positions } = useLiveFleet();
+  const liveCandidate = positions[route.id];
+  const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
+  const position = livePosition
+    ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
+    : vehiclePosition(truck);
+  const outside = livePosition ? livePosition.outside : vehicleOutside(truck);
+  const moving = livePosition ? livePosition.status === 'en_curso' : truck.status === 'en_curso';
+  const finished = livePosition ? livePosition.status === 'completada' : truck.status === 'completada';
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [home, setHome] = useState<HomeAddress | null>(null);
@@ -131,7 +138,7 @@ export default function CitizenLiveMapScreen() {
     } finally { setDestBusy(false); }
   };
 
-  const connection = moving ? 'En línea' : truck.status === 'completada' ? 'Finalizado' : 'Desconectado';
+  const connection = moving ? (livePosition ? 'En vivo' : 'En línea') : finished ? 'Finalizado' : 'Desconectado';
 
   return <View style={styles.screen}>
     <StatusBar style="dark" />
@@ -256,7 +263,7 @@ export default function CitizenLiveMapScreen() {
           <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
             <Text type="subtitle">Información del mapa</Text>
             <Text type="small" themeColor="textSecondary">
-              Vista de calles y satélite del distrito de Pillcomarca. Los camiones y rutas se mueven con GPS simulado para pruebas.
+              Vista de calles y satélite del distrito de Pillcomarca. Los camiones y rutas se muestran como referencia del servicio.
             </Text>
 
             <View style={styles.infoRow}>
@@ -274,7 +281,7 @@ export default function CitizenLiveMapScreen() {
             <View style={styles.infoRow}>
               <Text type="smallBold">Estado</Text>
               <Badge tone={moving && !outside ? 'green' : outside ? 'amber' : 'gray'} dot>
-                {outside ? 'Fuera de ruta' : routeStatus(truck.status)}
+                {outside ? 'Fuera de ruta' : routeStatus(livePosition?.status ?? truck.status)}
               </Badge>
             </View>
             <View style={styles.infoRow}>

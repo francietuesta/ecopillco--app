@@ -8,6 +8,8 @@ import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { SessionProvider, useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import { SimulationProvider } from '@/lib/simulation';
+import { DriverGpsProvider } from '@/lib/driver-gps';
+import { LiveFleetProvider } from '@/lib/fleet-live';
 import { usePushNotifications } from '@/lib/push-notifications';
 import { useLocalTruckAlert } from '@/lib/local-truck-alerts';
 
@@ -30,7 +32,13 @@ export default function RootLayout() {
 
 function SessionContent({ isDesktop }: { isDesktop: boolean }) {
   const { profile } = useSession();
-  return <SimulationProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}><Navigator isDesktop={isDesktop} /></SimulationProvider>;
+  return <DriverGpsProvider key={`${profile?.id || 'guest'}:${profile?.role || ''}`}>
+    <SimulationProvider>
+      <LiveFleetProvider>
+        <Navigator isDesktop={isDesktop} />
+      </LiveFleetProvider>
+    </SimulationProvider>
+  </DriverGpsProvider>;
 }
 
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
@@ -41,8 +49,8 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="eliminar-cuenta" />
-      <Stack.Protected guard={profile?.role !== 'administrativo'}><Stack.Screen name="login" /></Stack.Protected>
-      <Stack.Protected guard={profile?.role === 'administrativo'}>
+      <Stack.Protected guard={profile?.role !== 'administrativo' && profile?.role !== 'supervisor'}><Stack.Screen name="login" /></Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
         <Stack.Screen name="admin-dashboard" />
         <Stack.Screen name="field-registro" />
         <Stack.Screen name="waste-typing" />
@@ -63,7 +71,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="tutorials" />
       <Stack.Screen name="alert-residuos" />
     </Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo'}>
+    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
       <Stack.Screen name="help-tutorials" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="account" />

@@ -201,7 +201,7 @@ export default function CitizenMapScreen() {
       {success && <Notice success>Tu reporte fue enviado. Gracias por cuidar tu comunidad.</Notice>}
       <AppButton icon="→" title="Enviar reporte" loading={busy} disabled={locating} onPress={() => void submit()} />
       <Text type="small" themeColor="textSecondary" style={styles.help}>
-        El reporte se guarda en Supabase. Las rutas y camiones del mapa son simulados para pruebas.
+        El reporte se guarda en Supabase. Las rutas y camiones del mapa se muestran como referencia del servicio.
       </Text>
     </Card>
 

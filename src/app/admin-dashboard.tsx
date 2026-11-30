@@ -2,17 +2,27 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
 import { ReportsCenter } from '@/components/ui/reports-center';
+import { ExportsCenter } from '@/components/ui/exports-center';
+import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
+import { GeofenceManager } from '@/components/ui/geofence-manager';
+import { RecyclingPointsManager } from '@/components/ui/recycling-points';
+import { ReportDispatchButton, urgencyMeta } from '@/components/ui/report-dispatch';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
-import { type Report, routeStatus } from '@/lib/models';
+import { routeStatus } from '@/lib/models';
+import type { Report } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
+import { useLiveFleet } from '@/lib/fleet-live';
+import { summarizeOperations, type KpiPeriod } from '@/lib/analytics';
+import { loadAssignments } from '@/lib/route-assignments';
+import { hasPermission, type Permission } from '@/lib/permissions';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
@@ -33,22 +43,26 @@ type User = AdminUser;
 type LoadResult<T> = { items: T[]; demo: boolean };
 
 const TABS = [
-  { label: 'Dashboard', icon: '📊' },
-  { label: 'Monitoreo', icon: '◎' },
-  { label: 'Programación', icon: '🗓' },
-  { label: 'Usuarios y Roles', icon: '👥' },
-  { label: 'Reportes y Ayuda', icon: '⚑' },
-  { label: 'Registros', icon: '▤' },
-  { label: 'Segregación', icon: '♻️' },
-  { label: 'Campañas y Pop-ups', icon: '📣' },
-  { label: 'Equipo', icon: '◍' },
-] as const;
+  { label: 'Dashboard', icon: '📊', permission: 'monitoreo' },
+  { label: 'Monitoreo', icon: '◎', permission: 'monitoreo' },
+  { label: 'Programación', icon: '🗓', permission: 'programacion' },
+  { label: 'Usuarios y Roles', icon: '👥', permission: 'usuarios' },
+  { label: 'Reportes y Ayuda', icon: '⚑', permission: 'reportes' },
+  { label: 'Registros', icon: '▤', permission: 'reportes' },
+  { label: 'Segregación', icon: '♻️', permission: 'segregacion' },
+  { label: 'Campañas y Pop-ups', icon: '📣', permission: 'campanas' },
+  { label: 'Equipo', icon: '◍', permission: 'equipo' },
+  { label: 'Puntos de reciclaje', icon: '📍', permission: 'puntos' },
+  { label: 'Geocercas', icon: '🧭', permission: 'monitoreo' },
+  { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
+] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
 
 type TabId = typeof TABS[number]['label'];
 
 const ROLES = [
   { id: 'ciudadano', label: 'Ciudadano' },
   { id: 'conductor', label: 'Conductor' },
+  { id: 'supervisor', label: 'Supervisor' },
   { id: 'administrativo', label: 'Administrativo' },
 ] as const;
 
@@ -97,6 +111,21 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Talento municipal',
     title: 'Equipo del distrito',
     subtitle: 'Registra a los titulares y auxiliares con su celular y vehículo, y revisa las cuentas de acceso del personal.',
+  },
+  'Puntos de reciclaje': {
+    badge: 'Módulo 1 · red de acopio',
+    title: 'Puntos de reciclaje\ndel distrito.',
+    subtitle: 'Registra, edita y desactiva los puntos de acopio, contenedores y zonas de recolección de aprovechables.',
+  },
+  Geocercas: {
+    badge: 'Módulo 1 · control de rutas',
+    title: 'Geocercas\nde cada ruta.',
+    subtitle: 'Dibuja el polígono permitido o ajusta el corredor para que el servidor detecte desvíos automáticamente.',
+  },
+  Exportaciones: {
+    badge: 'Descargas · Excel',
+    title: 'Toda la información,\nen un solo lugar.',
+    subtitle: 'Descarga un archivo Excel por sección: reportes, registros, pesajes, usuarios, rutas, campañas, ayuda, avisos, segregación, puntos y equipo.',
   },
 };
 
@@ -157,19 +186,42 @@ export default function AdminDashboardScreen() {
   const team = useRemoteData(loadUsers, { items: [] as User[], demo: false });
   const reportData = useRemoteData(loadReports, { items: [] as Report[], demo: false });
   const fieldData = useRemoteData(loadFieldRecords, { items: [] as FieldRecord[], demo: false });
+  const assignmentData = useRemoteData(loadAssignments, { assignments: [], source: 'demo' as const });
+  const [kpiPeriod, setKpiPeriod] = useState<KpiPeriod>(30);
   const users = team.data.items;
   const reports = reportData.data.items;
   const records = fieldData.data.items;
-  const demoData = team.data.demo || reportData.data.demo || fieldData.data.demo;
+  const demoData = (hasPermission(profile, 'usuarios') && team.data.demo)
+    || reportData.data.demo
+    || fieldData.data.demo;
   const fieldSummary = summarizeFieldRecords(records);
+  const kpis = summarizeOperations({
+    records,
+    assignments: assignmentData.data.assignments,
+    reports,
+    periodDays: kpiPeriod,
+  });
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
+  const liveFleet = useLiveFleet();
+  const livePositions = Object.values(liveFleet.positions);
+  const hasLivePositions = livePositions.length > 0;
+  const activeTrucks = hasLivePositions
+    ? livePositions.filter((position) => position.status === 'en_curso').length
+    : fleet.filter((vehicle) => vehicle.status === 'en_curso').length;
+  const outsideTrucks = hasLivePositions
+    ? livePositions.filter((position) => position.outside).length
+    : fleet.filter(vehicleOutside).length;
   const firstRoute = DEMO_ROUTES.find((route) => route.id === fleet[0]?.routeId) ?? DEMO_ROUTES[0];
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
   const isDesktop = dimensions.width >= 1024;
-  const pageCopy = PAGE_COPY[tab];
+  const visibleTabs = TABS.filter((item) => hasPermission(profile, item.permission));
+  const activeTab = visibleTabs.some((item) => item.label === tab)
+    ? tab
+    : (visibleTabs[0]?.label ?? 'Monitoreo') as TabId;
+  const pageCopy = PAGE_COPY[activeTab];
 
   // Botón de retroceso del panel: vuelve a la pantalla anterior si existe;
   // como el panel es la raíz del escritorio, en su defecto regresa al acceso.
@@ -205,7 +257,22 @@ export default function AdminDashboardScreen() {
   };
 
   // Solo una sesión administrativa activa puede ver el panel.
-  if (profile?.role !== 'administrativo') return <Redirect href="/login" />;
+  if (profile?.role !== 'administrativo' && profile?.role !== 'supervisor') return <Redirect href="/login" />;
+
+  if (!visibleTabs.length) {
+    return <AppScreen title="Panel interno" subtitle="Pillcomarca · Administración" back onBack={leavePanel} action={<SessionAction />}>
+      <View style={styles.restrictedView}>
+        <View style={styles.restrictedCard}>
+          <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
+          <Text type="title" style={styles.restrictedTitle}>Sin permisos asignados</Text>
+          <Text type="small" style={styles.restrictedSub}>
+            Tu cuenta está activa, pero un administrador debe habilitarte al menos un módulo del panel.
+          </Text>
+          <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void signOut()} />
+        </View>
+      </View>
+    </AppScreen>;
+  }
 
   // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
@@ -217,6 +284,7 @@ export default function AdminDashboardScreen() {
           <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
           <AppButton icon="🔔" title="Avisos masivos" onPress={() => router.push('/notifications')} />
           <AppButton icon="⚑" variant="outline" title="Reportes y ayuda" onPress={() => router.push('/help-tutorials')} />
+          <AppButton icon="🛡️" variant="outline" title="Política de privacidad" onPress={() => router.push('/privacy')} />
           <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void signOut()} />
         </View>
       </View>
@@ -239,11 +307,18 @@ export default function AdminDashboardScreen() {
           {r.volumen ? <Text type="small" themeColor="textSecondary">Volumen: {r.volumen}</Text> : null}
         </View>
         <Badge tone={r.estado === 'atendido' ? 'green' : 'amber'}>{r.estado || 'pendiente'}</Badge>
+        <Badge tone={urgencyMeta(r.urgencia).tone}>Urgencia {urgencyMeta(r.urgencia).label}</Badge>
       </View>
+      {r.cuadrilla || r.vehiculo || r.asignado_a ? <View style={styles.dispatchInfo}>
+        <Text type="small" themeColor="textSecondary">
+          🚚 {[r.cuadrilla, r.vehiculo, r.asignado_a].filter(Boolean).join(' · ')}
+        </Text>
+      </View> : null}
       <View style={styles.actionButtons}>
         {r.estado !== 'atendido' ? <>
           <AppButton compact variant="outline" title="Validar" loading={busy === r.id} onPress={() => void updateReport(r, 'validado')} />
-          <AppButton compact variant="primary" color="#F28A1E" title="Despachar" loading={busy === r.id} onPress={() => void updateReport(r, 'atendido')} />
+          <ReportDispatchButton report={r} onDone={reportData.refresh} />
+          <AppButton compact variant="primary" color="#F28A1E" title="Marcar atendido" loading={busy === r.id} onPress={() => void updateReport(r, 'atendido')} />
         </> : null}
       </View>
     </Card>);
@@ -261,12 +336,12 @@ export default function AdminDashboardScreen() {
           </View>
         </View>
         <Text style={styles.sidebarTitle}>MENÚ</Text>
-        {TABS.map((item) =>
-          <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ selected: tab === item.label }}
+        {visibleTabs.map((item) =>
+          <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ selected: activeTab === item.label }}
             onPress={() => setTab(item.label)}
-            style={({ pressed }) => [styles.navItem, tab === item.label && styles.navItemActive, pressed && { opacity: 0.85 }]}>
-            <Text style={[styles.navItemIcon, tab === item.label && styles.navItemTextActive]}>{item.icon}</Text>
-            <Text style={[styles.navItemText, tab === item.label && styles.navItemTextActive]}>{item.label}</Text>
+            style={({ pressed }) => [styles.navItem, activeTab === item.label && styles.navItemActive, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.navItemIcon, activeTab === item.label && styles.navItemTextActive]}>{item.icon}</Text>
+            <Text style={[styles.navItemText, activeTab === item.label && styles.navItemTextActive]}>{item.label}</Text>
           </Pressable>)}
         <View style={styles.sidebarFoot}>
           <Text style={styles.sidebarTitle}>MÓDULO 7</Text>
@@ -274,6 +349,11 @@ export default function AdminDashboardScreen() {
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
             <Text style={styles.navItemIcon}>📣</Text>
             <Text style={styles.navItemText}>Avisos masivos</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/privacy')}
+            style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.navItemIcon}>🛡️</Text>
+            <Text style={styles.navItemText}>Política de privacidad</Text>
           </Pressable>
           <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>Municipalidad Distrital de Pillcomarca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
@@ -293,13 +373,15 @@ export default function AdminDashboardScreen() {
           Datos de demostración: todavía no se aplicaron las tablas del panel en Supabase (carpeta supabase/migrations). Las secciones muestran información de ejemplo y los botones funcionan solo en esta pantalla hasta que las apliques.
         </Notice> : null}
 
-        {tab === 'Monitoreo' ? <>
+        {activeTab === 'Monitoreo' ? <>
           <FleetMap reports={reports} />
+          <GeofenceAlerts />
           <View style={styles.grid}>
-            <Stat value={fleet.filter((v) => v.status === 'en_curso').length} label="Camiones activos · demo" icon="🚛" />
-            <Stat value={fleet.filter(vehicleOutside).length} label="Fuera de geocerca · demo" icon="📍" />
+            <Stat value={activeTrucks} label={hasLivePositions ? 'Camiones activos · en vivo' : 'Camiones activos · demo'} icon="🚛" />
+            <Stat value={outsideTrucks} label={hasLivePositions ? 'Fuera de geocerca · en vivo' : 'Fuera de geocerca · demo'} icon="📍" />
+            <Stat value={liveFleet.alerts.length} label="Alertas abiertas" icon="⚠️" />
           </View>
-          <SectionTitle>Estado de la flota simulada</SectionTitle>
+          <SectionTitle>Estado de la flota</SectionTitle>
           {fleet.map((vehicle) => {
             const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
             const position = vehiclePosition(vehicle);
@@ -317,11 +399,11 @@ export default function AdminDashboardScreen() {
           })}
           <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
           <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.truck}` : `Probar desvío de ${firstRoute.truck}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
-          <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y simulados. Cada sesión tiene su propia simulación; no representa GPS municipal ni comparte movimientos entre dispositivos.</Notice>
+          <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y pueden variar. Cada sesión muestra su propio recorrido.</Notice>
           <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
         </> : null}
 
-        {tab === 'Dashboard' ? <>
+        {activeTab === 'Dashboard' ? <>
           <SectionTitle>KPIs del Distrito · Pillcomarca</SectionTitle>
           <View style={styles.grid}>
             <Stat value={formatKg(fieldSummary.totalKg)} label="kg valorizados" icon="⚖️" />
@@ -329,18 +411,48 @@ export default function AdminDashboardScreen() {
             <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
             <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
           </View>
+          <SectionTitle action={<Chips values={['7 días', '30 días', '90 días']}
+            value={`${kpiPeriod} días`}
+            onChange={(label) => {
+              const days = Number(label.replace(/\D/g, ''));
+              if (days === 7 || days === 30 || days === 90) setKpiPeriod(days);
+            }} />}>
+            Cobertura y eficiencia
+          </SectionTitle>
+          <View style={styles.grid}>
+            <Stat value={`${kpis.coveragePct}%`} label="cobertura de rutas" icon="🗺️" />
+            <Stat value={kpis.totalKg} label={`kg en ${kpiPeriod} días`} icon="⚖️" />
+            <Stat value={`${kpis.attentionPct}%`} label="reportes atendidos" icon="✅" />
+          </View>
+          <Card>
+            {kpis.routes.length ? kpis.routes.map((route) => <View key={route.routeId} style={styles.kpiRow}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text type="smallBold" numberOfLines={1}>{route.routeName} · {route.truck}</Text>
+                <Text type="small" themeColor="textSecondary" numberOfLines={1}>
+                  {route.activeDays} día(s) · {route.records} registro(s)
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Text type="smallBold">{route.kg} kg</Text>
+                <Text type="small" themeColor="textSecondary">
+                  {route.kgPerDay} kg/día{route.kgPerKm !== null ? ` · ${route.kgPerKm} kg/km` : ''}
+                </Text>
+              </View>
+            </View>) : <Text type="small" themeColor="textSecondary">Aún no hay registros de campo en este periodo.</Text>}
+          </Card>
           <SectionTitle action={<Badge tone="gray">{reports.length} en total</Badge>}>Últimos reportes</SectionTitle>
           {reportsList(5)}
           <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
         </> : null}
 
-        {tab === 'Programación' ? <RouteProgramming /> : null}
+        {activeTab === 'Programación' ? <RouteProgramming /> : null}
 
-        {tab === 'Usuarios y Roles' ? <UserManager currentUserId={profile?.id} onChanged={team.refresh} /> : null}
+        {activeTab === 'Usuarios y Roles' ? <UserManager currentUserId={profile?.id} onChanged={team.refresh} /> : null}
 
-        {tab === 'Reportes y Ayuda' ? <ReportsCenter /> : null}
+        {activeTab === 'Reportes y Ayuda' ? <ReportsCenter /> : null}
+        {activeTab === 'Exportaciones' ? <ExportsCenter /> : null}
 
-        {tab === 'Registros' ? <>
+        {activeTab === 'Registros' ? <>
           <Notice>{fieldData.data.demo
             ? 'Pesajes de demostración: la tabla registros_campo aún no existe en Supabase. Aplica la migración del Módulo 2 para ver los registros reales de los conductores.'
             : 'Resumen del Módulo 2 con los pesajes e incidencias que registran los conductores en campo, leídos desde Supabase (tabla registros_campo).'}</Notice>
@@ -406,29 +518,35 @@ export default function AdminDashboardScreen() {
           <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
         </> : null}
 
-        {tab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
+        {activeTab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
 
-        {tab === 'Segregación' ? <SegregationRegistry /> : null}
+        {activeTab === 'Puntos de reciclaje' ? <RecyclingPointsManager /> : null}
 
-        {tab === 'Equipo' ? <>
+        {activeTab === 'Geocercas' ? <GeofenceManager /> : null}
+
+        {activeTab === 'Segregación' ? <SegregationRegistry /> : null}
+
+        {activeTab === 'Equipo' ? <>
           <OperationsTeam />
 
-          <SectionTitle action={<Badge tone="gray">{users.length}</Badge>}>Cuentas de acceso al sistema</SectionTitle>
-          <Notice>{team.data.demo
-            ? 'Equipo de demostración: aplica la migración de la tabla usuarios para listar al personal real del distrito.'
-            : 'Personal registrado en EcoPillco y su rol dentro de la operación.'}</Notice>
-          {team.loading ? <ActivityIndicator color={UI.primary} />
-            : users.length ? users.map((u) => <Card key={u.id}>
-              <View style={styles.person}>
-                <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
-                  <Badge tone="gray">{roleLabel(u.rol)}</Badge>
+          {hasPermission(profile, 'usuarios') ? <>
+            <SectionTitle action={<Badge tone="gray">{users.length}</Badge>}>Cuentas de acceso al sistema</SectionTitle>
+            <Notice>{team.data.demo
+              ? 'Equipo de demostración: aplica la migración de la tabla usuarios para listar al personal real del distrito.'
+              : 'Personal registrado en EcoPillco y su rol dentro de la operación.'}</Notice>
+            {team.loading ? <ActivityIndicator color={UI.primary} />
+              : users.length ? users.map((u) => <Card key={u.id}>
+                <View style={styles.person}>
+                  <View style={styles.avatar}><Text type="subtitle" style={{ color: UI.primaryDark }}>{(u.nombre || 'U').charAt(0).toUpperCase()}</Text></View>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text type="smallBold">{u.nombre || 'Sin nombre'}</Text>
+                    <Badge tone="gray">{roleLabel(u.rol)}</Badge>
+                  </View>
+                  <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
                 </View>
-                <Badge tone={u.activo ? 'green' : 'gray'} dot>{u.activo ? 'Activa' : 'Suspendida'}</Badge>
-              </View>
-            </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
-          <AppButton secondary title="Actualizar cuentas" disabled={team.loading} onPress={team.refresh} />
+              </Card>) : <EmptyState title="Sin usuarios visibles" description="Los usuarios disponibles para tu cuenta aparecerán aquí." />}
+            <AppButton secondary title="Actualizar cuentas" disabled={team.loading} onPress={team.refresh} />
+          </> : null}
         </> : null}
       </ScrollView>
     </View>
@@ -471,6 +589,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
 
+  kpiRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, borderTopWidth: 1, borderTopColor: UI.border },
   barRow: { gap: 6 },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: UI.border, overflow: 'hidden' },
@@ -488,5 +607,6 @@ const styles = StyleSheet.create({
   reportEmoji: { fontSize: 20, lineHeight: 26 },
 
   // Acciones de registros y reportes
+  dispatchInfo: { backgroundColor: UI.input, borderRadius: 12, borderWidth: 1, borderColor: UI.border, padding: 8 },
   actionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
 });

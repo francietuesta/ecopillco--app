@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
-import { cardShadow, softShadow, UI } from '@/constants/theme';
+import { TourPreview } from '@/components/ui/tour-preview';
+import { cardShadow, UI } from '@/constants/theme';
 import { CITIZEN_TOUR_STEPS, markCitizenTourSeen } from '@/lib/citizen-tour';
 import { useSession } from '@/lib/session';
 
@@ -13,21 +15,29 @@ import { useSession } from '@/lib/session';
  * Guía de bienvenida del portal ciudadano.
  *
  * Se abre automáticamente la primera vez que la cuenta entra al inicio y
- * recorre cada sección de la app explicando qué hace. Puede omitirse y
- * repetirse después desde el menú ☰ → "Cómo funciona la app".
+ * recorre cada sección de la app con una vista previa visual de la pantalla
+ * real, además de la explicación. Puede omitirse y repetirse después desde
+ * el menú ☰ → "Cómo funciona la app".
  */
 export default function CitizenTourScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const [index, setIndex] = useState(0);
   const [finishing, setFinishing] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const total = CITIZEN_TOUR_STEPS.length;
   const step = CITIZEN_TOUR_STEPS[Math.min(index, total - 1)];
   const last = index >= total - 1;
 
-  const next = () => setIndex((current) => Math.min(current + 1, total - 1));
-  const prev = () => setIndex((current) => Math.max(current - 1, 0));
+  // Cada paso arranca desde arriba para que la vista previa quede a la vista.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [index]);
+
+  const goTo = (next: number) => setIndex(Math.max(0, Math.min(next, total - 1)));
+  const next = () => goTo(index + 1);
+  const prev = () => goTo(index - 1);
 
   const finish = async () => {
     if (finishing) return;
@@ -71,18 +81,41 @@ export default function CitizenTourScreen() {
         </View>
         <Text style={styles.progressText}>{index + 1}/{total}</Text>
       </View>
+
+      <View style={styles.dots}>
+        {CITIZEN_TOUR_STEPS.map((item, i) => <Pressable key={item.key} accessibilityRole="button"
+          accessibilityLabel={`Ir al paso ${i + 1}: ${item.title}`}
+          accessibilityState={{ selected: i === index }} hitSlop={5}
+          onPress={() => goTo(i)} style={styles.dotHit}>
+          <View style={[styles.dot, i < index && styles.dotDone, i === index && styles.dotActive]} />
+        </Pressable>)}
+      </View>
     </View>
 
     <View style={styles.body} {...pan.panHandlers}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}
-        bounces={false} keyboardShouldPersistTaps="handled">
-        <View style={styles.stepCard}>
-          <View style={styles.iconRing}>
-            <View style={styles.iconCircle}><Text style={styles.icon}>{step.icon}</Text></View>
-          </View>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content} bounces={false} keyboardShouldPersistTaps="handled">
 
-          <Text style={styles.kicker}>PASO {index + 1} DE {total}</Text>
-          <Text style={styles.title} accessibilityLiveRegion="polite">{step.title}</Text>
+        <Animated.View key={`head-${step.key}`} entering={FadeInDown.duration(320)}
+          style={styles.stepHead}>
+          <View style={styles.iconCircle}><Text style={styles.icon}>{step.icon}</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={styles.kicker}>PASO {index + 1} DE {total}</Text>
+            <Text style={styles.title} accessibilityLiveRegion="polite">{step.title}</Text>
+          </View>
+        </Animated.View>
+
+        <Animated.View key={`preview-${step.key}`} entering={FadeInDown.duration(380).delay(60)}
+          style={styles.visualBlock}>
+          <View style={styles.previewTagRow}>
+            <View style={styles.previewDot} />
+            <Text style={styles.previewTag}>ASÍ SE VE EN LA APP</Text>
+          </View>
+          <TourPreview stepKey={step.key} />
+        </Animated.View>
+
+        <Animated.View key={`text-${step.key}`} entering={FadeInDown.duration(360).delay(120)}
+          style={styles.stepCard}>
           <Text style={styles.description}>{step.description}</Text>
 
           <View style={styles.bullets}>
@@ -91,7 +124,7 @@ export default function CitizenTourScreen() {
               <Text style={styles.bulletText}>{bullet.text}</Text>
             </View>)}
           </View>
-        </View>
+        </Animated.View>
 
         <Text style={styles.swipeHint}>
           {last ? 'Toca Comenzar para abrir tu inicio.' : 'Desliza o toca Siguiente para continuar.'}
@@ -114,7 +147,7 @@ export default function CitizenTourScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.background },
 
-  header: { backgroundColor: UI.primary, paddingHorizontal: 18, paddingBottom: 16, gap: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, ...cardShadow },
+  header: { backgroundColor: UI.primary, paddingHorizontal: 18, paddingBottom: 14, gap: 12, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, ...cardShadow },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brand: { color: '#FFFFFF', fontSize: 20, lineHeight: 26, fontWeight: '800', letterSpacing: -0.4 },
   brandSub: { color: 'rgba(255,255,255,0.82)', fontSize: 11.5, lineHeight: 16, fontWeight: '600' },
@@ -126,23 +159,34 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 3, backgroundColor: '#FFFFFF' },
   progressText: { color: 'rgba(255,255,255,0.9)', fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
 
+  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  dotHit: { paddingVertical: 4, paddingHorizontal: 2 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
+  dotDone: { backgroundColor: 'rgba(255,255,255,0.72)' },
+  dotActive: { width: 18, backgroundColor: '#FFFFFF' },
+
   body: { flex: 1 },
-  content: { paddingHorizontal: 14, paddingTop: 16, paddingBottom: 12, gap: 10 },
+  content: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, gap: 12 },
 
-  stepCard: { backgroundColor: UI.surface, borderRadius: 24, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 18, paddingTop: 38, paddingBottom: 20, ...cardShadow },
-  iconRing: { position: 'absolute', top: -30, alignSelf: 'center', width: 68, height: 68, borderRadius: 34, backgroundColor: UI.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border, ...softShadow },
-  iconCircle: { width: 54, height: 54, borderRadius: 27, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
-  icon: { fontSize: 27, lineHeight: 34 },
+  visualBlock: { gap: 7 },
+  previewTagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  previewDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: UI.primary },
+  previewTag: { color: UI.muted, fontSize: 9.5, lineHeight: 13, fontWeight: '800', letterSpacing: 1.1 },
 
-  kicker: { textAlign: 'center', color: UI.primary, fontSize: 10.5, lineHeight: 15, fontWeight: '800', letterSpacing: 1.3 },
-  title: { textAlign: 'center', color: UI.ink, fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.4 },
-  description: { textAlign: 'center', color: UI.muted, fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  stepCard: { backgroundColor: UI.surface, borderRadius: 22, borderWidth: 1, borderColor: UI.border, padding: 16, gap: 9, ...cardShadow },
+  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 2 },
+  iconCircle: { width: 46, height: 46, borderRadius: 15, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  icon: { fontSize: 23, lineHeight: 29 },
 
-  bullets: { gap: 9, marginTop: 6, backgroundColor: UI.input, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 12 },
-  bullet: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  bulletIcon: { width: 28, height: 28, borderRadius: 9, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
-  bulletEmoji: { fontSize: 14, lineHeight: 19 },
-  bulletText: { flex: 1, minWidth: 0, color: UI.ink, fontSize: 12.5, lineHeight: 18, fontWeight: '600', paddingTop: 4 },
+  kicker: { color: UI.primary, fontSize: 9.5, lineHeight: 13, fontWeight: '800', letterSpacing: 1.2 },
+  title: { color: UI.ink, fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3 },
+  description: { color: UI.muted, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
+
+  bullets: { gap: 9, marginTop: 1, backgroundColor: UI.input, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 11 },
+  bullet: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  bulletIcon: { width: 26, height: 26, borderRadius: 8, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
+  bulletEmoji: { fontSize: 13, lineHeight: 18 },
+  bulletText: { flex: 1, minWidth: 0, color: UI.ink, fontSize: 12, lineHeight: 17, fontWeight: '600', paddingTop: 4 },
 
   swipeHint: { textAlign: 'center', color: '#8A9CB3', fontSize: 11, lineHeight: 16, fontWeight: '600' },
 

@@ -31,10 +31,12 @@ export default function EntryScreen() {
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
   if (!profile) return <Redirect href="/login" />;
-  // En escritorio el único destino posible es el panel administrativo.
-  if (isDesktop) return <Redirect href={profile.role === 'administrativo' ? '/admin-dashboard' : '/login'} />;
+  // En escritorio el único destino posible es el panel interno.
+  if (isDesktop) {
+    return <Redirect href={profile.role === 'administrativo' || profile.role === 'supervisor' ? '/admin-dashboard' : '/login'} />;
+  }
   if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
-  if (profile.role === 'administrativo') return <Redirect href="/admin-dashboard" />;
+  if (profile.role === 'administrativo' || profile.role === 'supervisor') return <Redirect href="/admin-dashboard" />;
   return <CitizenHome />;
 }
 
@@ -135,7 +137,7 @@ function HomeScreen() {
       </View>
     </View>}>
 
-    <SectionTitle action={<Badge tone="gray" dot>Simulado</Badge>}>Tu camión en el mapa</SectionTitle>
+    <SectionTitle>Tu camión en el mapa</SectionTitle>
     <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
       onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
     <FleetMap routeId={routeId} />
@@ -204,7 +206,7 @@ function HomeScreen() {
         <View style={styles.detailItem}>
           <Text style={styles.detailIcon}>📡</Text>
           <View style={{ flex: 1 }}>
-            <Text type="smallBold">GPS simulado</Text>
+            <Text type="smallBold">Ubicación del camión</Text>
             <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
           </View>
         </View>

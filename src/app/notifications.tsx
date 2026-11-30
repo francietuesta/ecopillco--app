@@ -299,7 +299,7 @@ export function AdminNotificationsScreen() {
 export default function NotificationsScreen() {
   const { profile } = useSession();
   if (profile?.role === 'conductor') return <CollectorNotificationsScreen />;
-  if (profile?.role === 'administrativo') return <AdminNotificationsScreen />;
+  if (profile?.role === 'administrativo' || profile?.role === 'supervisor') return <AdminNotificationsScreen />;
   return <CitizenNotificationsScreen />;
 }
 

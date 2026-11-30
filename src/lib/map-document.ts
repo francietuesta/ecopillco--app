@@ -186,7 +186,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       if(nextSignature!==signature){
         staticLayer.clearLayers();fences={};
         next.routes.forEach(function(route){
-          if(route.points.length>1)L.polyline(route.points.map(xy),{color:color(route.color),weight:5,opacity:0.85}).bindPopup(popup(route.name+' · ruta simulada')).on('click',selectAt).addTo(staticLayer);
+          if(route.points.length>1)L.polyline(route.points.map(xy),{color:color(route.color),weight:5,opacity:0.85}).bindPopup(popup(route.name)).on('click',selectAt).addTo(staticLayer);
           if(route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });

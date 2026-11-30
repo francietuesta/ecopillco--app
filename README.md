@@ -10,6 +10,12 @@
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
 - El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Las seis rutas numeradas (RUTA I–VI), sus camiones, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
 
+## Registro ciudadano
+
+- «Crear Cuenta» pide nombre completo, DNI (8 dígitos), fecha de nacimiento, celular (9 dígitos) y departamento, provincia y distrito de residencia. Las listas de ubicación son dependientes y usan el ubigeo INEI de `src/constants/peru-ubigeo.json` mediante `src/lib/ubigeo.ts`.
+- Los datos viajan como metadatos de `auth.signUp`. La migración `202611290001_citizen_signup_profile_data.sql` los guarda en `usuarios` (`dni`, `fecha_nacimiento`, `telefono`, `departamento`, `provincia`, `distrito`). El trigger de alta crea primero el perfil y luego actualiza estos campos, así que una restricción antigua no bloquea la cuenta.
+- El panel administrativo los muestra en **Usuarios y Roles → Cuentas del distrito** y la persona los ve en **Mi perfil**.
+
 ## Tipificación de residuos (Conductor / Cuadrilla)
 
 - `src/app/waste-typing.tsx` es la vista del módulo y `src/components/waste-typing-form.tsx` el formulario reutilizable. Se abre desde «Mi recorrido» y desde «Registro Operativo».

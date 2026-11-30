@@ -14,6 +14,8 @@ import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, routeLength, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useDriverGps } from '@/lib/driver-gps';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
@@ -27,6 +29,7 @@ import { useNotifications } from '@/lib/notifications';
 export default function CollectorRouteScreen() {
   const { profile } = useSession();
   const { fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation } = useSimulation();
+  const gps = useDriverGps();
   const { notifications, unreadCount } = useNotifications('conductor');
   const { data: reports, loading, error, refresh } = useRemoteData(fetchReports, []);
   const loadFieldRecords = useCallback(() => fetchFieldRecords(profile?.id), [profile?.id]);
@@ -37,7 +40,13 @@ export default function CollectorRouteScreen() {
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
   const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
   const running = vehicle.status === 'en_curso';
-  const position = vehiclePosition(vehicle);
+  const { positions } = useLiveFleet();
+  const liveCandidate = positions[route.id];
+  const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
+  const position = livePosition
+    ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
+    : vehiclePosition(vehicle);
+  const outside = livePosition ? livePosition.outside : vehicleOutside(vehicle);
   const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
   const routeName = assignment?.routeName || route.name;
   const routeTruck = assignment?.truck || route.truck || 'Sin unidad';
@@ -115,10 +124,52 @@ export default function CollectorRouteScreen() {
       <Text type="small" themeColor="textSecondary">{routeStreets}</Text>
     </Card>
 
-    <SectionTitle action={<Badge tone="amber" dot>GPS simulado</Badge>}>Ruta en el mapa</SectionTitle>
+    <SectionTitle>Ruta en el mapa</SectionTitle>
     <FleetMap routeId={route.id} reports={reports} />
     <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
       onPress={() => router.push('/collector-live-map')} />
+
+    <Card style={styles.gpsCard}>
+      <View style={styles.moduleHead}>
+        <View style={[styles.moduleIcon, { backgroundColor: gps.active ? UI.tint : UI.input }]}>
+          <Text style={styles.moduleEmoji}>📡</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Badge tone={gps.active ? 'green' : 'gray'} dot>{gps.active ? 'GPS real activo' : 'GPS del celular'}</Badge>
+          <Text type="subtitle">Enviar mi ubicación real</Text>
+        </View>
+      </View>
+      <Text type="small" themeColor="textSecondary">
+        Mientras está activo, el panel y los vecinos ven la posición real de tu celular, no la simulación.
+        Se actualiza cada 5–10 segundos.
+      </Text>
+      {gps.lastFix ? <View style={styles.gpsStats}>
+        <View style={styles.gpsStat}>
+          <Text style={styles.gpsStatValue}>{gps.lastFix.accuracy !== null ? `${Math.round(gps.lastFix.accuracy)} m` : '—'}</Text>
+          <Text style={styles.gpsStatLabel}>Precisión</Text>
+        </View>
+        <View style={styles.gpsStat}>
+          <Text style={styles.gpsStatValue}>{gps.lastFix.speedKmh !== null ? gps.lastFix.speedKmh.toFixed(1) : '—'}</Text>
+          <Text style={styles.gpsStatLabel}>km/h</Text>
+        </View>
+        <View style={styles.gpsStat}>
+          <Text style={styles.gpsStatValue}>{new Date(gps.lastFix.timestamp).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</Text>
+          <Text style={styles.gpsStatLabel}>Último envío</Text>
+        </View>
+      </View> : null}
+      {gps.error ? <Notice error>{gps.error}</Notice> : null}
+      <AppButton
+        icon={gps.active ? '⏹' : '📡'}
+        title={gps.starting ? 'Activando GPS…' : gps.active ? 'Detener GPS del celular' : 'Activar GPS del celular'}
+        loading={gps.starting}
+        variant={gps.active ? 'secondary' : 'primary'}
+        onPress={() => { if (gps.active) gps.stop(); else void gps.start(assignedRouteId); }}
+      />
+      <Text type="small" themeColor="textSecondary" style={styles.help}>
+        Si la app se cierra o el teléfono suspende el proceso, el envío se detiene. Para seguimiento continuo sin el
+        celular se necesita el rastreador del vehículo.
+      </Text>
+    </Card>
 
     <Card>
       <View style={styles.progressRow}>
@@ -130,8 +181,8 @@ export default function CollectorRouteScreen() {
       </View>
       <ProgressBar value={percent} color={route.color} />
       <View style={styles.statusRow}>
-        <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
-        <Badge tone={vehicleOutside(vehicle) ? 'amber' : 'green'} dot>{vehicleOutside(vehicle) ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
+        <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(livePosition?.status ?? vehicle.status)}</Badge>
+        <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
       </View>
       <View style={styles.gpsBox}>
         <Text style={styles.gpsIcon}>📡</Text>
@@ -145,7 +196,7 @@ export default function CollectorRouteScreen() {
       <AppButton variant="secondary" title={vehicle.deviating ? 'Volver a la ruta asignada' : 'Probar salida de geocerca'}
         disabled={!running} onPress={toggleDeviation} />
       <Text type="small" themeColor="textSecondary" style={styles.help}>
-        El movimiento avanza cada segundo a velocidad de prueba ×5. Finalizar detiene el camión. La asignación es local y simulada.
+        El movimiento avanza cada segundo. Finalizar detiene el camión. La asignación se guarda en este dispositivo.
       </Text>
     </Card>
 
@@ -228,6 +279,11 @@ const styles = StyleSheet.create({
   help: { fontSize: 11, lineHeight: 16 },
 
   moduleCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
+  gpsCard: { gap: 10, borderColor: UI.tintStrong },
+  gpsStats: { flexDirection: 'row', alignItems: 'center', backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, paddingVertical: 9 },
+  gpsStat: { flex: 1, alignItems: 'center', gap: 1 },
+  gpsStatValue: { color: UI.ink, fontSize: 15, lineHeight: 20, fontWeight: '800' },
+  gpsStatLabel: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
   moduleHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   moduleIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   moduleEmoji: { fontSize: 22, lineHeight: 28 },

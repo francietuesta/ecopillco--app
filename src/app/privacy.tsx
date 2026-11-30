@@ -33,8 +33,8 @@ const SECTIONS: Section[] = [
     icon: '📋',
     title: '2. Datos que recopilamos',
     bullets: [
-      'Datos de cuenta: nombre completo, correo electrónico, contraseña cifrada y rol (ciudadano, conductor o administrativo).',
-      'Domicilio: dirección o referencia que agregas como punto de recojo y las coordenadas que marcas en el mapa.',
+      'Datos de cuenta: nombre completo, DNI, fecha de nacimiento, teléfono celular, correo electrónico, contraseña cifrada y rol (ciudadano, conductor o administrativo).',
+      'Domicilio: departamento, provincia y distrito donde vives, además de la dirección o referencia que agregas como punto de recojo y las coordenadas que marcas en el mapa.',
       'Reportes: descripción del problema, coordenadas y, si adjuntas evidencia, la fotografía del lugar.',
       'Actividad operativa: rutas asignadas, pesajes, registros de campo y novedades que reporta el personal municipal.',
       'Datos técnicos: tipo de dispositivo, sistema operativo y registros de errores necesarios para mantener el servicio funcionando.',
@@ -45,6 +45,7 @@ const SECTIONS: Section[] = [
     title: '3. Para qué usamos tus datos',
     bullets: [
       'Asignar a tu domicilio la ruta, el camión y el horario de recolección que le corresponden.',
+      'Mantener actualizado el registro municipal de vecinos con tu DNI, fecha de nacimiento y domicilio.',
       'Atender y dar seguimiento a los reportes vecinales que envías.',
       'Coordinar el recorrido del personal de limpieza y registrar los pesajes de residuos.',
       'Enviar avisos operativos, recordatorios de recojo y respuestas a tus solicitudes de ayuda.',
@@ -66,7 +67,7 @@ const SECTIONS: Section[] = [
     paragraphs: [
       'La dirección de tu casa se guarda en el almacenamiento local de tu dispositivo, asociada a tu usuario. Solo se usa para mostrarte qué camión pasa por tu zona y a qué hora.',
       'La ubicación GPS se solicita únicamente cuando tocas "Usar mi ubicación actual" o marcas un punto en el mapa. No hacemos seguimiento de tu ubicación en segundo plano.',
-      'Puedes actualizar o eliminar tu domicilio desde la sección "Mi casa" en Reportes vecinales, y borrar tus reportes desde la misma sección.',
+      'Puedes actualizar o eliminar tu domicilio desde la sección "Mi domicilio y reportes". Para borrar tus reportes, fotos de evidencia o solicitudes de ayuda sin eliminar tu cuenta, escríbenos a ' + PRIVACY_EMAIL + '; también puedes eliminar toda tu cuenta desde "Mi cuenta" o en ecopillco.com/eliminar-cuenta.',
     ],
   },
   {

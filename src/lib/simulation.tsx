@@ -1,8 +1,9 @@
 import { createContext, useCallback, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
 import { useSession } from '@/lib/session';
-import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, positionAlongRoute, type SimulatedVehicle } from '@/lib/georeferencing';
+import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, vehiclePosition, type SimulatedVehicle } from '@/lib/georeferencing';
 import { supabase } from '@/lib/supabase';
-import { TRUCK_ALERT_MODE } from '@/lib/alert-mode';
+import { FLEET_LIVE_ENABLED } from '@/lib/alert-mode';
+import { useDriverGps } from '@/lib/driver-gps';
 
 type Simulation = {
   fleet: SimulatedVehicle[]; assignedRouteId: string;
@@ -16,6 +17,7 @@ const SimulationContext = createContext<Simulation | null>(null);
 /** Session-local test fleet shared by all screens. Publishes positions only for ETA alerts. */
 export function SimulationProvider({ children }: PropsWithChildren) {
   const { profile } = useSession();
+  const gps = useDriverGps();
   const [assignedRouteId, setAssignedRouteId] = useState(() => assignedDemoRoute(profile?.id || '').id);
   const [routesVersion, setRoutesVersion] = useState(0);
   const refreshRoutes = useCallback(() => setRoutesVersion((value) => value + 1), []);
@@ -38,19 +40,31 @@ export function SimulationProvider({ children }: PropsWithChildren) {
   }, [running]);
 
   // El panel municipal y el celular del conductor publican la posición de los
-  // camiones en Supabase. El servidor la usa para avisar a los vecinos cuando
-  // falta una ETA de 5 minutos; así la push llega con la app del vecino cerrada.
+  // camiones en Supabase. El backend la usa para el mapa en vivo, la geocerca
+  // automática y la ETA de los avisos. Cuando llegue el GPS real solo cambia la
+  // fuente de esta posición; el resto del flujo ya queda funcionando.
   useEffect(() => {
-    if (TRUCK_ALERT_MODE !== 'remote') return;
+    if (!FLEET_LIVE_ENABLED) return;
     if (!profile || (profile.role !== 'conductor' && profile.role !== 'administrativo')) return;
+    // La sesión local de demostración no tiene un UUID de Supabase y no puede
+    // escribir en `posiciones_flota`; se omite sin romper la simulación.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profile.id)) return;
+    // Con el GPS del celular activo, la posición real manda y la simulación no
+    // debe sobrescribirla.
+    if (profile.role === 'conductor' && gps.active) return;
     let active = true;
     const publish = async () => {
-      const rows = fleetRef.current
-        .filter((vehicle) => vehicle.status === 'en_curso')
+      // El conductor solo publica su propia ruta. El panel publica todas las
+      // unidades de demostración para que el mapa tenga flota mientras no hay
+      // GPS real.
+      const vehicles = profile.role === 'conductor'
+        ? fleetRef.current.filter((vehicle) => vehicle.routeId === assignedRouteId)
+        : fleetRef.current;
+      const rows = vehicles
         .map((vehicle) => {
           const route = DEMO_ROUTES.find((item) => item.id === vehicle.routeId);
           if (!route) return null;
-          const point = positionAlongRoute(route.points, vehicle.meters);
+          const point = vehiclePosition(vehicle);
           return {
             ruta_id: vehicle.routeId,
             conductor_id: profile.id,
@@ -59,6 +73,7 @@ export function SimulationProvider({ children }: PropsWithChildren) {
             latitud: point.latitude,
             longitud: point.longitude,
             estado: vehicle.status,
+            fuente: 'simulacion',
             actualizado_en: new Date().toISOString(),
           };
         })
@@ -71,9 +86,9 @@ export function SimulationProvider({ children }: PropsWithChildren) {
       }
     };
     void publish();
-    const interval = setInterval(() => { if (active) void publish(); }, 10_000);
+    const interval = setInterval(() => { if (active) void publish(); }, 5_000);
     return () => { active = false; clearInterval(interval); };
-  }, [profile]);
+  }, [profile, assignedRouteId, gps.active]);
 
   const setAssignedRoute = (routeId: string) => {
     if (!DEMO_ROUTES.some((route) => route.id === routeId)) return;

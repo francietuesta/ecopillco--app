@@ -24,11 +24,11 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ecopillco.app",
+      "versionCode": 2,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "CAMERA",
-        "READ_MEDIA_IMAGES"
+        "CAMERA"
       ]
     },
     "web": {

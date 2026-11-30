@@ -12,7 +12,7 @@ import { formatKg, formatRecordDate, materialColor, materialIcon } from '@/lib/w
  * camión de segregación. Mientras la cuenta no esté vinculada a un código
  * `ECO-SEG`, muestra cifras de ejemplo con el distintivo "Ejemplo".
  */
-export function CitizenBalanceCard({ userId }: { userId?: string }) {
+export function CitizenBalanceCard({ userId, onLinked }: { userId?: string; onLinked?: () => void }) {
   const load = useCallback(() => loadCitizenBalance(userId), [userId]);
   const { data, loading, error, refresh } = useRemoteData<CitizenBalance | null>(load, null);
   const [code, setCode] = useState('');
@@ -47,6 +47,7 @@ export function CitizenBalanceCard({ userId }: { userId?: string }) {
       setCode('');
       setChangeCode(false);
       refresh();
+      onLinked?.();
     } catch (caught) {
       setLinkError(caught instanceof Error ? caught.message : 'No pudimos vincular tu código de segregación.');
     } finally {

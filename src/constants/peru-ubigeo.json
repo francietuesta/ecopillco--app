@@ -1,0 +1,3000 @@
+[
+  {
+    "name": "Amazonas",
+    "provinces": [
+      {
+        "name": "Bagua",
+        "districts": [
+          "Aramango",
+          "Bagua",
+          "Copallin",
+          "El Parco",
+          "Imaza",
+          "La Peca"
+        ]
+      },
+      {
+        "name": "Bongará",
+        "districts": [
+          "Chisquilla",
+          "Churuja",
+          "Corosha",
+          "Cuispes",
+          "Florida",
+          "Jazan",
+          "Jumbilla",
+          "Recta",
+          "San Carlos",
+          "Shipasbamba",
+          "Valera",
+          "Yambrasbamba"
+        ]
+      },
+      {
+        "name": "Chachapoyas",
+        "districts": [
+          "Asunción",
+          "Balsas",
+          "Chachapoyas",
+          "Cheto",
+          "Chiliquin",
+          "Chuquibamba",
+          "Granada",
+          "Huancas",
+          "La Jalca",
+          "Leimebamba",
+          "Levanto",
+          "Magdalena",
+          "Mariscal Castilla",
+          "Molinopampa",
+          "Montevideo",
+          "Olleros",
+          "Quinjalca",
+          "San Francisco de Daguas",
+          "San Isidro de Maino",
+          "Soloco",
+          "Sonche"
+        ]
+      },
+      {
+        "name": "Condorcanqui",
+        "districts": [
+          "El Cenepa",
+          "Nieva",
+          "Río Santiago"
+        ]
+      },
+      {
+        "name": "Luya",
+        "districts": [
+          "Camporredondo",
+          "Cocabamba",
+          "Colcamar",
+          "Conila",
+          "Inguilpata",
+          "Lamud",
+          "Longuita",
+          "Lonya Chico",
+          "Luya",
+          "Luya Viejo",
+          "María",
+          "Ocalli",
+          "Ocumal",
+          "Pisuquia",
+          "Providencia",
+          "San Cristóbal",
+          "San Francisco de Yeso",
+          "San Jerónimo",
+          "San Juan de Lopecancha",
+          "Santa Catalina",
+          "Santo Tomas",
+          "Tingo",
+          "Trita"
+        ]
+      },
+      {
+        "name": "Rodríguez de Mendoza",
+        "districts": [
+          "Chirimoto",
+          "Cochamal",
+          "Huambo",
+          "Limabamba",
+          "Longar",
+          "Mariscal Benavides",
+          "Milpuc",
+          "Omia",
+          "San Nicolás",
+          "Santa Rosa",
+          "Totora",
+          "Vista Alegre"
+        ]
+      },
+      {
+        "name": "Utcubamba",
+        "districts": [
+          "Bagua Grande",
+          "Cajaruro",
+          "Cumba",
+          "El Milagro",
+          "Jamalca",
+          "Lonya Grande",
+          "Yamon"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Áncash",
+    "provinces": [
+      {
+        "name": "Aija",
+        "districts": [
+          "Aija",
+          "Coris",
+          "Huacllan",
+          "La Merced",
+          "Succha"
+        ]
+      },
+      {
+        "name": "Antonio Raymondi",
+        "districts": [
+          "Aczo",
+          "Chaccho",
+          "Chingas",
+          "Llamellin",
+          "Mirgas",
+          "San Juan de Rontoy"
+        ]
+      },
+      {
+        "name": "Asunción",
+        "districts": [
+          "Acochaca",
+          "Chacas"
+        ]
+      },
+      {
+        "name": "Bolognesi",
+        "districts": [
+          "Abelardo Pardo Lezameta",
+          "Antonio Raymondi",
+          "Aquia",
+          "Cajacay",
+          "Canis",
+          "Chiquian",
+          "Colquioc",
+          "Huallanca",
+          "Huasta",
+          "Huayllacayan",
+          "La Primavera",
+          "Mangas",
+          "Pacllon",
+          "San Miguel de Corpanqui",
+          "Ticllos"
+        ]
+      },
+      {
+        "name": "Carhuaz",
+        "districts": [
+          "Acopampa",
+          "Amashca",
+          "Anta",
+          "Ataquero",
+          "Carhuaz",
+          "Marcara",
+          "Pariahuanca",
+          "San Miguel de Aco",
+          "Shilla",
+          "Tinco",
+          "Yungar"
+        ]
+      },
+      {
+        "name": "Carlos Fermín Fitzcarrald",
+        "districts": [
+          "San Luis",
+          "San Nicolás",
+          "Yauya"
+        ]
+      },
+      {
+        "name": "Casma",
+        "districts": [
+          "Buena Vista Alta",
+          "Casma",
+          "Comandante Noel",
+          "Yautan"
+        ]
+      },
+      {
+        "name": "Corongo",
+        "districts": [
+          "Aco",
+          "Bambas",
+          "Corongo",
+          "Cusca",
+          "La Pampa",
+          "Yanac",
+          "Yupan"
+        ]
+      },
+      {
+        "name": "Huaraz",
+        "districts": [
+          "Cochabamba",
+          "Colcabamba",
+          "Huanchay",
+          "Huaraz",
+          "Independencia",
+          "Jangas",
+          "La Libertad",
+          "Olleros",
+          "Pampas Grande",
+          "Pariacoto",
+          "Pira",
+          "Tarica"
+        ]
+      },
+      {
+        "name": "Huari",
+        "districts": [
+          "Anra",
+          "Cajay",
+          "Chavin de Huantar",
+          "Huacachi",
+          "Huacchis",
+          "Huachis",
+          "Huantar",
+          "Huari",
+          "Masin",
+          "Paucas",
+          "Ponto",
+          "Rahuapampa",
+          "Rapayan",
+          "San Marcos",
+          "San Pedro de Chana",
+          "Uco"
+        ]
+      },
+      {
+        "name": "Huarmey",
+        "districts": [
+          "Cochapeti",
+          "Culebras",
+          "Huarmey",
+          "Huayan",
+          "Malvas"
+        ]
+      },
+      {
+        "name": "Huaylas",
+        "districts": [
+          "Caraz",
+          "Huallanca",
+          "Huata",
+          "Huaylas",
+          "Mato",
+          "Pamparomas",
+          "Pueblo Libre",
+          "Santa Cruz",
+          "Santo Toribio",
+          "Yuracmarca"
+        ]
+      },
+      {
+        "name": "Mariscal Luzuriaga",
+        "districts": [
+          "Casca",
+          "Eleazar Guzmán Barron",
+          "Fidel Olivas Escudero",
+          "Llama",
+          "Llumpa",
+          "Lucma",
+          "Musga",
+          "Piscobamba"
+        ]
+      },
+      {
+        "name": "Ocros",
+        "districts": [
+          "Acas",
+          "Cajamarquilla",
+          "Carhuapampa",
+          "Cochas",
+          "Congas",
+          "Llipa",
+          "Ocros",
+          "San Cristóbal de Rajan",
+          "San Pedro",
+          "Santiago de Chilcas"
+        ]
+      },
+      {
+        "name": "Pallasca",
+        "districts": [
+          "Bolognesi",
+          "Cabana",
+          "Conchucos",
+          "Huacaschuque",
+          "Huandoval",
+          "Lacabamba",
+          "Llapo",
+          "Pallasca",
+          "Pampas",
+          "Santa Rosa",
+          "Tauca"
+        ]
+      },
+      {
+        "name": "Pomabamba",
+        "districts": [
+          "Huayllan",
+          "Parobamba",
+          "Pomabamba",
+          "Quinuabamba"
+        ]
+      },
+      {
+        "name": "Recuay",
+        "districts": [
+          "Catac",
+          "Cotaparaco",
+          "Huayllapampa",
+          "Llacllin",
+          "Marca",
+          "Pampas Chico",
+          "Pararin",
+          "Recuay",
+          "Tapacocha",
+          "Ticapampa"
+        ]
+      },
+      {
+        "name": "Santa",
+        "districts": [
+          "Cáceres del Perú",
+          "Chimbote",
+          "Coishco",
+          "Macate",
+          "Moro",
+          "Nepeña",
+          "Nuevo Chimbote",
+          "Samanco",
+          "Santa"
+        ]
+      },
+      {
+        "name": "Sihuas",
+        "districts": [
+          "Acobamba",
+          "Alfonso Ugarte",
+          "Cashapampa",
+          "Chingalpo",
+          "Huayllabamba",
+          "Quiches",
+          "Ragash",
+          "San Juan",
+          "Sicsibamba",
+          "Sihuas"
+        ]
+      },
+      {
+        "name": "Yungay",
+        "districts": [
+          "Cascapara",
+          "Mancos",
+          "Matacoto",
+          "Quillo",
+          "Ranrahirca",
+          "Shupluy",
+          "Yanama",
+          "Yungay"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Apurímac",
+    "provinces": [
+      {
+        "name": "Abancay",
+        "districts": [
+          "Abancay",
+          "Chacoche",
+          "Circa",
+          "Curahuasi",
+          "Huanipaca",
+          "Lambrama",
+          "Pichirhua",
+          "San Pedro de Cachora",
+          "Tamburco"
+        ]
+      },
+      {
+        "name": "Andahuaylas",
+        "districts": [
+          "Andahuaylas",
+          "Andarapa",
+          "Chiara",
+          "Huancarama",
+          "Huancaray",
+          "Huayana",
+          "José María Arguedas",
+          "Kaquiabamba",
+          "Kishuara",
+          "Pacobamba",
+          "Pacucha",
+          "Pampachiri",
+          "Pomacocha",
+          "San Antonio de Cachi",
+          "San Jerónimo",
+          "San Miguel de Chaccrampa",
+          "Santa María de Chicmo",
+          "Talavera",
+          "Tumay Huaraca",
+          "Turpo"
+        ]
+      },
+      {
+        "name": "Antabamba",
+        "districts": [
+          "Antabamba",
+          "El Oro",
+          "Huaquirca",
+          "Juan Espinoza Medrano",
+          "Oropesa",
+          "Pachaconas",
+          "Sabaino"
+        ]
+      },
+      {
+        "name": "Aymaraes",
+        "districts": [
+          "Capaya",
+          "Caraybamba",
+          "Chalhuanca",
+          "Chapimarca",
+          "Colcabamba",
+          "Cotaruse",
+          "Ihuayllo",
+          "Justo Apu Sahuaraura",
+          "Lucre",
+          "Pocohuanca",
+          "San Juan de Chacña",
+          "Sañayca",
+          "Soraya",
+          "Tapairihua",
+          "Tintay",
+          "Toraya",
+          "Yanaca"
+        ]
+      },
+      {
+        "name": "Chincheros",
+        "districts": [
+          "Ahuayro",
+          "Anco Huallo",
+          "Chincheros",
+          "Cocharcas",
+          "El Porvenir",
+          "Huaccana",
+          "Los Chankas",
+          "Ocobamba",
+          "Ongoy",
+          "Ranracancha",
+          "Rocchacc",
+          "Uranmarca"
+        ]
+      },
+      {
+        "name": "Cotabambas",
+        "districts": [
+          "Challhuahuacho",
+          "Cotabambas",
+          "Coyllurqui",
+          "Haquira",
+          "Mara",
+          "Tambobamba"
+        ]
+      },
+      {
+        "name": "Grau",
+        "districts": [
+          "Chuquibambilla",
+          "Curasco",
+          "Curpahuasi",
+          "Gamarra",
+          "Huayllati",
+          "Mamara",
+          "Micaela Bastidas",
+          "Pataypampa",
+          "Progreso",
+          "San Antonio",
+          "Santa Rosa",
+          "Turpay",
+          "Vilcabamba",
+          "Virundo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Arequipa",
+    "provinces": [
+      {
+        "name": "Arequipa",
+        "districts": [
+          "Alto Selva Alegre",
+          "Arequipa",
+          "Cayma",
+          "Cerro Colorado",
+          "Characato",
+          "Chiguata",
+          "Jacobo Hunter",
+          "José Luis Bustamante Y Rivero",
+          "La Joya",
+          "Mariano Melgar",
+          "Miraflores",
+          "Mollebaya",
+          "Paucarpata",
+          "Pocsi",
+          "Polobaya",
+          "Quequeña",
+          "Sabandia",
+          "Sachaca",
+          "San Juan de Siguas",
+          "San Juan de Tarucani",
+          "Santa Isabel de Siguas",
+          "Santa Rita de Siguas",
+          "Socabaya",
+          "Tiabaya",
+          "Uchumayo",
+          "Vitor",
+          "Yanahuara",
+          "Yarabamba",
+          "Yura"
+        ]
+      },
+      {
+        "name": "Camaná",
+        "districts": [
+          "Camaná",
+          "José María Quimper",
+          "Mariano Nicolás Valcárcel",
+          "Mariscal Cáceres",
+          "Nicolás de Pierola",
+          "Ocoña",
+          "Quilca",
+          "Samuel Pastor"
+        ]
+      },
+      {
+        "name": "Caravelí",
+        "districts": [
+          "Acarí",
+          "Atico",
+          "Atiquipa",
+          "Bella Unión",
+          "Cahuacho",
+          "Caravelí",
+          "Chala",
+          "Chaparra",
+          "Huanuhuanu",
+          "Jaqui",
+          "Lomas",
+          "Quicacha",
+          "Yauca"
+        ]
+      },
+      {
+        "name": "Castilla",
+        "districts": [
+          "Andagua",
+          "Aplao",
+          "Ayo",
+          "Chachas",
+          "Chilcaymarca",
+          "Choco",
+          "Huancarqui",
+          "Machaguay",
+          "Orcopampa",
+          "Pampacolca",
+          "Tipan",
+          "Uñon",
+          "Uraca",
+          "Viraco"
+        ]
+      },
+      {
+        "name": "Caylloma",
+        "districts": [
+          "Achoma",
+          "Cabanaconde",
+          "Callalli",
+          "Caylloma",
+          "Chivay",
+          "Coporaque",
+          "Huambo",
+          "Huanca",
+          "Ichupampa",
+          "Lari",
+          "Lluta",
+          "Maca",
+          "Madrigal",
+          "Majes",
+          "San Antonio de Chuca",
+          "Sibayo",
+          "Tapay",
+          "Tisco",
+          "Tuti",
+          "Yanque"
+        ]
+      },
+      {
+        "name": "Condesuyos",
+        "districts": [
+          "Andaray",
+          "Cayarani",
+          "Chichas",
+          "Chuquibamba",
+          "Iray",
+          "Río Grande",
+          "Salamanca",
+          "Yanaquihua"
+        ]
+      },
+      {
+        "name": "Islay",
+        "districts": [
+          "Cocachacra",
+          "Dean Valdivia",
+          "Islay",
+          "Mejia",
+          "Mollendo",
+          "Punta de Bombón"
+        ]
+      },
+      {
+        "name": "La Unión",
+        "districts": [
+          "Alca",
+          "Charcana",
+          "Cotahuasi",
+          "Huaynacotas",
+          "Pampamarca",
+          "Puyca",
+          "Quechualla",
+          "Sayla",
+          "Tauria",
+          "Tomepampa",
+          "Toro"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Ayacucho",
+    "provinces": [
+      {
+        "name": "Cangallo",
+        "districts": [
+          "Cangallo",
+          "Chuschi",
+          "Los Morochucos",
+          "María Parado de Bellido",
+          "Paras",
+          "Totos"
+        ]
+      },
+      {
+        "name": "Huamanga",
+        "districts": [
+          "Acocro",
+          "Acos Vinchos",
+          "Andrés Avelino Cáceres Dorregaray",
+          "Ayacucho",
+          "Carmen Alto",
+          "Chiara",
+          "Jesús Nazareno",
+          "Ocros",
+          "Pacaycasa",
+          "Quinua",
+          "San José de Ticllas",
+          "San Juan Bautista",
+          "Santiago de Pischa",
+          "Socos",
+          "Tambillo",
+          "Vinchos"
+        ]
+      },
+      {
+        "name": "Huanca Sancos",
+        "districts": [
+          "Carapo",
+          "Sacsamarca",
+          "Sancos",
+          "Santiago de Lucanamarca"
+        ]
+      },
+      {
+        "name": "Huanta",
+        "districts": [
+          "Ayahuanco",
+          "Canayre",
+          "Chaca",
+          "Huamanguilla",
+          "Huanta",
+          "Iguain",
+          "Llochegua",
+          "Luricocha",
+          "Pucacolpa",
+          "Putis",
+          "Santillana",
+          "Sivia",
+          "Uchuraccay"
+        ]
+      },
+      {
+        "name": "La Mar",
+        "districts": [
+          "Anchihuay",
+          "Anco",
+          "Ayna",
+          "Chilcas",
+          "Chungui",
+          "Luis Carranza",
+          "Ninabamba",
+          "Oronccoy",
+          "Patibamba",
+          "Rio Magdalena",
+          "Samugari",
+          "San Miguel",
+          "Santa Rosa",
+          "Tambo",
+          "Unión Progreso"
+        ]
+      },
+      {
+        "name": "Lucanas",
+        "districts": [
+          "Aucara",
+          "Cabana",
+          "Carmen Salcedo",
+          "Chaviña",
+          "Chipao",
+          "Huac-Huas",
+          "Laramate",
+          "Leoncio Prado",
+          "Llauta",
+          "Lucanas",
+          "Ocaña",
+          "Otoca",
+          "Puquio",
+          "Saisa",
+          "San Cristóbal",
+          "San Juan",
+          "San Pedro",
+          "San Pedro de Palco",
+          "Sancos",
+          "Santa Ana de Huaycahuacho",
+          "Santa Lucia"
+        ]
+      },
+      {
+        "name": "Parinacochas",
+        "districts": [
+          "Chumpi",
+          "Coracora",
+          "Coronel Castañeda",
+          "Pacapausa",
+          "Pullo",
+          "Puyusca",
+          "San Francisco de Rivacayco",
+          "Upahuacho"
+        ]
+      },
+      {
+        "name": "Páucar del Sara Sara",
+        "districts": [
+          "Colta",
+          "Corculla",
+          "Lampa",
+          "Marcabamba",
+          "Oyolo",
+          "Pararca",
+          "Pausa",
+          "San Javier de Alpabamba",
+          "San José de Ushua",
+          "Sara Sara"
+        ]
+      },
+      {
+        "name": "Sucre",
+        "districts": [
+          "Belén",
+          "Chalcos",
+          "Chilcayoc",
+          "Huacaña",
+          "Morcolla",
+          "Paico",
+          "Querobamba",
+          "San Pedro de Larcay",
+          "San Salvador de Quije",
+          "Santiago de Paucaray",
+          "Soras"
+        ]
+      },
+      {
+        "name": "Víctor Fajardo",
+        "districts": [
+          "Alcamenca",
+          "Apongo",
+          "Asquipata",
+          "Canaria",
+          "Cayara",
+          "Colca",
+          "Hualla",
+          "Huamanquiquia",
+          "Huancapi",
+          "Huancaraylla",
+          "Sarhua",
+          "Vilcanchos"
+        ]
+      },
+      {
+        "name": "Vilcas Huamán",
+        "districts": [
+          "Accomarca",
+          "Carhuanca",
+          "Concepción",
+          "Huambalpa",
+          "Independencia",
+          "Saurama",
+          "Vilcas Huamán",
+          "Vischongo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Cajamarca",
+    "provinces": [
+      {
+        "name": "Cajabamba",
+        "districts": [
+          "Cachachi",
+          "Cajabamba",
+          "Condebamba",
+          "Sitacocha"
+        ]
+      },
+      {
+        "name": "Cajamarca",
+        "districts": [
+          "Asunción",
+          "Cajamarca",
+          "Chetilla",
+          "Cospan",
+          "Encañada",
+          "Jesús",
+          "Llacanora",
+          "Los Baños del Inca",
+          "Magdalena",
+          "Matara",
+          "Namora",
+          "San Juan"
+        ]
+      },
+      {
+        "name": "Celendín",
+        "districts": [
+          "Celendín",
+          "Chumuch",
+          "Cortegana",
+          "Huasmin",
+          "Jorge Chávez",
+          "José Gálvez",
+          "La Libertad de Pallan",
+          "Miguel Iglesias",
+          "Oxamarca",
+          "Sorochuco",
+          "Sucre",
+          "Utco"
+        ]
+      },
+      {
+        "name": "Chota",
+        "districts": [
+          "Anguia",
+          "Chadin",
+          "Chalamarca",
+          "Chiguirip",
+          "Chimban",
+          "Choropampa",
+          "Chota",
+          "Cochabamba",
+          "Conchan",
+          "Huambos",
+          "Lajas",
+          "Llama",
+          "Miracosta",
+          "Paccha",
+          "Pion",
+          "Querocoto",
+          "San Juan de Licupis",
+          "Tacabamba",
+          "Tocmoche"
+        ]
+      },
+      {
+        "name": "Contumazá",
+        "districts": [
+          "Chilete",
+          "Contumaza",
+          "Cupisnique",
+          "Guzmango",
+          "San Benito",
+          "Santa Cruz de Toledo",
+          "Tantarica",
+          "Yonan"
+        ]
+      },
+      {
+        "name": "Cutervo",
+        "districts": [
+          "Callayuc",
+          "Choros",
+          "Cujillo",
+          "Cutervo",
+          "La Ramada",
+          "Pimpingos",
+          "Querocotillo",
+          "San Andrés de Cutervo",
+          "San Juan de Cutervo",
+          "San Luis de Lucma",
+          "Santa Cruz",
+          "Santo Domingo de la Capilla",
+          "Santo Tomas",
+          "Socota",
+          "Toribio Casanova"
+        ]
+      },
+      {
+        "name": "Hualgayoc",
+        "districts": [
+          "Bambamarca",
+          "Chugur",
+          "Hualgayoc"
+        ]
+      },
+      {
+        "name": "Jaén",
+        "districts": [
+          "Bellavista",
+          "Chontali",
+          "Colasay",
+          "Huabal",
+          "Jaén",
+          "Las Pirias",
+          "Pomahuaca",
+          "Pucara",
+          "Sallique",
+          "San Felipe",
+          "San José del Alto",
+          "Santa Rosa"
+        ]
+      },
+      {
+        "name": "San Ignacio",
+        "districts": [
+          "Chirinos",
+          "Huarango",
+          "La Coipa",
+          "Namballe",
+          "San Ignacio",
+          "San José de Lourdes",
+          "Tabaconas"
+        ]
+      },
+      {
+        "name": "San Marcos",
+        "districts": [
+          "Chancay",
+          "Eduardo Villanueva",
+          "Gregorio Pita",
+          "Ichocan",
+          "José Manuel Quiroz",
+          "José Sabogal",
+          "Pedro Gálvez"
+        ]
+      },
+      {
+        "name": "San Miguel",
+        "districts": [
+          "Bolívar",
+          "Calquis",
+          "Catilluc",
+          "El Prado",
+          "La Florida",
+          "Llapa",
+          "Nanchoc",
+          "Niepos",
+          "San Gregorio",
+          "San Miguel",
+          "San Silvestre de Cochan",
+          "Tongod",
+          "Unión Agua Blanca"
+        ]
+      },
+      {
+        "name": "San Pablo",
+        "districts": [
+          "San Bernardino",
+          "San Luis",
+          "San Pablo",
+          "Tumbaden"
+        ]
+      },
+      {
+        "name": "Santa Cruz",
+        "districts": [
+          "Andabamba",
+          "Catache",
+          "Chancaybaños",
+          "La Esperanza",
+          "Ninabamba",
+          "Pulan",
+          "Santa Cruz",
+          "Saucepampa",
+          "Sexi",
+          "Uticyacu",
+          "Yauyucan"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Callao",
+    "provinces": [
+      {
+        "name": "Prov. Const. del Callao",
+        "districts": [
+          "Bellavista",
+          "Callao",
+          "Carmen de la Legua Reynoso",
+          "La Perla",
+          "La Punta",
+          "Mi Perú",
+          "Ventanilla"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Cusco",
+    "provinces": [
+      {
+        "name": "Acomayo",
+        "districts": [
+          "Acomayo",
+          "Acopia",
+          "Acos",
+          "Mosoc Llacta",
+          "Pomacanchi",
+          "Rondocan",
+          "Sangarara"
+        ]
+      },
+      {
+        "name": "Anta",
+        "districts": [
+          "Ancahuasi",
+          "Anta",
+          "Cachimayo",
+          "Chinchaypujio",
+          "Huarocondo",
+          "Limatambo",
+          "Mollepata",
+          "Pucyura",
+          "Zurite"
+        ]
+      },
+      {
+        "name": "Calca",
+        "districts": [
+          "Calca",
+          "Coya",
+          "Lamay",
+          "Lares",
+          "Pisac",
+          "San Salvador",
+          "Taray",
+          "Yanatile"
+        ]
+      },
+      {
+        "name": "Canas",
+        "districts": [
+          "Checca",
+          "Kunturkanki",
+          "Langui",
+          "Layo",
+          "Pampamarca",
+          "Quehue",
+          "Tupac Amaru",
+          "Yanaoca"
+        ]
+      },
+      {
+        "name": "Canchis",
+        "districts": [
+          "Checacupe",
+          "Combapata",
+          "Marangani",
+          "Pitumarca",
+          "San Pablo",
+          "San Pedro",
+          "Sicuani",
+          "Tinta"
+        ]
+      },
+      {
+        "name": "Chumbivilcas",
+        "districts": [
+          "Capacmarca",
+          "Chamaca",
+          "Colquemarca",
+          "Livitaca",
+          "Llusco",
+          "Quiñota",
+          "Santo Tomas",
+          "Velille"
+        ]
+      },
+      {
+        "name": "Cusco",
+        "districts": [
+          "Ccorca",
+          "Cusco",
+          "Poroy",
+          "San Jerónimo",
+          "San Sebastian",
+          "Santiago",
+          "Saylla",
+          "Wanchaq"
+        ]
+      },
+      {
+        "name": "Espinar",
+        "districts": [
+          "Alto Pichigua",
+          "Condoroma",
+          "Coporaque",
+          "Espinar",
+          "Ocoruro",
+          "Pallpata",
+          "Pichigua",
+          "Suyckutambo"
+        ]
+      },
+      {
+        "name": "La Convención",
+        "districts": [
+          "Cielo Punco",
+          "Echarate",
+          "Huayopata",
+          "Inkawasi",
+          "Kimbiri",
+          "Kumpirushiato",
+          "Manitea",
+          "Maranura",
+          "Megantoni",
+          "Ocobamba",
+          "Pichari",
+          "Quellouno",
+          "Santa Ana",
+          "Santa Teresa",
+          "Unión Ashaninka",
+          "Vilcabamba",
+          "Villa Kintiarina",
+          "Villa Virgen"
+        ]
+      },
+      {
+        "name": "Paruro",
+        "districts": [
+          "Accha",
+          "Ccapi",
+          "Colcha",
+          "Huanoquite",
+          "Omacha",
+          "Paccaritambo",
+          "Paruro",
+          "Pillpinto",
+          "Yaurisque"
+        ]
+      },
+      {
+        "name": "Paucartambo",
+        "districts": [
+          "Caicay",
+          "Challabamba",
+          "Colquepata",
+          "Huancarani",
+          "Kosñipata",
+          "Paucartambo"
+        ]
+      },
+      {
+        "name": "Quispicanchi",
+        "districts": [
+          "Andahuaylillas",
+          "Camanti",
+          "Ccarhuayo",
+          "Ccatca",
+          "Cusipata",
+          "Huaro",
+          "Lucre",
+          "Marcapata",
+          "Ocongate",
+          "Oropesa",
+          "Quiquijana",
+          "Urcos"
+        ]
+      },
+      {
+        "name": "Urubamba",
+        "districts": [
+          "Chinchero",
+          "Huayllabamba",
+          "Machupicchu",
+          "Maras",
+          "Ollantaytambo",
+          "Urubamba",
+          "Yucay"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Huancavelica",
+    "provinces": [
+      {
+        "name": "Acobamba",
+        "districts": [
+          "Acobamba",
+          "Andabamba",
+          "Anta",
+          "Caja",
+          "Marcas",
+          "Paucara",
+          "Pomacocha",
+          "Rosario"
+        ]
+      },
+      {
+        "name": "Angaraes",
+        "districts": [
+          "Anchonga",
+          "Callanmarca",
+          "Ccochaccasa",
+          "Chincho",
+          "Congalla",
+          "Huanca-Huanca",
+          "Huayllay Grande",
+          "Julcamarca",
+          "Lircay",
+          "San Antonio de Antaparco",
+          "Santo Tomas de Pata",
+          "Secclla"
+        ]
+      },
+      {
+        "name": "Castrovirreyna",
+        "districts": [
+          "Arma",
+          "Aurahua",
+          "Capillas",
+          "Castrovirreyna",
+          "Chupamarca",
+          "Cocas",
+          "Huachos",
+          "Huamatambo",
+          "Mollepampa",
+          "San Juan",
+          "Santa Ana",
+          "Tantara",
+          "Ticrapo"
+        ]
+      },
+      {
+        "name": "Churcampa",
+        "districts": [
+          "Anco",
+          "Chinchihuasi",
+          "Churcampa",
+          "Cosme",
+          "El Carmen",
+          "La Merced",
+          "Locroja",
+          "Pachamarca",
+          "Paucarbamba",
+          "San Miguel de Mayocc",
+          "San Pedro de Coris"
+        ]
+      },
+      {
+        "name": "Huancavelica",
+        "districts": [
+          "Acobambilla",
+          "Acoria",
+          "Ascensión",
+          "Conayca",
+          "Cuenca",
+          "Huachocolpa",
+          "Huancavelica",
+          "Huando",
+          "Huayllahuara",
+          "Izcuchaca",
+          "Laria",
+          "Manta",
+          "Mariscal Cáceres",
+          "Moya",
+          "Nuevo Occoro",
+          "Palca",
+          "Pilchaca",
+          "Vilca",
+          "Yauli"
+        ]
+      },
+      {
+        "name": "Huaytará",
+        "districts": [
+          "Ayavi",
+          "Córdova",
+          "Huayacundo Arma",
+          "Huaytara",
+          "Laramarca",
+          "Ocoyo",
+          "Pilpichaca",
+          "Querco",
+          "Quito-Arma",
+          "San Antonio de Cusicancha",
+          "San Francisco de Sangayaico",
+          "San Isidro",
+          "Santiago de Chocorvos",
+          "Santiago de Quirahuara",
+          "Santo Domingo de Capillas",
+          "Tambo"
+        ]
+      },
+      {
+        "name": "Tayacaja",
+        "districts": [
+          "Acostambo",
+          "Acraquia",
+          "Ahuaycha",
+          "Andaymarca",
+          "Cochabamba",
+          "Colcabamba",
+          "Daniel Hernández",
+          "Huachocolpa",
+          "Huaribamba",
+          "Lambras",
+          "Ñahuimpuquio",
+          "Pampas",
+          "Pazos",
+          "Pichos",
+          "Quichuas",
+          "Quishuar",
+          "Roble",
+          "Salcabamba",
+          "Salcahuasi",
+          "San Marcos de Rocchac",
+          "Santiago de Tucuma",
+          "Surcubamba",
+          "Tintay Puncu"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Huánuco",
+    "provinces": [
+      {
+        "name": "Ambo",
+        "districts": [
+          "Ambo",
+          "Cayna",
+          "Colpas",
+          "Conchamarca",
+          "Huacar",
+          "San Francisco",
+          "San Rafael",
+          "Tomay Kichwa"
+        ]
+      },
+      {
+        "name": "Dos de Mayo",
+        "districts": [
+          "Chuquis",
+          "La Unión",
+          "Marías",
+          "Pachas",
+          "Quivilla",
+          "Ripan",
+          "Shunqui",
+          "Sillapata",
+          "Yanas"
+        ]
+      },
+      {
+        "name": "Huacaybamba",
+        "districts": [
+          "Canchabamba",
+          "Cochabamba",
+          "Huacaybamba",
+          "Pinra"
+        ]
+      },
+      {
+        "name": "Huamalíes",
+        "districts": [
+          "Arancay",
+          "Chavín de Pariarca",
+          "Jacas Grande",
+          "Jircan",
+          "Llata",
+          "Miraflores",
+          "Monzón",
+          "Punchao",
+          "Puños",
+          "Singa",
+          "Tantamayo"
+        ]
+      },
+      {
+        "name": "Huánuco",
+        "districts": [
+          "Amarilis",
+          "Chinchao",
+          "Churubamba",
+          "Huánuco",
+          "Margos",
+          "Pillcomarca",
+          "Quisqui (Kichki)",
+          "San Francisco de Cayran",
+          "San Pablo de Pillao",
+          "San Pedro de Chaulan",
+          "Santa María del Valle",
+          "Yacus",
+          "Yarumayo"
+        ]
+      },
+      {
+        "name": "Lauricocha",
+        "districts": [
+          "Baños",
+          "Jesús",
+          "Jivia",
+          "Queropalca",
+          "Rondos",
+          "San Francisco de Asís",
+          "San Miguel de Cauri"
+        ]
+      },
+      {
+        "name": "Leoncio Prado",
+        "districts": [
+          "Castillo Grande",
+          "Daniel Alomía Robles",
+          "Hermílio Valdizan",
+          "José Crespo y Castillo",
+          "Luyando",
+          "Mariano Damaso Beraun",
+          "Pucayacu",
+          "Pueblo Nuevo",
+          "Rupa-Rupa",
+          "Santo Domingo de Anda"
+        ]
+      },
+      {
+        "name": "Marañón",
+        "districts": [
+          "Cholon",
+          "Huacrachuco",
+          "La Morada",
+          "San Buenaventura",
+          "Santa Rosa de Alto Yanajanca"
+        ]
+      },
+      {
+        "name": "Pachitea",
+        "districts": [
+          "Chaglla",
+          "Molino",
+          "Panao",
+          "Umari"
+        ]
+      },
+      {
+        "name": "Puerto Inca",
+        "districts": [
+          "Codo del Pozuzo",
+          "Honoria",
+          "Puerto Inca",
+          "Tournavista",
+          "Yuyapichis"
+        ]
+      },
+      {
+        "name": "Yarowilca",
+        "districts": [
+          "Aparicio Pomares",
+          "Cahuac",
+          "Chacabamba",
+          "Chavinillo",
+          "Choras",
+          "Jacas Chico",
+          "Obas",
+          "Pampamarca"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Ica",
+    "provinces": [
+      {
+        "name": "Chincha",
+        "districts": [
+          "Alto Laran",
+          "Chavin",
+          "Chincha Alta",
+          "Chincha Baja",
+          "El Carmen",
+          "Grocio Prado",
+          "Pueblo Nuevo",
+          "San Juan de Yanac",
+          "San Pedro de Huacarpana",
+          "Sunampe",
+          "Tambo de Mora"
+        ]
+      },
+      {
+        "name": "Ica",
+        "districts": [
+          "Ica",
+          "La Tinguiña",
+          "Los Aquijes",
+          "Ocucaje",
+          "Pachacutec",
+          "Parcona",
+          "Pueblo Nuevo",
+          "Salas",
+          "San José de Los Molinos",
+          "San Juan Bautista",
+          "Santiago",
+          "Subtanjalla",
+          "Tate",
+          "Yauca del Rosario"
+        ]
+      },
+      {
+        "name": "Nasca",
+        "districts": [
+          "Changuillo",
+          "El Ingenio",
+          "Marcona",
+          "Nasca",
+          "Vista Alegre"
+        ]
+      },
+      {
+        "name": "Palpa",
+        "districts": [
+          "Llipata",
+          "Palpa",
+          "Río Grande",
+          "Santa Cruz",
+          "Tibillo"
+        ]
+      },
+      {
+        "name": "Pisco",
+        "districts": [
+          "Huancano",
+          "Humay",
+          "Independencia",
+          "Paracas",
+          "Pisco",
+          "San Andrés",
+          "San Clemente",
+          "Tupac Amaru Inca"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Junín",
+    "provinces": [
+      {
+        "name": "Chanchamayo",
+        "districts": [
+          "Chanchamayo",
+          "Perene",
+          "Pichanaqui",
+          "San Luis de Shuaro",
+          "San Ramón",
+          "Sangani",
+          "Vitoc"
+        ]
+      },
+      {
+        "name": "Chupaca",
+        "districts": [
+          "Ahuac",
+          "Chongos Bajo",
+          "Chupaca",
+          "Huachac",
+          "Huamancaca Chico",
+          "San Juan de Iscos",
+          "San Juan de Jarpa",
+          "Tres de Diciembre",
+          "Yanacancha"
+        ]
+      },
+      {
+        "name": "Concepción",
+        "districts": [
+          "Aco",
+          "Andamarca",
+          "Chambara",
+          "Cochas",
+          "Comas",
+          "Concepción",
+          "Heroínas Toledo",
+          "Manzanares",
+          "Mariscal Castilla",
+          "Matahuasi",
+          "Mito",
+          "Nueve de Julio",
+          "Orcotuna",
+          "San José de Quero",
+          "Santa Rosa de Ocopa"
+        ]
+      },
+      {
+        "name": "Huancayo",
+        "districts": [
+          "Carhuacallanga",
+          "Chacapampa",
+          "Chicche",
+          "Chilca",
+          "Chongos Alto",
+          "Chupuro",
+          "Colca",
+          "Cullhuas",
+          "El Tambo",
+          "Huacrapuquio",
+          "Hualhuas",
+          "Huancan",
+          "Huancayo",
+          "Huasicancha",
+          "Huayucachi",
+          "Ingenio",
+          "Pariahuanca",
+          "Pilcomayo",
+          "Pucara",
+          "Quichuay",
+          "Quilcas",
+          "San Agustín",
+          "San Jerónimo de Tunan",
+          "Santo Domingo de Acobamba",
+          "Saño",
+          "Sapallanga",
+          "Sicaya",
+          "Viques"
+        ]
+      },
+      {
+        "name": "Jauja",
+        "districts": [
+          "Acolla",
+          "Apata",
+          "Ataura",
+          "Canchayllo",
+          "Curicaca",
+          "El Mantaro",
+          "Huamali",
+          "Huaripampa",
+          "Huertas",
+          "Janjaillo",
+          "Jauja",
+          "Julcán",
+          "Leonor Ordóñez",
+          "Llocllapampa",
+          "Marco",
+          "Masma",
+          "Masma Chicche",
+          "Molinos",
+          "Monobamba",
+          "Muqui",
+          "Muquiyauyo",
+          "Paca",
+          "Paccha",
+          "Pancan",
+          "Parco",
+          "Pomacancha",
+          "Ricran",
+          "San Lorenzo",
+          "San Pedro de Chunan",
+          "Sausa",
+          "Sincos",
+          "Tunan Marca",
+          "Yauli",
+          "Yauyos"
+        ]
+      },
+      {
+        "name": "Junín",
+        "districts": [
+          "Carhuamayo",
+          "Junin",
+          "Ondores",
+          "Ulcumayo"
+        ]
+      },
+      {
+        "name": "Satipo",
+        "districts": [
+          "Coviriali",
+          "Llaylla",
+          "Mazamari",
+          "Pampa Hermosa",
+          "Pangoa",
+          "Río Negro",
+          "Río Tambo",
+          "Satipo",
+          "Vizcatán del Ene"
+        ]
+      },
+      {
+        "name": "Tarma",
+        "districts": [
+          "Acobamba",
+          "Huaricolca",
+          "Huasahuasi",
+          "La Unión",
+          "Palca",
+          "Palcamayo",
+          "San Pedro de Cajas",
+          "Tapo",
+          "Tarma"
+        ]
+      },
+      {
+        "name": "Yauli",
+        "districts": [
+          "Chacapalpa",
+          "Huay-Huay",
+          "La Oroya",
+          "Marcapomacocha",
+          "Morococha",
+          "Paccha",
+          "Santa Bárbara de Carhuacayan",
+          "Santa Rosa de Sacco",
+          "Suitucancha",
+          "Yauli"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "La Libertad",
+    "provinces": [
+      {
+        "name": "Ascope",
+        "districts": [
+          "Ascope",
+          "Casa Grande",
+          "Chicama",
+          "Chocope",
+          "Magdalena de Cao",
+          "Paijan",
+          "Rázuri",
+          "Santiago de Cao"
+        ]
+      },
+      {
+        "name": "Bolívar",
+        "districts": [
+          "Bambamarca",
+          "Bolívar",
+          "Condormarca",
+          "Longotea",
+          "Uchumarca",
+          "Ucuncha"
+        ]
+      },
+      {
+        "name": "Chepén",
+        "districts": [
+          "Chepen",
+          "Pacanga",
+          "Pueblo Nuevo"
+        ]
+      },
+      {
+        "name": "Gran Chimú",
+        "districts": [
+          "Cascas",
+          "Lucma",
+          "Marmot",
+          "Sayapullo"
+        ]
+      },
+      {
+        "name": "Julcán",
+        "districts": [
+          "Calamarca",
+          "Carabamba",
+          "Huaso",
+          "Julcan"
+        ]
+      },
+      {
+        "name": "Otuzco",
+        "districts": [
+          "Agallpampa",
+          "Charat",
+          "Huaranchal",
+          "La Cuesta",
+          "Mache",
+          "Otuzco",
+          "Paranday",
+          "Salpo",
+          "Sinsicap",
+          "Usquil"
+        ]
+      },
+      {
+        "name": "Pacasmayo",
+        "districts": [
+          "Guadalupe",
+          "Jequetepeque",
+          "Pacasmayo",
+          "San José",
+          "San Pedro de Lloc"
+        ]
+      },
+      {
+        "name": "Pataz",
+        "districts": [
+          "Buldibuyo",
+          "Chillia",
+          "Huancaspata",
+          "Huaylillas",
+          "Huayo",
+          "Ongon",
+          "Parcoy",
+          "Pataz",
+          "Pias",
+          "Santiago de Challas",
+          "Taurija",
+          "Tayabamba",
+          "Urpay"
+        ]
+      },
+      {
+        "name": "Sánchez Carrión",
+        "districts": [
+          "Chugay",
+          "Cochorco",
+          "Curgos",
+          "Huamachuco",
+          "Marcabal",
+          "Sanagoran",
+          "Sarin",
+          "Sartimbamba"
+        ]
+      },
+      {
+        "name": "Santiago de Chuco",
+        "districts": [
+          "Angasmarca",
+          "Cachicadan",
+          "Mollebamba",
+          "Mollepata",
+          "Quiruvilca",
+          "Santa Cruz de Chuca",
+          "Santiago de Chuco",
+          "Sitabamba"
+        ]
+      },
+      {
+        "name": "Trujillo",
+        "districts": [
+          "Alto Trujillo",
+          "El Porvenir",
+          "Florencia de Mora",
+          "Huanchaco",
+          "La Esperanza",
+          "Laredo",
+          "Moche",
+          "Poroto",
+          "Salaverry",
+          "Simbal",
+          "Trujillo",
+          "Victor Larco Herrera"
+        ]
+      },
+      {
+        "name": "Virú",
+        "districts": [
+          "Chao",
+          "Guadalupito",
+          "Viru"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Lambayeque",
+    "provinces": [
+      {
+        "name": "Chiclayo",
+        "districts": [
+          "Cayalti",
+          "Chiclayo",
+          "Chongoyape",
+          "Eten",
+          "Eten Puerto",
+          "José Leonardo Ortiz",
+          "La Victoria",
+          "Lagunas",
+          "Monsefu",
+          "Nueva Arica",
+          "Oyotun",
+          "Patapo",
+          "Picsi",
+          "Pimentel",
+          "Pomalca",
+          "Pucala",
+          "Reque",
+          "Santa Rosa",
+          "Saña",
+          "Tuman"
+        ]
+      },
+      {
+        "name": "Ferreñafe",
+        "districts": [
+          "Cañaris",
+          "Ferreñafe",
+          "Incahuasi",
+          "Manuel Antonio Mesones Muro",
+          "Pitipo",
+          "Pueblo Nuevo"
+        ]
+      },
+      {
+        "name": "Lambayeque",
+        "districts": [
+          "Chochope",
+          "Illimo",
+          "Jayanca",
+          "Lambayeque",
+          "Mochumi",
+          "Morrope",
+          "Motupe",
+          "Olmos",
+          "Pacora",
+          "Salas",
+          "San José",
+          "Tucume"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Lima",
+    "provinces": [
+      {
+        "name": "Barranca",
+        "districts": [
+          "Barranca",
+          "Paramonga",
+          "Pativilca",
+          "Supe",
+          "Supe Puerto"
+        ]
+      },
+      {
+        "name": "Cajatambo",
+        "districts": [
+          "Cajatambo",
+          "Copa",
+          "Gorgor",
+          "Huancapon",
+          "Manas"
+        ]
+      },
+      {
+        "name": "Canta",
+        "districts": [
+          "Arahuay",
+          "Canta",
+          "Huamantanga",
+          "Huaros",
+          "Lachaqui",
+          "San Buenaventura",
+          "Santa Rosa de Quives"
+        ]
+      },
+      {
+        "name": "Cañete",
+        "districts": [
+          "Asia",
+          "Calango",
+          "Cerro Azul",
+          "Chilca",
+          "Coayllo",
+          "Imperial",
+          "Lunahuana",
+          "Mala",
+          "Nuevo Imperial",
+          "Pacaran",
+          "Quilmana",
+          "San Antonio",
+          "San Luis",
+          "San Vicente de Cañete",
+          "Santa Cruz de Flores",
+          "Zúñiga"
+        ]
+      },
+      {
+        "name": "Huaral",
+        "districts": [
+          "Atavillos Alto",
+          "Atavillos Bajo",
+          "Aucallama",
+          "Chancay",
+          "Huaral",
+          "Ihuari",
+          "Lampian",
+          "Pacaraos",
+          "San Miguel de Acos",
+          "Santa Cruz de Andamarca",
+          "Sumbilca",
+          "Veintisiete de Noviembre"
+        ]
+      },
+      {
+        "name": "Huarochirí",
+        "districts": [
+          "Antioquia",
+          "Callahuanca",
+          "Carampoma",
+          "Chicla",
+          "Cuenca",
+          "Huachupampa",
+          "Huanza",
+          "Huarochiri",
+          "Lahuaytambo",
+          "Langa",
+          "Laraos",
+          "Mariatana",
+          "Matucana",
+          "Ricardo Palma",
+          "San Andrés de Tupicocha",
+          "San Antonio",
+          "San Bartolomé",
+          "San Damian",
+          "San Juan de Iris",
+          "San Juan de Tantaranche",
+          "San Lorenzo de Quinti",
+          "San Mateo",
+          "San Mateo de Otao",
+          "San Pedro de Casta",
+          "San Pedro de Huancayre",
+          "Sangallaya",
+          "Santa Cruz de Cocachacra",
+          "Santa Eulalia",
+          "Santiago de Anchucaya",
+          "Santiago de Tuna",
+          "Santo Domingo de Los Olleros",
+          "Surco"
+        ]
+      },
+      {
+        "name": "Huaura",
+        "districts": [
+          "Ambar",
+          "Caleta de Carquin",
+          "Checras",
+          "Huacho",
+          "Hualmay",
+          "Huaura",
+          "Leoncio Prado",
+          "Paccho",
+          "Santa Leonor",
+          "Santa María",
+          "Sayan",
+          "Vegueta"
+        ]
+      },
+      {
+        "name": "Lima",
+        "districts": [
+          "Ancón",
+          "Ate",
+          "Barranco",
+          "Breña",
+          "Carabayllo",
+          "Chaclacayo",
+          "Chorrillos",
+          "Cieneguilla",
+          "Comas",
+          "El Agustino",
+          "Independencia",
+          "Jesús María",
+          "La Molina",
+          "La Victoria",
+          "Lima",
+          "Lince",
+          "Los Olivos",
+          "Lurigancho",
+          "Lurin",
+          "Magdalena del Mar",
+          "Miraflores",
+          "Pachacamac",
+          "Pucusana",
+          "Pueblo Libre",
+          "Puente Piedra",
+          "Punta Hermosa",
+          "Punta Negra",
+          "Rímac",
+          "San Bartolo",
+          "San Borja",
+          "San Isidro",
+          "San Juan de Lurigancho",
+          "San Juan de Miraflores",
+          "San Luis",
+          "San Martín de Porres",
+          "San Miguel",
+          "Santa Anita",
+          "Santa María del Mar",
+          "Santa Rosa",
+          "Santiago de Surco",
+          "Surquillo",
+          "Villa El Salvador",
+          "Villa María del Triunfo"
+        ]
+      },
+      {
+        "name": "Oyón",
+        "districts": [
+          "Andajes",
+          "Caujul",
+          "Cochamarca",
+          "Navan",
+          "Oyon",
+          "Pachangara"
+        ]
+      },
+      {
+        "name": "Yauyos",
+        "districts": [
+          "Alis",
+          "Allauca",
+          "Ayaviri",
+          "Azángaro",
+          "Cacra",
+          "Carania",
+          "Catahuasi",
+          "Chocos",
+          "Cochas",
+          "Colonia",
+          "Hongos",
+          "Huampara",
+          "Huancaya",
+          "Huangascar",
+          "Huantan",
+          "Huañec",
+          "Laraos",
+          "Lincha",
+          "Madean",
+          "Miraflores",
+          "Omas",
+          "Putinza",
+          "Quinches",
+          "Quinocay",
+          "San Joaquín",
+          "San Pedro de Pilas",
+          "Tanta",
+          "Tauripampa",
+          "Tomas",
+          "Tupe",
+          "Viñac",
+          "Vitis",
+          "Yauyos"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Loreto",
+    "provinces": [
+      {
+        "name": "Alto Amazonas",
+        "districts": [
+          "Balsapuerto",
+          "Jeberos",
+          "Lagunas",
+          "Santa Cruz",
+          "Teniente Cesar López Rojas",
+          "Yurimaguas"
+        ]
+      },
+      {
+        "name": "Datem del Marañón",
+        "districts": [
+          "Andoas",
+          "Barranca",
+          "Cahuapanas",
+          "Manseriche",
+          "Morona",
+          "Pastaza"
+        ]
+      },
+      {
+        "name": "Loreto",
+        "districts": [
+          "Nauta",
+          "Parinari",
+          "Tigre",
+          "Trompeteros",
+          "Urarinas"
+        ]
+      },
+      {
+        "name": "Mariscal Ramón Castilla",
+        "districts": [
+          "Pebas",
+          "Ramón Castilla",
+          "San Pablo",
+          "Santa Rosa de Loreto",
+          "Yavari"
+        ]
+      },
+      {
+        "name": "Maynas",
+        "districts": [
+          "Alto Nanay",
+          "Belén",
+          "Fernando Lores",
+          "Indiana",
+          "Iquitos",
+          "Las Amazonas",
+          "Mazan",
+          "Napo",
+          "Punchana",
+          "San Juan Bautista",
+          "Torres Causana"
+        ]
+      },
+      {
+        "name": "Putumayo",
+        "districts": [
+          "Putumayo",
+          "Rosa Panduro",
+          "Teniente Manuel Clavero",
+          "Yaguas"
+        ]
+      },
+      {
+        "name": "Requena",
+        "districts": [
+          "Alto Tapiche",
+          "Capelo",
+          "Emilio San Martín",
+          "Jenaro Herrera",
+          "Maquia",
+          "Puinahua",
+          "Requena",
+          "Saquena",
+          "Soplin",
+          "Tapiche",
+          "Yaquerana"
+        ]
+      },
+      {
+        "name": "Ucayali",
+        "districts": [
+          "Contamana",
+          "Inahuaya",
+          "Padre Márquez",
+          "Pampa Hermosa",
+          "Sarayacu",
+          "Vargas Guerra"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Madre de Dios",
+    "provinces": [
+      {
+        "name": "Manu",
+        "districts": [
+          "Fitzcarrald",
+          "Huepetuhe",
+          "Madre de Dios",
+          "Manu"
+        ]
+      },
+      {
+        "name": "Tahuamanu",
+        "districts": [
+          "Iberia",
+          "Iñapari",
+          "Tahuamanu"
+        ]
+      },
+      {
+        "name": "Tambopata",
+        "districts": [
+          "Inambari",
+          "Laberinto",
+          "Las Piedras",
+          "Tambopata"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Moquegua",
+    "provinces": [
+      {
+        "name": "General Sánchez Cerro",
+        "districts": [
+          "Chojata",
+          "Coalaque",
+          "Ichuña",
+          "La Capilla",
+          "Lloque",
+          "Matalaque",
+          "Omate",
+          "Puquina",
+          "Quinistaquillas",
+          "Ubinas",
+          "Yunga"
+        ]
+      },
+      {
+        "name": "Ilo",
+        "districts": [
+          "El Algarrobal",
+          "Ilo",
+          "Pacocha"
+        ]
+      },
+      {
+        "name": "Mariscal Nieto",
+        "districts": [
+          "Carumas",
+          "Cuchumbaya",
+          "Moquegua",
+          "Samegua",
+          "San Antonio",
+          "San Cristóbal",
+          "Torata"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Pasco",
+    "provinces": [
+      {
+        "name": "Daniel Alcides Carrión",
+        "districts": [
+          "Chacayan",
+          "Goyllarisquizga",
+          "Paucar",
+          "San Pedro de Pillao",
+          "Santa Ana de Tusi",
+          "Tapuc",
+          "Vilcabamba",
+          "Yanahuanca"
+        ]
+      },
+      {
+        "name": "Oxapampa",
+        "districts": [
+          "Chontabamba",
+          "Constitución",
+          "Huancabamba",
+          "Oxapampa",
+          "Palcazu",
+          "Pozuzo",
+          "Puerto Bermúdez",
+          "Villa Rica"
+        ]
+      },
+      {
+        "name": "Pasco",
+        "districts": [
+          "Chaupimarca",
+          "Huachon",
+          "Huariaca",
+          "Huayllay",
+          "Ninacaca",
+          "Pallanchacra",
+          "Paucartambo",
+          "San Francisco de Asís de Yarusyacan",
+          "Simon Bolívar",
+          "Ticlacayan",
+          "Tinyahuarco",
+          "Vicco",
+          "Yanacancha"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Piura",
+    "provinces": [
+      {
+        "name": "Ayabaca",
+        "districts": [
+          "Ayabaca",
+          "Frias",
+          "Jilili",
+          "Lagunas",
+          "Montero",
+          "Pacaipampa",
+          "Paimas",
+          "Sapillica",
+          "Sicchez",
+          "Suyo"
+        ]
+      },
+      {
+        "name": "Huancabamba",
+        "districts": [
+          "Canchaque",
+          "El Carmen de la Frontera",
+          "Huancabamba",
+          "Huarmaca",
+          "Lalaquiz",
+          "San Miguel de El Faique",
+          "Sondor",
+          "Sondorillo"
+        ]
+      },
+      {
+        "name": "Morropón",
+        "districts": [
+          "Buenos Aires",
+          "Chalaco",
+          "Chulucanas",
+          "La Matanza",
+          "Morropon",
+          "Salitral",
+          "San Juan de Bigote",
+          "Santa Catalina de Mossa",
+          "Santo Domingo",
+          "Yamango"
+        ]
+      },
+      {
+        "name": "Paita",
+        "districts": [
+          "Amotape",
+          "Arenal",
+          "Colan",
+          "La Huaca",
+          "Paita",
+          "Tamarindo",
+          "Vichayal"
+        ]
+      },
+      {
+        "name": "Piura",
+        "districts": [
+          "Castilla",
+          "Catacaos",
+          "Cura Mori",
+          "El Tallan",
+          "La Arena",
+          "La Unión",
+          "Las Lomas",
+          "Piura",
+          "Tambo Grande",
+          "Veintiseis de Octubre"
+        ]
+      },
+      {
+        "name": "Sechura",
+        "districts": [
+          "Bellavista de la Unión",
+          "Bernal",
+          "Cristo Nos Valga",
+          "Rinconada Llicuar",
+          "Sechura",
+          "Vice"
+        ]
+      },
+      {
+        "name": "Sullana",
+        "districts": [
+          "Bellavista",
+          "Ignacio Escudero",
+          "Lancones",
+          "Marcavelica",
+          "Miguel Checa",
+          "Querecotillo",
+          "Salitral",
+          "Sullana"
+        ]
+      },
+      {
+        "name": "Talara",
+        "districts": [
+          "El Alto",
+          "La Brea",
+          "Lobitos",
+          "Los Organos",
+          "Mancora",
+          "Pariñas"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Puno",
+    "provinces": [
+      {
+        "name": "Azángaro",
+        "districts": [
+          "Achaya",
+          "Arapa",
+          "Asillo",
+          "Azángaro",
+          "Caminaca",
+          "Chupa",
+          "José Domingo Choquehuanca",
+          "Muñani",
+          "Potoni",
+          "Saman",
+          "San Anton",
+          "San José",
+          "San Juan de Salinas",
+          "Santiago de Pupuja",
+          "Tirapata"
+        ]
+      },
+      {
+        "name": "Carabaya",
+        "districts": [
+          "Ajoyani",
+          "Ayapata",
+          "Coasa",
+          "Corani",
+          "Crucero",
+          "Ituata",
+          "Macusani",
+          "Ollachea",
+          "San Gaban",
+          "Usicayos"
+        ]
+      },
+      {
+        "name": "Chucuito",
+        "districts": [
+          "Desaguadero",
+          "Huacullani",
+          "Juli",
+          "Kelluyo",
+          "Pisacoma",
+          "Pomata",
+          "Zepita"
+        ]
+      },
+      {
+        "name": "El Collao",
+        "districts": [
+          "Capazo",
+          "Conduriri",
+          "Ilave",
+          "Pilcuyo",
+          "Santa Rosa"
+        ]
+      },
+      {
+        "name": "Huancané",
+        "districts": [
+          "Cojata",
+          "Huancane",
+          "Huatasani",
+          "Inchupalla",
+          "Pusi",
+          "Rosaspata",
+          "Taraco",
+          "Vilque Chico"
+        ]
+      },
+      {
+        "name": "Lampa",
+        "districts": [
+          "Cabanilla",
+          "Calapuja",
+          "Lampa",
+          "Nicasio",
+          "Ocuviri",
+          "Palca",
+          "Paratia",
+          "Pucara",
+          "Santa Lucia",
+          "Vilavila"
+        ]
+      },
+      {
+        "name": "Melgar",
+        "districts": [
+          "Antauta",
+          "Ayaviri",
+          "Cupi",
+          "Llalli",
+          "Macari",
+          "Nuñoa",
+          "Orurillo",
+          "Santa Rosa",
+          "Umachiri"
+        ]
+      },
+      {
+        "name": "Moho",
+        "districts": [
+          "Conima",
+          "Huayrapata",
+          "Moho",
+          "Tilali"
+        ]
+      },
+      {
+        "name": "Puno",
+        "districts": [
+          "Acora",
+          "Amantani",
+          "Atuncolla",
+          "Capachica",
+          "Chucuito",
+          "Coata",
+          "Huata",
+          "Mañazo",
+          "Paucarcolla",
+          "Pichacani",
+          "Plateria",
+          "Puno",
+          "San Antonio",
+          "Tiquillaca",
+          "Vilque"
+        ]
+      },
+      {
+        "name": "San Antonio de Putina",
+        "districts": [
+          "Ananea",
+          "Pedro Vilca Apaza",
+          "Putina",
+          "Quilcapuncu",
+          "Sina"
+        ]
+      },
+      {
+        "name": "San Román",
+        "districts": [
+          "Cabana",
+          "Cabanillas",
+          "Caracoto",
+          "Juliaca",
+          "San Miguel"
+        ]
+      },
+      {
+        "name": "Sandia",
+        "districts": [
+          "Alto Inambari",
+          "Cuyocuyo",
+          "Limbani",
+          "Patambuco",
+          "Phara",
+          "Quiaca",
+          "San Juan del Oro",
+          "San Pedro de Putina Punco",
+          "Sandia",
+          "Yanahuaya"
+        ]
+      },
+      {
+        "name": "Yunguyo",
+        "districts": [
+          "Anapia",
+          "Copani",
+          "Cuturapi",
+          "Ollaraya",
+          "Tinicachi",
+          "Unicachi",
+          "Yunguyo"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "San Martín",
+    "provinces": [
+      {
+        "name": "Bellavista",
+        "districts": [
+          "Alto Biavo",
+          "Bajo Biavo",
+          "Bellavista",
+          "Huallaga",
+          "San Pablo",
+          "San Rafael"
+        ]
+      },
+      {
+        "name": "El Dorado",
+        "districts": [
+          "Agua Blanca",
+          "San José de Sisa",
+          "San Martín",
+          "Santa Rosa",
+          "Shatoja"
+        ]
+      },
+      {
+        "name": "Huallaga",
+        "districts": [
+          "Alto Saposoa",
+          "El Eslabón",
+          "Piscoyacu",
+          "Sacanche",
+          "Saposoa",
+          "Tingo de Saposoa"
+        ]
+      },
+      {
+        "name": "Lamas",
+        "districts": [
+          "Alonso de Alvarado",
+          "Barranquita",
+          "Caynarachi",
+          "Cuñumbuqui",
+          "Lamas",
+          "Pinto Recodo",
+          "Rumisapa",
+          "San Roque de Cumbaza",
+          "Shanao",
+          "Tabalosos",
+          "Zapatero"
+        ]
+      },
+      {
+        "name": "Mariscal Cáceres",
+        "districts": [
+          "Campanilla",
+          "Huicungo",
+          "Juanjuí",
+          "Pachiza",
+          "Pajarillo"
+        ]
+      },
+      {
+        "name": "Moyobamba",
+        "districts": [
+          "Calzada",
+          "Habana",
+          "Jepelacio",
+          "Moyobamba",
+          "Soritor",
+          "Yantalo"
+        ]
+      },
+      {
+        "name": "Picota",
+        "districts": [
+          "Buenos Aires",
+          "Caspisapa",
+          "Picota",
+          "Pilluana",
+          "Pucacaca",
+          "San Cristóbal",
+          "San Hilarión",
+          "Shamboyacu",
+          "Tingo de Ponasa",
+          "Tres Unidos"
+        ]
+      },
+      {
+        "name": "Rioja",
+        "districts": [
+          "Awajun",
+          "Elías Soplin Vargas",
+          "Nueva Cajamarca",
+          "Pardo Miguel",
+          "Posic",
+          "Rioja",
+          "San Fernando",
+          "Yorongos",
+          "Yuracyacu"
+        ]
+      },
+      {
+        "name": "San Martín",
+        "districts": [
+          "Alberto Leveau",
+          "Cacatachi",
+          "Chazuta",
+          "Chipurana",
+          "El Porvenir",
+          "Huimbayoc",
+          "Juan Guerra",
+          "La Banda de Shilcayo",
+          "Morales",
+          "Papaplaya",
+          "San Antonio",
+          "Sauce",
+          "Shapaja",
+          "Tarapoto"
+        ]
+      },
+      {
+        "name": "Tocache",
+        "districts": [
+          "Nuevo Progreso",
+          "Polvora",
+          "Santa Lucia",
+          "Shunte",
+          "Tocache",
+          "Uchiza"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Tacna",
+    "provinces": [
+      {
+        "name": "Candarave",
+        "districts": [
+          "Cairani",
+          "Camilaca",
+          "Candarave",
+          "Curibaya",
+          "Huanuara",
+          "Quilahuani"
+        ]
+      },
+      {
+        "name": "Jorge Basadre",
+        "districts": [
+          "Ilabaya",
+          "Ite",
+          "Locumba"
+        ]
+      },
+      {
+        "name": "Tacna",
+        "districts": [
+          "Alto de la Alianza",
+          "Calana",
+          "Ciudad Nueva",
+          "Coronel Gregorio Albarracín Lanchipa",
+          "Inclan",
+          "La Yarada los Palos",
+          "Pachia",
+          "Palca",
+          "Pocollay",
+          "Sama",
+          "Tacna"
+        ]
+      },
+      {
+        "name": "Tarata",
+        "districts": [
+          "Estique",
+          "Estique-Pampa",
+          "Héroes Albarracín",
+          "Sitajara",
+          "Susapaya",
+          "Tarata",
+          "Tarucachi",
+          "Ticaco"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Tumbes",
+    "provinces": [
+      {
+        "name": "Contralmirante Villar",
+        "districts": [
+          "Canoas de Punta Sal",
+          "Casitas",
+          "Zorritos"
+        ]
+      },
+      {
+        "name": "Tumbes",
+        "districts": [
+          "Corrales",
+          "La Cruz",
+          "Pampas de Hospital",
+          "San Jacinto",
+          "San Juan de la Virgen",
+          "Tumbes"
+        ]
+      },
+      {
+        "name": "Zarumilla",
+        "districts": [
+          "Aguas Verdes",
+          "Matapalo",
+          "Papayal",
+          "Zarumilla"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Ucayali",
+    "provinces": [
+      {
+        "name": "Atalaya",
+        "districts": [
+          "Raymondi",
+          "Sepahua",
+          "Tahuania",
+          "Yurua"
+        ]
+      },
+      {
+        "name": "Coronel Portillo",
+        "districts": [
+          "Calleria",
+          "Campoverde",
+          "Iparia",
+          "Manantay",
+          "Masisea",
+          "Nueva Requena",
+          "Yarinacocha"
+        ]
+      },
+      {
+        "name": "Padre Abad",
+        "districts": [
+          "Alexander Von Humboldt",
+          "Boqueron",
+          "Curimana",
+          "Huipoca",
+          "Irazola",
+          "Neshuya",
+          "Padre Abad"
+        ]
+      },
+      {
+        "name": "Purús",
+        "districts": [
+          "Purus"
+        ]
+      }
+    ]
+  }
+]

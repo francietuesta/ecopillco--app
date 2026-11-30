@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, SectionTitle, Stat,
@@ -7,11 +7,14 @@ import {
 import { UI } from '@/constants/theme';
 import {
   createManagedUser, deleteManagedUser, fetchManagedUsers, MANAGED_ROLES, resetManagedUserPassword,
-  roleMeta, setManagedUserActive, setManagedUserRole, type ManagedRole, type ManagedUser,
+  roleMeta, setManagedUserActive, setManagedUserPermissions, setManagedUserRole,
+  type ManagedRole, type ManagedUser,
 } from '@/lib/admin-users';
+import { formatBirthDate, formatPhone } from '@/lib/citizen-data';
+import { PERMISSION_META, type Permission } from '@/lib/permissions';
 import { LOCAL_ADMIN_ID } from '@/lib/session';
 
-const FILTERS = ['Todos', 'Conductores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
+const FILTERS = ['Todos', 'Conductores', 'Supervisores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
 
 const EMPTY_DRAFT = { nombre: '', email: '', password: '', rol: 'conductor' as ManagedRole };
 
@@ -65,16 +68,18 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
   const total = users.length;
   const active = users.filter((user) => user.activo).length;
   const drivers = users.filter((user) => user.rol === 'conductor').length;
+  const supervisors = users.filter((user) => user.rol === 'supervisor').length;
   const admins = users.filter((user) => user.rol === 'administrativo').length;
 
   const query = search.trim().toLowerCase();
   const visible = users.filter((user) => {
     if (filter === 'Conductores' && user.rol !== 'conductor') return false;
+    if (filter === 'Supervisores' && user.rol !== 'supervisor') return false;
     if (filter === 'Administrativos' && user.rol !== 'administrativo') return false;
     if (filter === 'Ciudadanos' && user.rol !== 'ciudadano') return false;
     if (filter === 'Suspendidos' && user.activo) return false;
     if (!query) return true;
-    return [user.nombre, user.email, roleMeta(user.rol).label]
+    return [user.nombre, user.email, roleMeta(user.rol).label, user.dni || '', user.telefono || '']
       .some((value) => value.toLowerCase().includes(query));
   });
 
@@ -111,6 +116,27 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       onChanged?.();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudo cambiar el rol.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const togglePermission = async (user: ManagedUser, permission: Permission) => {
+    if (busy) return;
+    if (demoSession) { setError('La sesión de demostración local no puede cambiar permisos reales.'); return; }
+    if (user.rol === 'administrativo') { setError('El administrador siempre tiene acceso total.'); return; }
+    const current: Permission[] = user.permisos;
+    const next: Permission[] = current.includes(permission)
+      ? current.filter((item) => item !== permission)
+      : [...current, permission];
+    setBusy(user.id); setError(''); setNotice('');
+    try {
+      await setManagedUserPermissions(user.id, next);
+      setUsers((list) => list.map((item) => item.id === user.id ? { ...item, permisos: next } : item));
+      setNotice(`Permisos de ${user.nombre} actualizados.`);
+      onChanged?.();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudieron actualizar los permisos.');
     } finally {
       setBusy(null);
     }
@@ -183,6 +209,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       <Stat value={total} label="cuentas" icon="👥" />
       <Stat value={active} label="activas" icon="✅" />
       <Stat value={admins} label="administrativos" icon="🏛️" />
+      <Stat value={supervisors} label="supervisores" icon="📋" />
       <Stat value={drivers} label="conductores" icon="🚛" />
     </View>
 
@@ -241,6 +268,8 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       : visible.length ? visible.map((user) => {
         const meta = roleMeta(user.rol);
         const isSelf = user.id === currentUserId;
+        const location = [user.departamento, user.provincia, user.distrito].filter(Boolean).join(' / ');
+        const hasCitizenData = Boolean(user.dni || user.fechaNacimiento || user.telefono || location);
         return <Card key={user.id} style={styles.userCard}>
           <View style={styles.head}>
             <View style={styles.avatar}>
@@ -257,6 +286,16 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
             </View>
           </View>
 
+          {hasCitizenData ? <View style={styles.personal}>
+            <Text type="small" themeColor="textSecondary">Datos personales del ciudadano</Text>
+            <View style={styles.personalRow}>
+              {user.dni ? <Badge tone="gray">🪪 DNI {user.dni}</Badge> : null}
+              {user.fechaNacimiento ? <Badge tone="gray">🎂 {formatBirthDate(user.fechaNacimiento)}</Badge> : null}
+              {user.telefono ? <Badge tone="gray">📱 {formatPhone(user.telefono)}</Badge> : null}
+            </View>
+            {location ? <Text type="small" themeColor="textSecondary">🏠 {location}</Text> : null}
+          </View> : null}
+
           <View style={styles.roleBlock}>
             <Text type="small" themeColor="textSecondary">Rol asignado</Text>
             <Chips values={MANAGED_ROLES.map((role) => role.label)} value={meta.label}
@@ -266,6 +305,39 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
               }} />
             <Text type="small" themeColor="textSecondary">{meta.detail}</Text>
           </View>
+
+          {user.rol === 'supervisor' || user.rol === 'administrativo' ? <View style={styles.permissionBlock}>
+            <View style={styles.permissionHead}>
+              <Text type="smallBold">Permisos del panel</Text>
+              <Badge tone={user.rol === 'administrativo' ? 'green' : 'blue'}>
+                {user.rol === 'administrativo' ? 'Acceso total' : `${user.permisos.length} permiso(s)`}
+              </Badge>
+            </View>
+            <View style={styles.permissionGrid}>
+              {PERMISSION_META.map((permission) => {
+                const active = user.rol === 'administrativo' || user.permisos.includes(permission.id);
+                return <Pressable key={permission.id}
+                  accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+                  aria-checked={active} disabled={busy === user.id || user.rol === 'administrativo'}
+                  onPress={() => void togglePermission(user, permission.id)}
+                  style={({ pressed }) => [
+                    styles.permissionPill,
+                    active && styles.permissionPillOn,
+                    (busy === user.id || user.rol === 'administrativo') && { opacity: 0.65 },
+                    pressed && { opacity: 0.8 },
+                  ]}>
+                  <Text type="small" style={[styles.permissionText, active && styles.permissionTextOn]}>
+                    {active ? '✓ ' : ''}{permission.label}
+                  </Text>
+                </Pressable>;
+              })}
+            </View>
+            <Text type="small" themeColor="textSecondary">
+              {user.rol === 'administrativo'
+                ? 'El administrador conserva todos los permisos.'
+                : 'Activa solo los módulos que este supervisor puede usar. Los cambios se aplican en su próximo inicio de sesión.'}
+            </Text>
+          </View> : null}
 
           <View style={styles.actions}>
             <AppButton compact variant="secondary" icon="🔑" title="Restablecer contraseña"
@@ -320,11 +392,20 @@ const styles = StyleSheet.create({
   tools: { gap: 10 },
   searchWrap: { minWidth: 240 },
   roleBlock: { gap: 7 },
+  permissionBlock: { gap: 9, backgroundColor: UI.tint, borderWidth: 1, borderColor: UI.tintStrong, borderRadius: 14, padding: 12 },
+  permissionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  permissionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  permissionPill: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border },
+  permissionPillOn: { backgroundColor: UI.primary, borderColor: UI.primary },
+  permissionText: { color: UI.muted, fontSize: 11.5, lineHeight: 16, fontWeight: '700' },
+  permissionTextOn: { color: '#FFFFFF' },
 
   userCard: { gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  personal: { gap: 7, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 12 },
+  personalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   inline: { gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 14, padding: 12 },

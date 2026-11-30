@@ -4,11 +4,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
+import { SelectField } from '@/components/ui/select-field';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
+import { digitsOnly, maskBirthDate, parseBirthDate } from '@/lib/citizen-data';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, useSession } from '@/lib/session';
 import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
+import { DEFAULT_LOCATION, departmentOptions, districtOptions, provinceOptions } from '@/lib/ubigeo';
 
 type AuthMode = 'login' | 'register';
+
+/** Datos personales que se piden al ciudadano al crear su cuenta. */
+type CitizenDetails = {
+  dni: string;
+  fechaNacimiento: string;
+  telefono: string;
+  departamento: string;
+  provincia: string;
+  distrito: string;
+};
 
 function registrationError(error: { code?: string; status?: number; message?: string }): string {
   const detail = (error.message || '').replace(/\s+/g, ' ').trim().slice(0, 180);
@@ -65,6 +78,12 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [dni, setDni] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [phone, setPhone] = useState('');
+  const [department, setDepartment] = useState<string>(DEFAULT_LOCATION.departamento);
+  const [province, setProvince] = useState<string>(DEFAULT_LOCATION.provincia);
+  const [district, setDistrict] = useState<string>(DEFAULT_LOCATION.distrito);
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | null>(null);
@@ -73,11 +92,17 @@ export default function LoginScreen() {
   const registering = !isDesktop && mode === 'register';
   // Cuando la sesión administrativa está lista, abrir el panel.
   useEffect(() => {
-    if (isDesktop && profile?.role === 'administrativo') router.replace('/admin-dashboard');
+    if (isDesktop && (profile?.role === 'administrativo' || profile?.role === 'supervisor')) {
+      router.replace('/admin-dashboard');
+    }
   }, [isDesktop, profile, router]);
   const changeMode = (next: AuthMode) => {
     if (loading) return;
     setMode(next); setError(''); setSuccess(''); setPassword(''); setVisible(false); setPendingRole(null);
+    setDni(''); setBirthDate(''); setPhone('');
+    setDepartment(DEFAULT_LOCATION.departamento);
+    setProvince(DEFAULT_LOCATION.provincia);
+    setDistrict(DEFAULT_LOCATION.distrito);
     setStep('credentials'); setCode('');
   };
   const verify = async () => {
@@ -124,7 +149,25 @@ export default function LoginScreen() {
     }
 
     // Móvil: inicio de sesión y registro con Supabase.
-    if (registering && !name.trim()) { setError('Ingresa tu nombre completo para crear tu cuenta.'); return; }
+    let citizen: CitizenDetails | null = null;
+    if (registering) {
+      if (!name.trim()) { setError('Ingresa tu nombre completo para crear tu cuenta.'); return; }
+      const dniDigits = digitsOnly(dni, 8);
+      if (!/^\d{8}$/.test(dniDigits)) { setError('Ingresa tu DNI de 8 dígitos.'); return; }
+      const fechaNacimiento = parseBirthDate(birthDate);
+      if (!fechaNacimiento) { setError('Ingresa una fecha de nacimiento válida con el formato DD/MM/AAAA.'); return; }
+      const phoneDigits = digitsOnly(phone, 9);
+      if (!/^9\d{8}$/.test(phoneDigits)) { setError('Ingresa tu teléfono celular de 9 dígitos, empezando por 9.'); return; }
+      if (!department || !province || !district) { setError('Selecciona tu departamento, provincia y distrito.'); return; }
+      citizen = {
+        dni: dniDigits,
+        fechaNacimiento,
+        telefono: phoneDigits,
+        departamento: department,
+        provincia: province,
+        distrito: district,
+      };
+    }
     if (!email.trim() || !password.trim()) { setError(registering ? 'Completa tu correo y contraseña para registrarte.' : 'Ingresa tu correo y contraseña para continuar.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
     if (registering && password.length < 8) { setError('Usa una contraseña de al menos 8 caracteres.'); return; }
@@ -151,7 +194,18 @@ export default function LoginScreen() {
         password,
         // The database trigger also uses these fields when email confirmation is enabled.
         options: {
-          data: { nombre: name.trim(), rol: signupRole },
+          data: {
+            nombre: name.trim(),
+            rol: signupRole,
+            ...(citizen ? {
+              dni: citizen.dni,
+              fecha_nacimiento: citizen.fechaNacimiento,
+              telefono: citizen.telefono,
+              departamento: citizen.departamento,
+              provincia: citizen.provincia,
+              distrito: citizen.distrito,
+            } : {}),
+          },
           ...(Platform.OS === 'web' && typeof window !== 'undefined'
             ? { emailRedirectTo: `${window.location.origin}/login` } : {}),
         },
@@ -267,6 +321,41 @@ export default function LoginScreen() {
             {registering && <Field label="Nombre completo" icon="👤" placeholder="Tu nombre y apellidos" value={name} onChangeText={setName}
               autoComplete="name" autoCapitalize="words" textContentType="name" maxLength={150} editable={!loading} />}
 
+            {registering && <Field label="DNI" icon="🪪" placeholder="12345678" value={dni}
+              onChangeText={(value) => setDni(digitsOnly(value, 8))}
+              keyboardType="number-pad" maxLength={8} editable={!loading}
+              hint="8 dígitos, sin espacios ni guiones." />}
+
+            {registering && <Field label="Fecha de nacimiento" icon="🎂" placeholder="DD/MM/AAAA" value={birthDate}
+              onChangeText={(value) => setBirthDate(maskBirthDate(value))}
+              keyboardType="number-pad" maxLength={10} editable={!loading}
+              hint="Escribe el día, el mes y el año." />}
+
+            {registering && <Field label="Teléfono celular" icon="📱" placeholder="987654321" value={phone}
+              onChangeText={(value) => setPhone(digitsOnly(value, 9))}
+              keyboardType="phone-pad" maxLength={9} editable={!loading}
+              autoComplete="tel" textContentType="telephoneNumber"
+              hint="9 dígitos, empieza por 9." />}
+
+            {registering && <View style={styles.sectionHead}>
+              <View style={styles.sectionIcon}><Text style={styles.sectionIconText}>🏠</Text></View>
+              <Text type="smallBold" style={styles.sectionLabel}>¿Dónde vives?</Text>
+            </View>}
+
+            {registering && <SelectField label="Departamento" icon="🗺️" value={department}
+              options={departmentOptions()} disabled={loading}
+              onChange={(value) => { setDepartment(value); setProvince(''); setDistrict(''); }} />}
+
+            {registering && <SelectField label="Provincia" icon="🏙️" value={province}
+              options={provinceOptions(department)} disabled={loading || !department}
+              placeholder={department ? 'Selecciona tu provincia' : 'Elige primero el departamento'}
+              onChange={(value) => { setProvince(value); setDistrict(''); }} />}
+
+            {registering && <SelectField label="Distrito" icon="📍" value={district}
+              options={districtOptions(department, province)} disabled={loading || !province}
+              placeholder={province ? 'Selecciona tu distrito' : 'Elige primero la provincia'}
+              onChange={setDistrict} />}
+
             <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={email} onChangeText={setEmail}
               autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" editable={!loading} />
 
@@ -279,6 +368,7 @@ export default function LoginScreen() {
 
             {registering ? <Notice>
               Crea tu cuenta como ciudadano. Las cuentas de conductor las crea la municipalidad desde el panel administrativo.
+              Tus datos personales se guardan para tu registro municipal y solo los ve el personal autorizado.
               Usa al menos 8 caracteres en la contraseña.
             </Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}

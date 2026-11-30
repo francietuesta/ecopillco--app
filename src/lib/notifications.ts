@@ -31,7 +31,7 @@ export type AppNotification = {
   imagen_url: string | null;
 };
 
-export type NoticeRole = 'ciudadano' | 'conductor' | 'administrativo';
+export type NoticeRole = 'ciudadano' | 'conductor' | 'supervisor' | 'administrativo';
 
 export const NOTICE_TYPES: { id: NoticeType; label: string; icon: string; tone: 'green' | 'blue' | 'amber' | 'gray' | 'red' }[] = [
   { id: 'horario', label: 'Horario', icon: '🕐', tone: 'blue' },
@@ -123,7 +123,7 @@ export function formatNoticeDate(value?: string | null) {
 
 /** Avisos visibles para cada rol: cada bandeja recibe solo lo dirigido a ella. */
 export function visibleForRole(role: NoticeRole, list: AppNotification[]) {
-  if (role === 'administrativo') return list;
+  if (role === 'administrativo' || role === 'supervisor') return list;
   if (role === 'conductor') {
     return list.filter((item) => item.para === 'conductor' || item.para === 'personal' || item.para === 'todos');
   }
@@ -217,7 +217,7 @@ export function useNotifications(role: NoticeRole) {
     const load = async () => {
       try {
         let query = supabase.from('notificaciones').select('*').order('created_at', { ascending: false });
-        if (role !== 'administrativo') {
+        if (role !== 'administrativo' && role !== 'supervisor') {
           query = query.in('para', role === 'conductor'
             ? ['todos', 'conductor', 'personal']
             : ['todos', 'zona', 'ciudadano']);

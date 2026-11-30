@@ -191,7 +191,7 @@ export function WeighingForm({ todayTotalKg, todayCount, onCancel, onSaved }: Fo
         editable={!busy} onChangeText={(value) => { setSector(value); clearFeedback(); }} />
 
       <Text type="smallBold">Ruta asignada</Text>
-      <Text type="small" themeColor="textSecondary">Usa la ruta asignada o una ruta simulada de tu jornada.</Text>
+      <Text type="small" themeColor="textSecondary">Usa la ruta asignada de tu jornada.</Text>
       <View accessibilityRole="radiogroup" style={styles.routeList}>
         {DEMO_ROUTES.map((item) => {
           const active = routeId === item.id;

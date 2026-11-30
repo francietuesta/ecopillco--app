@@ -5,7 +5,6 @@ import * as Device from 'expo-device';
 import { router, type Href } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
-import { TRUCK_ALERT_MODE } from '@/lib/alert-mode';
 
 /**
  * Notificaciones push · camión a 5 minutos del domicilio.
@@ -148,7 +147,10 @@ export function usePushNotifications(): void {
     const N = notificationsModule();
     if (!N) return;
     ensureForegroundHandler(N);
-    if (TRUCK_ALERT_MODE === 'remote') void registerPushNotifications(profile.id);
+    // El token se registra para todos los roles: los avisos masivos y las
+    // alertas de geocerca también usan Expo Push. El modo `TRUCK_ALERT_MODE`
+    // solo controla el aviso de "camión a 5 minutos".
+    void registerPushNotifications(profile.id);
 
     const responseListener = N.addNotificationResponseReceivedListener((response) => {
       if (profile.role === 'ciudadano') openNotificationTarget(response);

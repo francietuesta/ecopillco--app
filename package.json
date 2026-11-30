@@ -38,7 +38,8 @@
     "react-native-web": "~0.21.4",
     "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.0",
-    "serve": "^14.2.4"
+    "serve": "^14.2.4",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -56,5 +57,22 @@
     "web": "expo start --web",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "description": "- Diseño compartido en `src/constants/theme.ts` y `src/components/ui/app-ui.tsx`: fondo `#F4F6F8`, superficies blancas y acentos esmeralda. - Contenedor adaptable con ancho máximo de 480 px en web; navegación ciudadana inferior y formularios desplazables en pantallas pequeñas. - La ruta `/` dirige al login sin sesión, o al panel correspondiente al rol autenticado. Seleccionar una tarjeta de rol no inicia sesión. - Se requiere una cuenta en **Supabase Auth** y un registro en **usuarios**, con `usuarios.id = auth.users.id`, `nombre` y `rol`. Roles admitidos: `ciudadano`, `conductor`/`recolector`, `administrativo`/`administrador`/`admin`. - Se usan las variables `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La autorización de datos debe estar configurada con políticas RLS en Supabase; las protecciones de navegación son del cliente. - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia. - El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Las seis rutas numeradas (RUTA I–VI), sus camiones, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Noelespinoza/ecopillco-app.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Noelespinoza/ecopillco-app/issues"
+  },
+  "homepage": "https://github.com/Noelespinoza/ecopillco-app#readme"
 }

@@ -501,6 +501,27 @@ export async function saveAssignment(draft: AssignmentDraft): Promise<{ assignme
   const { error } = await supabase
     .from(REMOTE_TABLE)
     .upsert(toRow(assignment), { onConflict: 'id' });
+
+  // El trazo dibujado también actualiza la geocerca del backend. Si la tabla
+  // aún no existe (migración pendiente), el guardado de la programación sigue
+  // funcionando igual.
+  if (!error && geometry.length > 1) {
+    try {
+      await supabase.from('geocercas_rutas').upsert({
+        ruta_id: assignment.routeId,
+        nombre: assignment.routeName,
+        // El trazo nuevo reemplaza cualquier polígono anterior: la fuente de
+        // verdad pasa a ser el corredor dibujado por el administrador.
+        poligono: null,
+        linea: toGeoJSON(geometry),
+        buffer_m: 120,
+        activa: true,
+      }, { onConflict: 'ruta_id' });
+    } catch {
+      // Sin migración o sin permisos: la programación ya quedó guardada.
+    }
+  }
+
   return { assignment, synced: !error };
 }
 

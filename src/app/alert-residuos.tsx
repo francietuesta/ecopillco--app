@@ -7,6 +7,7 @@ import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
+import { AlertComposer } from '@/components/ui/alert-composer';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 } from '@/components/ui/app-ui';
@@ -198,6 +199,8 @@ export default function AlertResiduosScreen() {
     {mode === 'report' ? <>
       {success ? <Notice success>{success}</Notice> : null}
       {error ? <Notice error>{error}</Notice> : null}
+
+      <AlertComposer onCreated={() => void reload()} />
 
       {selected ? <Card style={styles.formCard}>
         <View style={styles.sectionHeader}>
