@@ -8,10 +8,10 @@ import { supabase } from '@/lib/supabase';
 function describeDeleteError(error: { message?: string; code?: string }): string {
   const message = error.message || '';
   if (/TIENE_REGISTROS/i.test(message)) {
-    return `No pudimos eliminar tu cuenta automáticamente porque tiene registros operativos que la municipalidad debe conservar. Escríbenos a ${PRIVACY_EMAIL} y la eliminamos contigo.`;
+    return `No pudimos eliminar tu cuenta automáticamente porque tiene registros operativos que el servicio debe conservar. Escríbenos a ${PRIVACY_EMAIL} y la eliminamos contigo.`;
   }
   if (/ADMIN_NO_AUTOELIMINABLE/i.test(message)) {
-    return 'Las cuentas administrativas se eliminan desde el panel de la municipalidad, no desde la app.';
+    return 'Las cuentas administrativas se eliminan desde el panel administrativo, no desde la app.';
   }
   if (/SESION_REQUERIDA/i.test(message)) {
     return 'Tu sesión venció. Vuelve a iniciar sesión para eliminar tu cuenta.';

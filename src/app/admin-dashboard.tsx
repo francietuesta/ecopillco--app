@@ -20,7 +20,7 @@ import { routeStatus } from '@/lib/models';
 import type { Report } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
 import { useLiveFleet } from '@/lib/fleet-live';
-import { summarizeOperations, type KpiPeriod } from '@/lib/analytics';
+import { formatTons, formatTonsValue, summarizeOperations, type KpiPeriod } from '@/lib/analytics';
 import { loadAssignments } from '@/lib/route-assignments';
 import { hasPermission, type Permission } from '@/lib/permissions';
 import { cardShadow, UI } from '@/constants/theme';
@@ -108,7 +108,7 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales para los vecinos.',
   },
   Equipo: {
-    badge: 'Talento municipal',
+    badge: 'Talento del servicio',
     title: 'Equipo del distrito',
     subtitle: 'Registra a los titulares y auxiliares con su celular y vehículo, y revisa las cuentas de acceso del personal.',
   },
@@ -276,7 +276,7 @@ export default function AdminDashboardScreen() {
 
   // Móvil (app nativa o navegador < 1024px): ocultar todo el panel y mostrar solo la tarjeta de bloqueo
   if (!isDesktop) {
-    return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
+    return <AppScreen title="Panel operativo" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
       <View style={styles.restrictedView}>
         <View style={styles.restrictedCard}>
           <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
@@ -325,7 +325,7 @@ export default function AdminDashboardScreen() {
   };
 
   // Escritorio (>= 1024px): dashboard completo con barra lateral fija
-  return <AppScreen title="Panel municipal" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
+  return <AppScreen title="Panel operativo" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
     <View style={styles.desktopLayout}>
       <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
         <View style={styles.sidebarBrand}>
@@ -355,7 +355,7 @@ export default function AdminDashboardScreen() {
             <Text style={styles.navItemIcon}>🛡️</Text>
             <Text style={styles.navItemText}>Política de privacidad</Text>
           </Pressable>
-          <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>Municipalidad Distrital de Pillcomarca</Text>
+          <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>EcoPillco · Pillco Marca</Text>
           <Badge tone="green" dot>Panel en línea</Badge>
         </View>
       </ScrollView>
@@ -406,7 +406,7 @@ export default function AdminDashboardScreen() {
         {activeTab === 'Dashboard' ? <>
           <SectionTitle>KPIs del Distrito · Pillcomarca</SectionTitle>
           <View style={styles.grid}>
-            <Stat value={formatKg(fieldSummary.totalKg)} label="kg valorizados" icon="⚖️" />
+            <Stat value={formatTons(fieldSummary.totalKg)} label="t valorizadas" icon="⚖️" />
             <Stat value={fieldSummary.count} label="Registros operativos" icon="📝" />
             <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
             <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
@@ -421,7 +421,7 @@ export default function AdminDashboardScreen() {
           </SectionTitle>
           <View style={styles.grid}>
             <Stat value={`${kpis.coveragePct}%`} label="cobertura de rutas" icon="🗺️" />
-            <Stat value={kpis.totalKg} label={`kg en ${kpiPeriod} días`} icon="⚖️" />
+            <Stat value={formatTons(kpis.totalKg)} label={`t en ${kpiPeriod} días`} icon="⚖️" />
             <Stat value={`${kpis.attentionPct}%`} label="reportes atendidos" icon="✅" />
           </View>
           <Card>
@@ -433,9 +433,9 @@ export default function AdminDashboardScreen() {
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Text type="smallBold">{route.kg} kg</Text>
+                <Text type="smallBold">{formatTonsValue(route.tons)}</Text>
                 <Text type="small" themeColor="textSecondary">
-                  {route.kgPerDay} kg/día{route.kgPerKm !== null ? ` · ${route.kgPerKm} kg/km` : ''}
+                  {formatTonsValue(route.tonsPerDay)}/día{route.tonsPerKm !== null ? ` · ${formatTonsValue(route.tonsPerKm)}/km` : ''}
                 </Text>
               </View>
             </View>) : <Text type="small" themeColor="textSecondary">Aún no hay registros de campo en este periodo.</Text>}

@@ -308,7 +308,7 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
         {catalog.source === 'demo'
           ? <Text type="small" style={styles.help}>Modo demostración: puedes probar con los códigos ECO-SEG-0001 a ECO-SEG-0012.</Text>
           : catalog.codes.length === 0
-            ? <Notice error>No hay códigos de segregación activos. La municipalidad debe cargar el padrón antes de registrar una segregación.</Notice>
+            ? <Notice error>No hay códigos de segregación activos. La administración debe cargar el padrón antes de registrar una segregación.</Notice>
             : catalog.source === 'local'
               ? <Text type="small" style={styles.help}>Padrón disponible sin conexión: {catalog.codes.length} código(s) válido(s).</Text>
               : null}

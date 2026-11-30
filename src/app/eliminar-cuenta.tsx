@@ -14,7 +14,7 @@ import { UI } from '@/constants/theme';
  * en el celular.
  */
 export default function DeleteAccountScreen() {
-  return <AppScreen title="Eliminar mi cuenta o mis datos" subtitle="EcoPillco · Municipalidad Distrital de Pillcomarca">
+  return <AppScreen title="Eliminar mi cuenta o mis datos" subtitle="EcoPillco · Pillco Marca">
     <Card style={styles.hero}>
       <Badge tone="blue" dot>Disponible sin iniciar sesión</Badge>
       <Text type="subtitle">Puedes pedir la eliminación de tu cuenta o de datos concretos</Text>
@@ -69,7 +69,7 @@ export default function DeleteAccountScreen() {
       </Text></View>
       <View style={styles.bulletRow}><View style={styles.dot} /><Text type="small" themeColor="textSecondary" style={styles.bulletText}>
         Se conservan sin tu nombre: reportes anonimizados, rutas y registros operativos que
-        forman parte del archivo de la municipalidad.
+        forman parte del archivo del servicio.
       </Text></View>
       <View style={styles.bulletRow}><View style={styles.dot} /><Text type="small" themeColor="textSecondary" style={styles.bulletText}>
         Si eres conductor y tienes registros operativos, coordinamos la baja por correo para no
@@ -84,7 +84,7 @@ export default function DeleteAccountScreen() {
 
     <AppButton variant="outline" icon="🛡️" title="Ver política de privacidad" onPress={() => router.push('/privacy')} />
 
-    <Text type="small" style={styles.footer}>EcoPillco · Municipalidad Distrital de Pillcomarca</Text>
+    <Text type="small" style={styles.footer}>EcoPillco · Pillco Marca</Text>
   </AppScreen>;
 }
 

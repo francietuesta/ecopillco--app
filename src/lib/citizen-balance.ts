@@ -126,10 +126,10 @@ function linkErrorMessage(message: string): string {
   const text = message.toUpperCase();
   if (text.includes('CODIGO_INVALIDO')) return 'El código debe tener el formato ECO-SEG-0000.';
   if (text.includes('CODIGO_NO_REGISTRADO')) {
-    return 'Ese código no está registrado o está inactivo. Pide a la municipalidad que lo habilite.';
+    return 'Ese código no está registrado o está inactivo. Pide a la administración que lo habilite.';
   }
   if (text.includes('CODIGO_YA_VINCULADO')) {
-    return 'Ese código ya está vinculado a otra cuenta. Si es tuyo, contacta a la municipalidad.';
+    return 'Ese código ya está vinculado a otra cuenta. Si es tuyo, contacta a la administración.';
   }
   if (text.includes('CUENTA_NO_ENCONTRADA')) return 'No encontramos tu perfil. Cierra sesión y vuelve a entrar.';
   if (text.includes('SESION_REQUERIDA')) return 'Tu sesión expiró. Cierra sesión y vuelve a entrar.';

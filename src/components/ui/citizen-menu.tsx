@@ -11,7 +11,7 @@ export type CitizenMenuOption = { label: string; icon: string; href: Href };
 /**
  * Menú desplegable del ciudadano: Inicio, Novedades, Avisos, Beneficios,
  * Alerta Ciudadana (reportes y centro de ayuda), Mi domicilio, Mapa en vivo,
- * Cronograma distrital y Política de privacidad.
+ * Cronograma distrital, Política de privacidad y Fuentes oficiales.
  */
 export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Inicio', icon: '🏠', href: '/' },
@@ -26,6 +26,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Tutoriales', icon: '📚', href: '/tutorials' },
   { label: 'Mi perfil', icon: '👤', href: '/account' },
   { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
+  { label: 'Fuentes oficiales', icon: '🏛️', href: '/official-sources' },
 ];
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -121,7 +122,7 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
               : <><Text style={styles.signOutIcon}>🚪</Text><Text style={styles.signOutLabel}>Cerrar sesión</Text></>}
           </Pressable>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Text style={styles.footnote}>Municipalidad Distrital de Pillcomarca</Text>
+          <Text style={styles.footnote}>EcoPillco · Pillco Marca</Text>
         </View>
       </View>
     </Modal>

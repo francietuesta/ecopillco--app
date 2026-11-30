@@ -20,7 +20,7 @@ export const LOCAL_ADMIN_ID = 'admin-local';
 const ADMIN_PROFILE: Profile = {
   id: LOCAL_ADMIN_ID,
   role: 'administrativo',
-  name: 'Administrador municipal',
+  name: 'Administrador',
   permissions: permissionsForRole('administrativo'),
 };
 
@@ -53,7 +53,7 @@ function signInError(error: { code?: string; status?: number; message?: string; 
     return 'El correo o la contraseña no son correctos. Usa los datos con los que creaste tu cuenta de EcoPillco.';
   }
   if (error.code === 'user_banned' || /user is banned|banned/i.test(message)) {
-    return 'Tu cuenta está suspendida por la municipalidad. Comunícate con la administración para recuperar el acceso.';
+    return 'Tu cuenta está suspendida. Comunícate con la administración para recuperar el acceso.';
   }
   if (error.code === 'email_provider_disabled') {
     return 'El acceso por correo está deshabilitado en Supabase. Contacta a la administración.';
@@ -80,7 +80,7 @@ function codeSendError(error: { code?: string; status?: number; message?: string
     return 'Se enviaron demasiados códigos en poco tiempo. Espera unos minutos y vuelve a intentarlo.';
   }
   if (error.code === 'email_provider_disabled') {
-    return 'El envío de correos está deshabilitado en Supabase. Contacta a la municipalidad.';
+    return 'El envío de correos está deshabilitado en Supabase. Contacta a la administración.';
   }
   if (error.code === 'email_address_not_authorized') {
     return 'El servidor de correo no tiene autorizada esta dirección. La administración debe revisar el SMTP de Supabase.';
@@ -111,7 +111,7 @@ function normalizeRole(value: string): Role | null {
 }
 
 const PROFILE_ERROR = 'No pudimos consultar ni crear tu perfil. Verifica que tu cuenta tenga un registro en usuarios vinculado a tu ID de autenticación.';
-const SUSPENDED_PROFILE_ERROR = 'Tu cuenta está suspendida por la municipalidad. Comunícate con la administración para recuperar el acceso.';
+const SUSPENDED_PROFILE_ERROR = 'Tu cuenta está suspendida. Comunícate con la administración para recuperar el acceso.';
 
 function metadataText(user: User, keys: string[]): string {
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -209,7 +209,7 @@ async function loadProfile(user: User): Promise<Profile> {
   }
   if (error || !data) throw new Error(PROFILE_ERROR);
   const role = normalizeRole(data.rol);
-  if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la municipalidad.');
+  if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la administración.');
   if ((data as { activo?: boolean | null }).activo === false) throw new Error(SUSPENDED_PROFILE_ERROR);
   const permissions = normalizePermissions((data as { permisos?: unknown }).permisos, role);
   return {
@@ -239,7 +239,7 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
       const profile = await loadProfile(data.user);
       if (profile.role !== 'administrativo' && profile.role !== 'supervisor') {
         await supabase.auth.signOut().catch(() => undefined);
-        return { roleError: 'Esta cuenta existe, pero no tiene rol administrativo ni supervisor. La municipalidad debe asignarle un rol interno en la tabla usuarios para entrar al panel.' };
+        return { roleError: 'Esta cuenta existe, pero no tiene rol administrativo ni supervisor. La administración debe asignarle un rol interno en la tabla usuarios para entrar al panel.' };
       }
       return { profile };
     } catch (profileError) {

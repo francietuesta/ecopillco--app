@@ -191,7 +191,7 @@ function RequestActions({ request, busy, onPatch }: {
 
   return <View style={styles.actionsColumn}>
     <Field label="Respuesta para el vecino o conductor" multiline value={reply} onChangeText={setReply}
-      placeholder="Escribe una respuesta clara: qué hará la municipalidad y en qué plazo…" maxLength={1500} />
+      placeholder="Escribe una respuesta clara: qué hará el equipo de limpieza y en qué plazo…" maxLength={1500} />
     <View style={styles.actions}>
       {request.estado === 'pendiente' ? <AppButton compact variant="secondary" title="Marcar en revisión"
         disabled={busy} onPress={() => void onPatch(request.id, { estado: 'en_revision' })} /> : null}

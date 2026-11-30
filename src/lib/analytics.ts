@@ -9,26 +9,43 @@ export type RouteEfficiency = {
   routeName: string;
   truck: string;
   kg: number;
+  tons: number;
   records: number;
   activeDays: number;
   kgPerDay: number;
+  tonsPerDay: number;
   kgPerKm: number | null;
+  tonsPerKm: number | null;
   distanceKm: number | null;
 };
 
 export type OperationsKpis = {
   periodDays: KpiPeriod;
   totalKg: number;
+  totalTons: number;
   records: number;
   activeRoutes: number;
   coveredRoutes: number;
   coveragePct: number;
   averageKgPerRoute: number;
+  averageTonsPerRoute: number;
   routes: RouteEfficiency[];
   reports: number;
   attendedReports: number;
   attentionPct: number;
 };
+
+export function kgToTons(kg: number): number {
+  return Math.round(((Number.isFinite(kg) ? kg : 0) / 1000) * 100) / 100;
+}
+
+export function formatTons(kg: number): string {
+  return `${kgToTons(kg).toFixed(2).replace('.', ',')} t`;
+}
+
+export function formatTonsValue(tons: number): string {
+  return `${(Number.isFinite(tons) ? tons : 0).toFixed(2).replace('.', ',')} t`;
+}
 
 function startOfPeriod(days: number): number {
   const start = new Date();
@@ -83,19 +100,27 @@ export function summarizeOperations(input: {
   }
 
   const routes: RouteEfficiency[] = Array.from(byRoute.values())
-    .map((item) => ({
-      routeId: item.routeId,
-      routeName: item.routeName,
-      truck: item.truck,
-      kg: Math.round(item.kg * 100) / 100,
-      records: item.records,
-      activeDays: item.days.size,
-      kgPerDay: item.days.size ? Math.round((item.kg / item.days.size) * 100) / 100 : 0,
-      kgPerKm: item.distanceKm && item.distanceKm > 0
+    .map((item) => {
+      const kg = Math.round(item.kg * 100) / 100;
+      const kgPerDay = item.days.size ? Math.round((item.kg / item.days.size) * 100) / 100 : 0;
+      const kgPerKm = item.distanceKm && item.distanceKm > 0
         ? Math.round((item.kg / item.distanceKm) * 100) / 100
-        : null,
-      distanceKm: item.distanceKm ? Math.round(item.distanceKm * 100) / 100 : null,
-    }))
+        : null;
+      return {
+        routeId: item.routeId,
+        routeName: item.routeName,
+        truck: item.truck,
+        kg,
+        tons: kgToTons(kg),
+        records: item.records,
+        activeDays: item.days.size,
+        kgPerDay,
+        tonsPerDay: kgToTons(kgPerDay),
+        kgPerKm,
+        tonsPerKm: kgPerKm !== null ? kgToTons(kgPerKm) : null,
+        distanceKm: item.distanceKm ? Math.round(item.distanceKm * 100) / 100 : null,
+      };
+    })
     .sort((a, b) => b.kg - a.kg);
 
   const totalKg = Math.round(records.reduce((sum, record) => sum + record.kg, 0) * 100) / 100;
@@ -103,14 +128,17 @@ export function summarizeOperations(input: {
   const activeRoutes = activeAssignments.length;
   const attendedReports = reports.filter((report) => report.estado === 'atendido').length;
 
+  const averageKgPerRoute = coveredRoutes ? Math.round((totalKg / coveredRoutes) * 100) / 100 : 0;
   return {
     periodDays: input.periodDays,
     totalKg,
+    totalTons: kgToTons(totalKg),
     records: records.length,
     activeRoutes,
     coveredRoutes,
     coveragePct: activeRoutes ? Math.round((coveredRoutes / activeRoutes) * 100) : 0,
-    averageKgPerRoute: coveredRoutes ? Math.round((totalKg / coveredRoutes) * 100) / 100 : 0,
+    averageKgPerRoute,
+    averageTonsPerRoute: kgToTons(averageKgPerRoute),
     routes,
     reports: reports.length,
     attendedReports,

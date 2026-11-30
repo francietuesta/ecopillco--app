@@ -222,7 +222,7 @@ function HomeScreen() {
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text type="smallBold">{unreadCount ? `Tienes ${unreadCount} aviso${unreadCount === 1 ? '' : 's'} sin leer` : 'Avisos del distrito'}</Text>
         <Text type="small" themeColor="textSecondary" numberOfLines={1}>
-          {notifications[0]?.titulo || 'Horarios, alertas y campañas de la municipalidad.'}
+          {notifications[0]?.titulo || 'Horarios, alertas y campañas del distrito.'}
         </Text>
       </View>
       {unreadCount ? <Badge tone="amber" dot>{unreadCount}</Badge> : <Text style={styles.noticesArrow}>›</Text>}

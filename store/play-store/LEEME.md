@@ -31,6 +31,8 @@ Capturas reales de la app (interfaz del portal ciudadano), tomadas desde la vers
 
 ## Notas
 
+- **Actualización 30/11/2026:** la app pasó a marca independiente (sin afirmar relación oficial con la municipalidad). El gráfico de funciones ya fue corregido y ya no dice "Municipalidad".
+- **Capturas desactualizadas:** `06-novedades.png`, `07-obras.png` y `alternativa-servicios.png` todavía muestran textos antiguos ("MUNICIPALIDAD DE PILLCOMARCA", "Obras municipales", "Tu municipalidad, a un toque"). Hay que volver a tomarlas con la versión nueva antes de subirlas a Play.
 - El usuario que aparece es ficticio ("María Quispe"); los datos de rutas, avisos y obras provienen de la información de demostración del proyecto.
 - Las etiquetas **"Simulado"** y el aviso **"Modo de pruebas · GPS simulado"** ya se eliminaron del código de la app.
 - En las capturas el círculo decorativo de la cabecera se ve azul; en el código actual sigue en naranja al 45 % sobre azul, que se percibe gris. Conviene aplicar el cambio de `src/components/ui/app-ui.tsx` (línea 233, `UI.accent` → `UI.primaryBright`).

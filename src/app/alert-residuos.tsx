@@ -51,7 +51,7 @@ export default function AlertResiduosScreen() {
 
   const startCompletion = (report: Report) => {
     if ((report.estado ?? 'pendiente') !== 'pendiente') {
-      setError('Ese reporte ya fue revisado por la municipalidad y no se puede modificar.');
+      setError('Ese reporte ya fue revisado por el equipo de limpieza y no se puede modificar.');
       return;
     }
     setSelectedId(String(report.id));
@@ -134,7 +134,7 @@ export default function AlertResiduosScreen() {
         .eq('usuario_id', profile.id);
       if (updateError) throw updateError;
 
-      setSuccess('Punto crítico guardado en tu reporte. La municipalidad ya puede verlo.');
+      setSuccess('Punto crítico guardado en tu reporte. El equipo de limpieza ya puede verlo.');
       setSelectedId(null);
       setVolume('');
       setWasteType('');
@@ -278,7 +278,7 @@ export default function AlertResiduosScreen() {
             disabled={(report.estado ?? 'pendiente') !== 'pendiente'}
             onPress={() => startCompletion(report)} />
           {(report.estado ?? 'pendiente') !== 'pendiente' ? <Text type="small" themeColor="textSecondary">
-            Este reporte ya fue revisado por la municipalidad.
+            Este reporte ya fue revisado por el equipo de limpieza.
           </Text> : null}
         </Card>) : <EmptyState title="Sin reportes todavía"
           description="Primero crea un reporte en «Mi domicilio y reportes»; luego vuelve aquí para completar el punto crítico."
@@ -295,7 +295,7 @@ export default function AlertResiduosScreen() {
         <View style={{ flex: 1, gap: 3 }}>
           <Text type="subtitle">Centro de ayuda</Text>
           <Text type="small" themeColor="textSecondary">
-            Guías para separar residuos, revisar tu cronograma o escribirle a la municipalidad.
+            Guías para separar residuos, revisar tu cronograma o escribirle al equipo de limpieza.
           </Text>
         </View>
       </View>

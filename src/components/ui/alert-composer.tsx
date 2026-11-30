@@ -135,8 +135,8 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         photoUrl,
       );
       setSuccess(photoUrl
-        ? 'Alerta enviada con foto. La municipalidad ya puede verla.'
-        : 'Alerta enviada. La municipalidad ya puede verla.');
+        ? 'Alerta enviada con foto. El equipo de limpieza ya puede verla.'
+        : 'Alerta enviada. El equipo de limpieza ya puede verla.');
       setDescription('');
       setVolume('');
       setWasteType('');

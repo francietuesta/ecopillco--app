@@ -35,9 +35,9 @@ function registrationError(error: { code?: string; status?: number; message?: st
     case 'email_address_invalid':
       return 'Supabase no acepta este correo. Verifica que esté escrito correctamente.';
     case 'signup_disabled':
-      return 'El registro de nuevas cuentas está deshabilitado. Contacta a la municipalidad.';
+      return 'El registro de nuevas cuentas está deshabilitado. Contacta a la administración.';
     case 'email_provider_disabled':
-      return 'El registro por correo está deshabilitado en Supabase. Contacta a la municipalidad para que lo habilite.';
+      return 'El registro por correo está deshabilitado en Supabase. Contacta a la administración para que lo habilite.';
     case 'email_address_not_authorized':
       return 'El servidor de correo solo permite enviar mensajes a direcciones autorizadas. La administración debe configurar el servicio SMTP de Supabase para registrar a otros usuarios.';
     case 'captcha_failed':
@@ -138,7 +138,7 @@ export default function LoginScreen() {
           setStep('code'); setCode('');
           setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para entrar al panel.`);
         } else {
-          setSuccess('Acceso concedido. Abriendo el panel municipal…');
+          setSuccess('Acceso concedido. Abriendo el panel administrativo…');
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.');
@@ -308,7 +308,7 @@ export default function LoginScreen() {
               <Text type="title">{isDesktop ? 'Acceso administrador' : registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
               <Text type="small" themeColor="textSecondary">
                 {isDesktop
-                  ? 'Solo personal municipal autorizado. El panel de administración se abre únicamente desde una computadora.'
+                  ? 'Solo personal autorizado. El panel de administración se abre únicamente desde una computadora.'
                   : registering ? 'Elige el tipo de cuenta que necesitas y completa tus datos.' : 'Elige cómo quieres entrar a EcoPillco.'}
               </Text>
             </View>
@@ -367,8 +367,8 @@ export default function LoginScreen() {
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
             {registering ? <Notice>
-              Crea tu cuenta como ciudadano. Las cuentas de conductor las crea la municipalidad desde el panel administrativo.
-              Tus datos personales se guardan para tu registro municipal y solo los ve el personal autorizado.
+              Crea tu cuenta como ciudadano. Las cuentas de conductor las crea la administración desde el panel administrativo.
+              Tus datos personales se guardan para tu registro en el servicio y solo los ve el personal autorizado.
               Usa al menos 8 caracteres en la contraseña.
             </Notice> : null}
             {error ? <Notice error>{error}</Notice> : null}
@@ -391,18 +391,22 @@ export default function LoginScreen() {
 
             <Text type="small" style={styles.help}>
               {isDesktop
-                ? 'Acceso exclusivo del panel municipal. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
-                : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la municipalidad debe crear tu cuenta desde el panel administrativo.' :
+                ? 'Acceso exclusivo del panel administrativo. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
+                : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la administración debe crear tu cuenta desde el panel administrativo.' :
                   'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo.'}
             </Text>
             </>}
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>MUNICIPALIDAD DISTRITAL DE PILLCOMARCA</Text>
+            <Text style={styles.footerText}>ECOPILLCO · PILLCO MARCA</Text>
             <Pressable accessibilityRole="link" accessibilityLabel="Política de privacidad"
               hitSlop={8} onPress={() => router.push('/privacy')} style={({ pressed }) => pressed && { opacity: 0.7 }}>
               <Text style={styles.footerLink}>Política de privacidad</Text>
+            </Pressable>
+            <Pressable accessibilityRole="link" accessibilityLabel="Fuentes oficiales del distrito"
+              hitSlop={8} onPress={() => router.push('/official-sources')} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+              <Text style={styles.footerLink}>Fuentes oficiales · munipillcomarca.gob.pe</Text>
             </Pressable>
             <Text style={styles.footerLeaf}>🌿</Text>
           </View>

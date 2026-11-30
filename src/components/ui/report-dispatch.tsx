@@ -73,6 +73,7 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
         vehiculo,
         asignadoA,
         nota,
+        descripcion: report.descripcion,
         despachadoPor: profile?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profile.id)
           ? profile.id
           : null,

@@ -77,7 +77,7 @@ export const CAMPAIGN_TYPES: {
   icon: string;
   detail: string;
 }[] = [
-  { id: 'institucional', label: 'Institucional', icon: '🏛️', detail: 'Avisos oficiales de la Municipalidad de Pillcomarca.' },
+  { id: 'institucional', label: 'Institucional', icon: '🏛️', detail: 'Avisos y campañas del distrito.' },
   { id: 'educativo', label: 'Educativo', icon: '📚', detail: 'Buenas prácticas ambientales, segregación y cuidado del agua.' },
   { id: 'comercial', label: 'Comercial', icon: '🛍️', detail: 'Promociones de comercios aliados y beneficios vecinales.' },
 ];
@@ -364,7 +364,7 @@ function normalizeCampaign(row: Record<string, unknown>): Campaign {
   const createdAt = text(row.created_at ?? row.createdAt, new Date().toISOString());
   return {
     id: text(row.id) || localId(),
-    title: text(row.titulo ?? row.title, 'Campaña municipal'),
+    title: text(row.titulo ?? row.title, 'Campaña del distrito'),
     content: text(row.contenido ?? row.content),
     type: normalizeType(row.tipo ?? row.type),
     audience: normalizeAudience(row.audiencia ?? row.audience),
@@ -464,7 +464,7 @@ function seedCampaigns(): Campaign[] {
     {
       id: '44444444-4444-4444-8444-444444444401',
       title: 'Bienvenido a EcoPillco',
-      content: 'Tu municipalidad ahora te acompaña con horarios, reportes y campañas ambientales en un solo lugar. Revisa el cronograma de tu zona y suma tu granito de arena.',
+      content: 'EcoPillco te acompaña con horarios, reportes y campañas ambientales en un solo lugar. Revisa el cronograma de tu zona y suma tu granito de arena.',
       type: 'institucional',
       audience: 'todos',
       imageUrl: null,

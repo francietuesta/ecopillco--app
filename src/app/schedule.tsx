@@ -44,8 +44,8 @@ export default function ScheduleScreen() {
   return <AppScreen title="Cronograma distrital" subtitle="Pillcomarca · días y horarios de recojo">
     <NoticeBanner location="cronograma" />
     <Notice>
-      Cronograma de referencia del servicio municipal. Ante feriados, campañas o cambios de último minuto,
-      revisa los avisos oficiales de la Municipalidad Distrital de Pillcomarca.
+      Cronograma de referencia del servicio de limpieza. Ante feriados, campañas o cambios de último minuto,
+      revisa los avisos del distrito.
     </Notice>
 
     <SectionTitle action={<Badge tone="green" dot>{loading ? 'Cargando' : `${visible.length} ruta(s)`}</Badge>}>
@@ -105,7 +105,7 @@ export default function ScheduleScreen() {
         <View style={styles.footRow}>
           <Text style={styles.footIcon}>👷</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text type="smallBold">{item.crew || 'Cuadrilla municipal'}</Text>
+            <Text type="smallBold">{item.crew || 'Cuadrilla'}</Text>
             <Text type="small" themeColor="textSecondary">{item.driverName ? `Conductor: ${item.driverName}` : 'Conductor por asignar'}</Text>
           </View>
         </View>
@@ -132,7 +132,7 @@ export default function ScheduleScreen() {
 
     <Text type="small" themeColor="textSecondary" style={styles.footnote}>
       {source === 'supabase'
-        ? 'Cronograma leído desde Supabase y actualizado por la municipalidad.'
+        ? 'Cronograma leído desde Supabase y actualizado por la administración.'
         : 'Cronograma de demostración guardado en este dispositivo. Se sincronizará cuando se aplique la migración del Módulo 3.'}
     </Text>
   </AppScreen>;

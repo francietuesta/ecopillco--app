@@ -670,7 +670,7 @@ export function RouteProgramming() {
             <Field label="Conductor responsable" icon="👤" placeholder="Nombre y apellido (puede quedar por asignar)"
               hint="Déjalo vacío hasta asignar el conductor."
               value={draft.driverName} onChangeText={(driverName) => patch({ driverName })} />
-            <Field label="Nombre de la cuadrilla" icon="👥" placeholder="Ej. Cuadrilla municipal A"
+            <Field label="Nombre de la cuadrilla" icon="👥" placeholder="Ej. Cuadrilla A"
               value={draft.crew} onChangeText={(crew) => patch({ crew })} />
 
             <View style={styles.helpersBlock}>

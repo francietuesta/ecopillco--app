@@ -117,7 +117,7 @@ export default function TutorialsScreen() {
         </Pressable>;
       })}
 
-    <Text style={styles.footer}>Contenido de convivencia · Municipalidad Distrital de Pillcomarca</Text>
+    <Text style={styles.footer}>Contenido de convivencia · EcoPillco</Text>
 
     <Modal visible={!!tutorial} transparent animationType="slide" statusBarTranslucent
       onRequestClose={() => setOpenId(null)}>

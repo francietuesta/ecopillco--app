@@ -84,7 +84,7 @@ export default function AccountScreen() {
     </Card>
 
     {!active ? <Notice error>
-      Esta cuenta está suspendida. Comunícate con la Municipalidad Distrital de Pillcomarca.
+      Esta cuenta está suspendida. Escríbenos desde el Centro de ayuda para revisarlo.
     </Notice> : null}
     {loadError ? <Notice>No pudimos leer todos tus datos desde el servidor. Mostramos la información disponible en tu sesión.</Notice> : null}
 
@@ -199,6 +199,7 @@ export default function AccountScreen() {
     <Card style={styles.section}>
       <DataRow icon="🔐" label="Verificación en dos pasos" value="Activada · cada inicio de sesión pide un código enviado a tu correo" />
       <AppButton variant="outline" icon="🛡️" title="Política de privacidad" onPress={() => router.push('/privacy')} />
+      <AppButton variant="outline" icon="🏛️" title="Fuentes oficiales del distrito" onPress={() => router.push('/official-sources')} />
       <AppButton variant="outline" icon="📄" title="Cómo eliminar mi cuenta" onPress={() => router.push(DELETE_ACCOUNT_PATH)} />
       {error ? <Notice error>{error}</Notice> : null}
       <AppButton variant="outline" icon="🚪" title="Cerrar sesión" loading={signingOut} onPress={() => void handleSignOut()} />
@@ -207,7 +208,7 @@ export default function AccountScreen() {
     <DeleteAccountCard />
 
     <Text type="small" style={styles.footer}>
-      Si tus datos no son correctos, comunícate con la Municipalidad Distrital de Pillcomarca.
+      Si tus datos no son correctos, escríbenos desde el Centro de ayuda.
     </Text>
   </AppScreen>;
 }

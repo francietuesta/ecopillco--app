@@ -239,7 +239,7 @@ function ReportesPreview() {
 
 function AvisosPreview() {
   return <>
-    <TopBar title="Avisos" subtitle="Novedades de la municipalidad" />
+    <TopBar title="Avisos" subtitle="Novedades del distrito" />
     <View style={styles.body}>
       <View style={[styles.noticeRow, styles.noticeRowNew]}>
         <View style={styles.noticeIcon}><Text style={styles.noticeEmoji}>🔔</Text></View>

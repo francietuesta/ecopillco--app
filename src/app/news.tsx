@@ -26,7 +26,7 @@ export default function NewsScreen() {
     <HeroCard>
       <View style={styles.heroRow}>
         <View style={{ flex: 1, gap: 5 }}>
-          <Text style={styles.heroTag}>MUNICIPALIDAD DE PILLCOMARCA</Text>
+          <Text style={styles.heroTag}>INFORMACIÓN DEL DISTRITO</Text>
           <Text style={styles.heroTitle}>Lo que pasa{'\n'}en tu distrito.</Text>
           <Text style={styles.heroText}>Avisos, campañas y noticias para cuidar juntos tu ciudad.</Text>
         </View>
@@ -52,7 +52,7 @@ export default function NewsScreen() {
         <Text type="small" themeColor="textSecondary">{item.description}</Text>
         <View style={styles.byline}>
           <Text style={styles.bylineDot}>●</Text>
-          <Text style={styles.bylineText}>Municipalidad de Pillcomarca</Text>
+          <Text style={styles.bylineText}>Información del distrito</Text>
         </View>
       </Card>;
     }) : <EmptyState title="Sin novedades por ahora" description="No hay publicaciones en esta categoría. Prueba con otro filtro." />}

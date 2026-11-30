@@ -115,7 +115,7 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
     steps: [
       'Guarda pilas, baterías, medicamentos vencidos, pinturas y aerosoles en un envase cerrado.',
       'No los mezcles con la basura común ni los quemes.',
-      'Llévalos a los puntos de acopio de la municipalidad o a la campaña de residuos peligrosos.',
+      'Llévalos a los puntos de acopio del distrito o a la campaña de residuos peligrosos.',
       'Si no hay una campaña cerca, consulta al Centro de Ayuda antes de desecharlos.',
       'Nunca viertas aceite usado por el desagüe: guárdalo en una botella cerrada.',
     ],
@@ -202,8 +202,8 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
       'No quemes bolsas, plásticos, llantas, cables ni envases.',
       'No quemes hojas ni poda: entrégalas según el cronograma o llévalas a un punto de acopio.',
       'Si ves una quema, avisa por Alerta Ciudadana con foto y ubicación.',
-      'Habla con tus vecinos sobre alternativas: compost, acopio o recojo municipal.',
-      'Denuncia las quemas recurrentes para que la municipalidad pueda intervenir.',
+      'Habla con tus vecinos sobre alternativas: compost, acopio o recojo del distrito.',
+      'Denuncia las quemas recurrentes para que el equipo de limpieza pueda intervenir.',
     ],
     tips: [
       'Quemar plástico libera sustancias tóxicas que se quedan en el aire de tu barrio.',
@@ -224,7 +224,7 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
       'No dejes basura en terrenos vacíos ni en la vía pública.',
       'Si ves un punto acumulado, repórtalo con foto desde la app.',
       'Participa en las jornadas de limpieza de tu sector.',
-      'Guarda los escombros y coordina su recojo con la municipalidad.',
+      'Guarda los escombros y coordina su recojo con el servicio de limpieza.',
     ],
     tips: [
       'Una acequia limpia evita inundaciones en temporada de lluvias.',
@@ -281,7 +281,7 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
     category: 'comunidad',
     icon: '📍',
     title: 'Reporta un punto crítico correctamente',
-    summary: 'Un reporte con foto y ubicación exacta permite que la municipalidad actúe más rápido.',
+    summary: 'Un reporte con foto y ubicación exacta permite que el equipo de limpieza actúe más rápido.',
     intro: 'Reportar bien evita viajes perdidos y acelera la limpieza. Tú conoces tu calle mejor que nadie.',
     minutes: 4,
     steps: [
@@ -294,7 +294,7 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
     tips: [
       'No te expongas para tomar la foto: prioriza tu seguridad.',
       'Un reporte por punto evita duplicados y agiliza la atención.',
-      'Si el problema es urgente o peligroso, llama a la municipalidad además de reportar.',
+      'Si el problema es urgente o peligroso, llama al servicio de limpieza además de reportar.',
     ],
   },
   {

@@ -123,7 +123,7 @@ export const CITIZEN_TOUR_STEPS: TourStep[] = [
     key: 'reportes',
     icon: '🚨',
     title: 'Reportes y alertas',
-    description: 'Avisa a la municipalidad si hay basura acumulada, escombros o quema de residuos.',
+    description: 'Avisa al equipo de limpieza si hay basura acumulada, escombros o quema de residuos.',
     bullets: [
       { icon: '📍', text: 'Marca el punto exacto en el mapa.' },
       { icon: '📷', text: 'Adjunta una foto y describe lo que observas.' },
@@ -134,7 +134,7 @@ export const CITIZEN_TOUR_STEPS: TourStep[] = [
     key: 'avisos',
     icon: '🔔',
     title: 'Avisos y novedades',
-    description: 'Mantente al día con lo que publica la municipalidad para tu sector.',
+    description: 'Mantente al día con lo que publica el distrito para tu sector.',
     bullets: [
       { icon: '📣', text: 'Notificaciones: horarios, alertas y campañas.' },
       { icon: '📰', text: 'Novedades: noticias y actividades del distrito.' },
@@ -155,7 +155,7 @@ export const CITIZEN_TOUR_STEPS: TourStep[] = [
     key: 'ayuda',
     icon: '💡',
     title: 'Ayuda y menú',
-    description: '¿Tienes dudas? El Centro de Ayuda reúne guías paso a paso y un canal directo con la municipalidad.',
+    description: '¿Tienes dudas? El Centro de Ayuda reúne guías paso a paso y un canal directo con el equipo de limpieza.',
     bullets: [
       { icon: '📚', text: 'Tutoriales: hábitos de reciclaje y convivencia para tu barrio.' },
       { icon: '📖', text: 'Guías para separar residuos, revisar el cronograma y reportar.' },

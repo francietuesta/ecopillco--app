@@ -45,7 +45,7 @@ export function AssignedTaskCard() {
   </Card>;
 
   if (!assignment) return <EmptyState icon="🗓️" title="Sin tarea asignada"
-    description="La municipalidad todavía no registró una ruta para tu turno. Consulta con el administrador." />;
+    description="La administración todavía no registró una ruta para tu turno. Consulta con el administrador." />;
 
   const meta = routeMeta(assignment.routeId);
   const linked = assignment.routeId === assignedRouteId;
@@ -122,7 +122,7 @@ export function AssignedTaskCard() {
     )}
 
     <Text type="small" themeColor="textSecondary" style={styles.help}>
-      Asignación del Módulo 3. El administrador municipal puede actualizarla desde el panel de programación.
+      Asignación del Módulo 3. El administrador puede actualizarla desde el panel de programación.
     </Text>
   </Card>;
 }

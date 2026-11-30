@@ -48,7 +48,7 @@ export default function ConductorProfileScreen() {
         <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text type="title" style={styles.name} numberOfLines={2}>{name}</Text>
-          <Text type="small" themeColor="textSecondary">Conductor · Cuadrilla municipal A</Text>
+          <Text type="small" themeColor="textSecondary">Conductor · Cuadrilla A</Text>
         </View>
       </View>
       <View style={styles.identityRows}>
@@ -125,7 +125,7 @@ export default function ConductorProfileScreen() {
     <DeleteAccountCard />
 
     <Text type="small" themeColor="textSecondary" style={styles.footnote}>
-      Si tus datos no son correctos, comunícate con la Municipalidad Distrital de Pillcomarca para actualizar tu cuenta.
+      Si tus datos no son correctos, escríbenos desde el Centro de ayuda para actualizar tu cuenta.
     </Text>
   </AppScreen>;
 }

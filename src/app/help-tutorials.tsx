@@ -62,14 +62,14 @@ const CITIZEN_GUIDES: Guide[] = [
   {
     id: 'reporte',
     title: 'Reportar un punto crítico',
-    description: 'Avisa a la municipalidad sobre acumulación de basura, escombros o quema de residuos.',
+    description: 'Avisa al equipo de limpieza sobre acumulación de basura, escombros o quema de residuos.',
     icon: '⚠️',
     color: '#EF4444',
     steps: [
       'Entra a Alerta Residuos y ubica el punto en el mapa.',
       'Describe lo que observas y agrega una foto si es posible.',
       'Selecciona el volumen: pequeño, mediano o grande.',
-      'Envía el reporte; el equipo municipal lo revisará.',
+      'Envía el reporte; el equipo de limpieza lo revisará.',
     ],
   },
 ];
@@ -274,8 +274,8 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       ? ' La foto no se pudo subir al panel; quedó guardada en tu dispositivo.'
       : '';
     setFeedback((result.synced
-      ? 'Solicitud enviada. El equipo municipal la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
-      : 'Solicitud guardada en este dispositivo. El equipo municipal la verá en el panel cuando se sincronice la conexión.') + photoWarning);
+      ? 'Solicitud enviada. El equipo de limpieza la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
+      : 'Solicitud guardada en este dispositivo. El equipo de limpieza la verá en el panel cuando se sincronice la conexión.') + photoWarning);
     setVersion((value) => value + 1);
   };
 
@@ -284,7 +284,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text type="subtitle">¿Qué necesitas?</Text>
         <Text type="small" themeColor="textSecondary">
-          Escríbenos tu consulta o problema. El equipo municipal la lee en el Centro de ayuda del panel administrativo.
+          Escríbenos tu consulta o problema. El equipo de limpieza la lee en el Centro de ayuda del panel administrativo.
         </Text>
       </View>
       <Badge tone="green" dot>{profile?.name || 'Vecino'}</Badge>
@@ -359,7 +359,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
         </View>
       </View>
 
-      <AppButton title={sending ? 'Enviando…' : 'Enviar al equipo municipal'} icon="📨"
+      <AppButton title={sending ? 'Enviando…' : 'Enviar al equipo de limpieza'} icon="📨"
         loading={sending} disabled={sending || picking || mensaje.trim().length < 10} onPress={() => void send()} />
     </Card>
 
@@ -398,7 +398,7 @@ function RequestSummary({ request }: { request: SupportRequest }) {
     {request.imagen_url ? <Image source={{ uri: request.imagen_url }} style={styles.attachment}
       accessibilityLabel="Foto adjunta a la solicitud" /> : null}
     {request.respuesta ? <View style={styles.replyBox}>
-      <Text type="smallBold" style={styles.replyTitle}>Respuesta de la municipalidad</Text>
+      <Text type="smallBold" style={styles.replyTitle}>Respuesta del equipo de limpieza</Text>
       <Text type="small" style={styles.replyText}>{request.respuesta}</Text>
     </View> : null}
   </Card>;
@@ -407,7 +407,7 @@ function RequestSummary({ request }: { request: SupportRequest }) {
 /* -------------------------------- Administrador --------------------------- */
 
 function AdminHelpCenter() {
-  return <AppScreen title="Reportes y Ayuda" subtitle="Pillcomarca · Panel municipal">
+  return <AppScreen title="Reportes y Ayuda" subtitle="Pillcomarca · Panel de ayuda">
     <ReportsCenter />
   </AppScreen>;
 }

@@ -177,7 +177,7 @@ function sheetFrom(dataset: Dataset): XLSX.WorkSheet {
 
 function summarySheet(dataset: Dataset): XLSX.WorkSheet {
   const rows: (string | number)[][] = [
-    ['EcoPillco — Municipalidad Distrital de Pillcomarca'],
+    ['EcoPillco — Reporte operativo'],
     [],
     ['Sección', dataset.title],
     ['Descripción', dataset.description],
@@ -419,7 +419,7 @@ export function ExportsCenter() {
     },
     {
       id: 'catalogo-rutas', title: 'Catálogo de rutas', short: 'Rutas',
-      description: 'Rutas oficiales, días, horarios, zonas, sectores y calles del recorrido.',
+      description: 'Rutas del servicio, días, horarios, zonas, sectores y calles del recorrido.',
       icon: '🗺️', category: 'Operación', source: 'static',
       headers: ['ID', 'Código', 'Día', 'Inicio', 'Fin', 'Zona', 'Sector', 'Servicio', 'Notas'],
       widths: [14, 14, 12, 10, 10, 24, 30, 16, 70],

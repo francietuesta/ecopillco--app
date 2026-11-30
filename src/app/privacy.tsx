@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppScreen, Badge, Card, Notice } from '@/components/ui/app-ui';
 import { DELETE_ACCOUNT_PATH, PRIVACY_EMAIL, deletionMailto } from '@/constants/contact';
+import { OFFICIAL_SOURCES_URL } from '@/constants/official-sources';
 import { UI } from '@/constants/theme';
 
 /**
@@ -25,8 +26,10 @@ const SECTIONS: Section[] = [
     icon: '🏛️',
     title: '1. Responsable del tratamiento',
     paragraphs: [
-      'EcoPillco es una aplicación de la Municipalidad Distrital de Pillcomarca (Huánuco, Perú) para gestionar la recolección de residuos sólidos, los reportes vecinales y el recorrido de los camiones.',
-      'La municipalidad es la responsable de los datos personales que se tratan en la app, conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.',
+      'EcoPillco es una aplicación independiente para consultar el recorrido del camión de residuos, reportar puntos críticos y seguir el servicio de limpieza pública del distrito de Pillco Marca (Huánuco, Perú).',
+      'El responsable del tratamiento de los datos personales es el equipo de EcoPillco, con domicilio en Pillco Marca, Huánuco, Perú, conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.',
+      `Para consultas sobre tus datos personales escríbenos a ${PRIVACY_EMAIL}.`,
+      `EcoPillco no está afiliada, no pertenece ni representa a la Municipalidad Distrital de Pillco Marca ni a ninguna entidad del Estado peruano. La información del servicio se basa en datos públicos del distrito y puede contrastarse en: ${OFFICIAL_SOURCES_URL}.`,
     ],
   },
   {
@@ -36,7 +39,7 @@ const SECTIONS: Section[] = [
       'Datos de cuenta: nombre completo, DNI, fecha de nacimiento, teléfono celular, correo electrónico, contraseña cifrada y rol (ciudadano, conductor o administrativo).',
       'Domicilio: departamento, provincia y distrito donde vives, además de la dirección o referencia que agregas como punto de recojo y las coordenadas que marcas en el mapa.',
       'Reportes: descripción del problema, coordenadas y, si adjuntas evidencia, la fotografía del lugar.',
-      'Actividad operativa: rutas asignadas, pesajes, registros de campo y novedades que reporta el personal municipal.',
+      'Actividad operativa: rutas asignadas, pesajes, registros de campo y novedades que reporta el personal del servicio.',
       'Datos técnicos: tipo de dispositivo, sistema operativo y registros de errores necesarios para mantener el servicio funcionando.',
     ],
   },
@@ -45,7 +48,7 @@ const SECTIONS: Section[] = [
     title: '3. Para qué usamos tus datos',
     bullets: [
       'Asignar a tu domicilio la ruta, el camión y el horario de recolección que le corresponden.',
-      'Mantener actualizado el registro municipal de vecinos con tu DNI, fecha de nacimiento y domicilio.',
+      'Mantener actualizado el registro de vecinos del servicio con tu DNI, fecha de nacimiento y domicilio.',
       'Atender y dar seguimiento a los reportes vecinales que envías.',
       'Coordinar el recorrido del personal de limpieza y registrar los pesajes de residuos.',
       'Enviar avisos operativos, recordatorios de recojo y respuestas a tus solicitudes de ayuda.',
@@ -57,7 +60,7 @@ const SECTIONS: Section[] = [
     icon: '⚖️',
     title: '4. Base legal',
     paragraphs: [
-      'Tratamos tus datos porque nos das tu consentimiento al crear la cuenta y usar la app, y porque la municipalidad necesita esa información para cumplir sus funciones de limpieza pública y atención al vecino.',
+      'Tratamos tus datos porque nos das tu consentimiento al crear la cuenta y usar la app, y porque son necesarios para operar el servicio de consulta, reporte y seguimiento de residuos.',
       'Puedes retirar tu consentimiento en cualquier momento eliminando tu domicilio, tus reportes o tu cuenta, sin que ello afecte los tratamientos ya realizados.',
     ],
   },
@@ -74,7 +77,8 @@ const SECTIONS: Section[] = [
     icon: '🤝',
     title: '6. Con quién compartimos la información',
     bullets: [
-      'Con el personal municipal autorizado (administrativos y conductores) que atiende rutas, reportes y avisos.',
+      'Con el personal autorizado del servicio de limpieza pública (administrativos y conductores) que atiende rutas, reportes y avisos.',
+      'Con el área de limpieza pública de la Municipalidad Distrital de Pillco Marca, a la que se canalizan los reportes y avisos del servicio.',
       'Con Supabase, proveedor que aloja la base de datos, la autenticación y las fotografías de evidencia. Trata la información solo por encargo nuestro y bajo obligaciones de confidencialidad.',
       'Con Google Maps y OpenStreetMap, que entregan las imágenes del mapa y convierten coordenadas en direcciones. Para eso reciben el área del mapa o el punto que consultas.',
       'Con el proveedor de correo que envía los códigos de verificación a tu dirección.',
@@ -86,7 +90,7 @@ const SECTIONS: Section[] = [
     icon: '🗓️',
     title: '7. Cuánto tiempo conservamos los datos',
     paragraphs: [
-      'Los datos de tu cuenta se conservan mientras la cuenta esté activa. Los reportes y registros operativos se mantienen durante el plazo que exige la normativa municipal y luego se eliminan o se anonimizan.',
+      'Los datos de tu cuenta se conservan mientras la cuenta esté activa. Los reportes y registros operativos se mantienen durante el plazo que exige la normativa aplicable y luego se eliminan o se anonimizan.',
       'Si solicitas la eliminación de tu cuenta, borramos tus datos personales salvo aquellos que debamos conservar por obligación legal.',
       'Puedes eliminar tu cuenta desde la sección "Mi cuenta" de la app o solicitarlo en ecopillco.com/eliminar-cuenta y en el correo de contacto. Si eres conductor y tienes registros operativos, coordinamos la baja por correo para no perder el historial del servicio.',
     ],
@@ -105,7 +109,7 @@ const SECTIONS: Section[] = [
     icon: '🙋',
     title: '9. Tus derechos',
     paragraphs: [
-      'Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) desde el Centro de ayuda de la app o presentando una solicitud en la mesa de partes de la municipalidad.',
+      'Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) desde el Centro de ayuda de la app o escribiendo a ' + PRIVACY_EMAIL + '.',
       'Responderemos en el plazo que establece la ley. Si consideras que no atendimos tu solicitud, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.',
     ],
   },
@@ -134,7 +138,7 @@ const SECTIONS: Section[] = [
 ];
 
 export default function PrivacyScreen() {
-  return <AppScreen title="Política de privacidad" subtitle="EcoPillco · Municipalidad de Pillcomarca">
+  return <AppScreen title="Política de privacidad" subtitle="EcoPillco · Pillco Marca">
     <Card style={styles.hero}>
       <View style={styles.heroHead}>
         <View style={styles.heroIcon}><Text style={styles.heroEmoji}>🛡️</Text></View>
@@ -145,7 +149,7 @@ export default function PrivacyScreen() {
           </Text>
         </View>
       </View>
-      <Badge tone="green" dot>Última actualización: 26 de noviembre de 2026</Badge>
+      <Badge tone="green" dot>Última actualización: 30 de noviembre de 2026</Badge>
     </Card>
 
     {SECTIONS.map((section) => <Card key={section.title} style={styles.section}>
@@ -173,16 +177,28 @@ export default function PrivacyScreen() {
         <Text style={styles.contactIcon}>✉️</Text>
         <Text type="smallBold" style={{ flex: 1 }}>{PRIVACY_EMAIL}</Text>
       </Pressable>
+      <Pressable accessibilityRole="link" accessibilityLabel="Abrir el sitio web de EcoPillco"
+        onPress={() => Linking.openURL('https://ecopillco.com').catch(() => undefined)}
+        style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
+        <Text style={styles.contactIcon}>🌐</Text>
+        <Text type="smallBold" style={{ flex: 1 }}>https://ecopillco.com</Text>
+      </Pressable>
       <Pressable accessibilityRole="link" accessibilityLabel="Cómo eliminar mi cuenta"
         onPress={() => router.push(DELETE_ACCOUNT_PATH)}
         style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
         <Text style={styles.contactIcon}>🗑️</Text>
         <Text type="smallBold" style={{ flex: 1 }}>Eliminar mi cuenta</Text>
       </Pressable>
+      <Pressable accessibilityRole="link" accessibilityLabel="Ver las fuentes oficiales del distrito"
+        onPress={() => router.push('/official-sources')}
+        style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
+        <Text style={styles.contactIcon}>🏛️</Text>
+        <Text type="smallBold" style={{ flex: 1 }}>Fuentes oficiales del distrito</Text>
+      </Pressable>
       <View style={styles.contactRow}>
         <Text style={styles.contactIcon}>📍</Text>
         <Text type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-          Municipalidad Distrital de Pillcomarca, Huánuco, Perú.
+          Pillco Marca, Huánuco, Perú.
         </Text>
       </View>
     </Card>

@@ -17,7 +17,7 @@ export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
   { label: 'Ruta asignada', icon: '🚛', detail: 'Tu recorrido, camión y avance', href: '/collector-route' },
   { label: 'Mapa', icon: '🗺️', detail: 'Camión y sector en tiempo real', href: '/collector-map' },
   { label: 'Mapa en vivo', icon: '🧭', detail: 'Pantalla completa del recorrido', href: '/collector-live-map' },
-  { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo municipal', href: '/notifications' },
+  { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo de limpieza', href: '/notifications' },
   { label: 'Ayuda', icon: '💡', detail: 'Guías y soporte para tu jornada', href: '/help-tutorials' },
   { label: 'Tipificación de residuos', icon: '♻️', detail: 'Clasificación y pesajes', href: '/waste-typing' },
   { label: 'Registro operativo', icon: '📝', detail: 'Novedades del recorrido en campo', href: '/field-registro' },
@@ -116,7 +116,7 @@ export function ConductorMenu({ active }: { active?: string }) {
               : <><Text style={styles.signOutIcon}>🚪</Text><Text style={styles.signOutLabel}>Cerrar sesión</Text></>}
           </Pressable>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Text style={styles.footnote}>Municipalidad Distrital de Pillcomarca</Text>
+          <Text style={styles.footnote}>EcoPillco · Pillco Marca</Text>
         </View>
       </View>
     </Modal>

@@ -13,12 +13,12 @@ const services: { icon: string; title: string; desc: string; href: Href }[] = [
   { icon: '🔔', title: 'Avisos del distrito', desc: 'Horarios, alertas y campañas', href: '/notifications' },
   { icon: '💡', title: 'Centro de ayuda', desc: 'Guías paso a paso para usar la app', href: '/help-tutorials' },
   { icon: '📍', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/citizen-map' },
-  { icon: '🏗️', title: 'Obras municipales', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
+  { icon: '🏗️', title: 'Obras del distrito', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
   { icon: '⭐', title: 'Calificar el servicio', desc: 'Cuéntanos cómo podemos mejorar', href: '/rating' },
 ];
 
 export default function ServicesScreen() {
-  return <AppScreen title="Servicios" subtitle="Tu municipalidad, a un toque" footer={<CitizenNav active="Servicios" />}>
+  return <AppScreen title="Servicios" subtitle="Todo el distrito, a un toque" footer={<CitizenNav active="Servicios" />}>
     <NoticeBanner location="servicios" />
     <HeroCard>
       <View style={styles.heroRow}>
@@ -45,7 +45,7 @@ export default function ServicesScreen() {
       </View>
     </Card>
 
-    <Text type="small" style={styles.footer}>EcoPillco · Municipalidad Distrital de Pillcomarca</Text>
+    <Text type="small" style={styles.footer}>EcoPillco · Pillco Marca</Text>
   </AppScreen>;
 }
 

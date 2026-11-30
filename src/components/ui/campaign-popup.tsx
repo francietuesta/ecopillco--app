@@ -130,7 +130,7 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
               {hasLink ? <AppButton variant="secondary" title="Cerrar" onPress={close} /> : null}
             </View>
 
-            <Text style={styles.footnote}>Municipalidad Distrital de Pillcomarca · EcoPillco</Text>
+            <Text style={styles.footnote}>EcoPillco · Pillco Marca</Text>
           </View>
         </View>
       </ScrollView>

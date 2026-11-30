@@ -118,6 +118,7 @@ export async function dispatchReport(id: string, input: {
   vehiculo: string;
   asignadoA: string;
   nota: string;
+  descripcion?: string;
   despachadoPor?: string | null;
 }): Promise<void> {
   const { error } = await supabase.from('reportes').update({
@@ -132,8 +133,28 @@ export async function dispatchReport(id: string, input: {
   }).eq('id', id);
   if (error) {
     if (error.code === 'PGRST204' || error.code === '42703') {
-      throw new Error('Falta aplicar la migración 202611290003 para guardar el despacho.');
+      throw new Error('Falta aplicar la migración de despacho para guardar estos campos.');
     }
     throw new Error('No se pudo despachar el reporte. Revisa la conexión y tus permisos.');
+  }
+
+  // Aviso para los conductores. Si la tabla de notificaciones no existe o
+  // falla, el despacho ya quedó guardado y no se pierde.
+  try {
+    const now = new Date().toISOString();
+    const description = (input.descripcion || 'Reporte ciudadano').trim().slice(0, 180);
+    await supabase.from('notificaciones').insert({
+      titulo: `Nuevo despacho · urgencia ${input.urgencia}`,
+      contenido: `${description}. Cuadrilla: ${input.cuadrilla || input.asignadoA || 'por asignar'}. Vehículo: ${input.vehiculo || 'por asignar'}.`,
+      tipo: 'alerta',
+      // "personal" es el valor heredado que la app interpreta como conductores.
+      para: 'personal',
+      sector: input.cuadrilla || input.asignadoA || null,
+      leido: false,
+      fecha_enviado: now,
+      created_at: now,
+    });
+  } catch {
+    // El despacho no depende de la notificación.
   }
 }

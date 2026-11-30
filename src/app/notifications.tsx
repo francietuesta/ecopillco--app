@@ -63,7 +63,7 @@ function InboxScreen({ role, emptyIcon }: { role: 'ciudadano' | 'conductor'; emp
         <Text type="small" themeColor="textSecondary">
           {role === 'conductor'
             ? 'Mensajes del equipo administrativo para tu jornada de recolección.'
-            : 'Horarios, alertas y campañas que envía la Municipalidad de Pillcomarca.'}
+            : 'Horarios, alertas y campañas del distrito.'}
         </Text>
       </View>
       <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>{unreadCount ? `${unreadCount} sin leer` : 'Todo leído'}</Badge>

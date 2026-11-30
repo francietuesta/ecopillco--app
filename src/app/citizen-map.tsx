@@ -165,7 +165,7 @@ export default function CitizenMapScreen() {
         <View style={styles.introIcon}><Text style={styles.introEmoji}>📣</Text></View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text type="subtitle">¿Algo necesita atención?</Text>
-          <Text type="small" themeColor="textSecondary">Tu reporte llega al equipo municipal y aparece en el mapa de la comunidad.</Text>
+          <Text type="small" themeColor="textSecondary">Tu reporte llega al equipo de limpieza y aparece en el mapa de la comunidad.</Text>
         </View>
       </View>
 

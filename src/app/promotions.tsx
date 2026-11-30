@@ -69,7 +69,7 @@ export default function PromotionsScreen() {
       </View>
       <Text type="small" style={styles.pointsHelp}>
         Los eco-puntos se acumulan con cada entrega de segregación registrada por el camión.
-        El catálogo de canjes se habilitará con la tarifa oficial de la municipalidad.
+        El catálogo de canjes se habilitará con la tarifa oficial del servicio.
       </Text>
     </Card>
 

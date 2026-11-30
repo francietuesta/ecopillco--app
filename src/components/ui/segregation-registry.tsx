@@ -66,7 +66,7 @@ export function SegregationRegistry() {
   });
 
   const sourceNotice = source === 'supabase'
-    ? 'Padrón oficial en Supabase (tabla codigos_segregacion). Los vecinos activos pueden escanear su código desde la app del conductor.'
+    ? 'Padrón activo en Supabase (tabla codigos_segregacion). Los vecinos activos pueden escanear su código desde la app del conductor.'
     : source === 'local'
       ? 'Modo local: los cambios se guardaron en este dispositivo. Aplica la migración 202611240002_segregation_qr.sql para compartir el padrón con todos los celulares.'
       : 'Padrón de demostración: puedes agregar a los vecinos reales ahora; mientras la tabla no exista en Supabase, los cambios quedarán en este dispositivo.';
