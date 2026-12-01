@@ -11,7 +11,7 @@ export type CitizenMenuOption = { label: string; icon: string; href: Href };
 /**
  * Menú desplegable del ciudadano: Inicio, Novedades, Avisos, Beneficios,
  * Alerta Ciudadana (reportes y centro de ayuda), Mi domicilio, Mapa en vivo,
- * Cronograma distrital, Política de privacidad y Fuentes oficiales.
+ * Cronograma distrital y Política de privacidad.
  */
 export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Inicio', icon: '🏠', href: '/' },
@@ -26,12 +26,12 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Tutoriales', icon: '📚', href: '/tutorials' },
   { label: 'Mi perfil', icon: '👤', href: '/account' },
   { label: 'Política de privacidad', icon: '🛡️', href: '/privacy' },
-  { label: 'Fuentes oficiales', icon: '🏛️', href: '/official-sources' },
 ];
 
 const ROLE_LABEL: Record<Role, string> = {
   ciudadano: 'Ciudadano',
   conductor: 'Conductor',
+  cuadrilla: 'Cuadrilla',
   supervisor: 'Supervisor',
   administrativo: 'Administrativo',
 };
@@ -90,7 +90,7 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
                 <Text style={styles.profileRole} numberOfLines={1}>
-                  {ROLE_LABEL[profile?.role ?? 'ciudadano']} · Ver mi perfil ›
+                  {profile?.displayRole ?? ROLE_LABEL[profile?.role ?? 'ciudadano']} · Ver mi perfil ›
                 </Text>
               </View>
             </Pressable>

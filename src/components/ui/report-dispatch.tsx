@@ -5,7 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, Field, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { loadTeam, type TeamMember } from '@/lib/operations-team';
-import { dispatchReport, type Report } from '@/lib/reports';
+import { dispatchReport, fetchFieldAccounts, type FieldAccount, type Report } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 
 const URGENCIES: { id: 'alta' | 'media' | 'baja'; label: string; tone: 'red' | 'amber' | 'green' }[] = [
@@ -27,7 +27,9 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
   const { profile } = useSession();
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [accounts, setAccounts] = useState<FieldAccount[]>([]);
   const [loadingTeam, setLoadingTeam] = useState(false);
+  const [asignadoId, setAsignadoId] = useState<string | null>(report.asignado_usuario_id ?? null);
   const [urgencia, setUrgencia] = useState<'alta' | 'media' | 'baja'>(report.urgencia ?? 'media');
   const [cuadrilla, setCuadrilla] = useState(report.cuadrilla ?? '');
   const [vehiculo, setVehiculo] = useState(report.vehiculo ?? '');
@@ -41,13 +43,22 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
     setOpen(true);
     setError('');
     setSuccess('');
-    if (members.length) return;
+    if (members.length && accounts.length) return;
     setLoadingTeam(true);
     try {
-      const result = await loadTeam();
-      setMembers(result.members.filter((member) => member.activo));
-    } catch {
-      setError('No pudimos cargar el equipo operativo. Puedes escribir la cuadrilla a mano.');
+      const [teamResult, accountResult] = await Promise.allSettled([
+        loadTeam(),
+        fetchFieldAccounts(),
+      ]);
+      if (teamResult.status === 'fulfilled') {
+        setMembers(teamResult.value.members.filter((member) => member.activo));
+      }
+      if (accountResult.status === 'fulfilled') {
+        setAccounts(accountResult.value);
+      }
+      if (teamResult.status === 'rejected' && accountResult.status === 'rejected') {
+        setError('No pudimos cargar el equipo. Puedes escribir la cuadrilla a mano.');
+      }
     } finally {
       setLoadingTeam(false);
     }
@@ -57,6 +68,13 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
     setAsignadoA(member.nombre);
     setCuadrilla(member.rol === 'auxiliar' ? cuadrilla : member.nombre);
     setVehiculo(member.vehiculo);
+    setAsignadoId(null);
+  };
+
+  const chooseAccount = (account: FieldAccount) => {
+    setAsignadoId(account.id);
+    setAsignadoA(account.nombre);
+    if (!cuadrilla.trim()) setCuadrilla(account.rol === 'cuadrilla' ? account.nombre : '');
   };
 
   const submit = async () => {
@@ -72,6 +90,7 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
         cuadrilla: cuadrilla || asignadoA,
         vehiculo,
         asignadoA,
+        asignadoId,
         nota,
         descripcion: report.descripcion,
         despachadoPor: profile?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profile.id)
@@ -148,6 +167,30 @@ export function ReportDispatchButton({ report, onDone }: { report: Report; onDon
                   </Text>
                 </Pressable>;
               })}
+            </View> : null}
+            {accounts.length ? <View style={styles.group}>
+              <Text type="smallBold">Cuenta que recibirá el aviso</Text>
+              <Text type="small" themeColor="textSecondary">
+                Si eliges una cuenta, solo esa persona recibe la notificación del despacho.
+              </Text>
+              <View style={styles.memberGrid}>
+                {accounts.map((account) => {
+                  const active = asignadoId === account.id;
+                  return <Pressable key={account.id} accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => chooseAccount(account)}
+                    style={[styles.member, active && styles.memberActive]}>
+                    <Text type="small" style={[styles.memberName, active && styles.memberNameActive]} numberOfLines={1}>
+                      {account.nombre}
+                    </Text>
+                    <Text type="small" style={[styles.memberDetail, active && styles.memberNameActive]} numberOfLines={1}>
+                      {account.rol === 'cuadrilla' ? 'Cuadrilla' : 'Conductor'}
+                    </Text>
+                  </Pressable>;
+                })}
+              </View>
+              {asignadoId ? <AppButton compact variant="secondary" title="Quitar cuenta asignada"
+                onPress={() => setAsignadoId(null)} /> : null}
             </View> : null}
             <Field label="Nombre de la cuadrilla" value={cuadrilla} onChangeText={setCuadrilla}
               placeholder="Ej. Cuadrilla RUTA I" maxLength={120} editable={!saving} />

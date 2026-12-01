@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
  * del panel y de la app del conductor.
  */
 
-export type ManagedRole = 'ciudadano' | 'conductor' | 'administrativo' | 'supervisor';
+export type ManagedRole = 'ciudadano' | 'conductor' | 'cuadrilla' | 'administrativo' | 'supervisor';
 
 export type ManagedUser = {
   id: string;
@@ -41,6 +41,7 @@ export const MANAGED_ROLES: {
   id: ManagedRole; label: string; detail: string; icon: string;
 }[] = [
   { id: 'conductor', label: 'Conductor', detail: 'App de campo · 2FA por correo', icon: '🚛' },
+  { id: 'cuadrilla', label: 'Cuadrilla', detail: 'App del conductor · 2FA por correo', icon: '👷' },
   { id: 'supervisor', label: 'Supervisor', detail: 'Panel operativo · 2FA por correo', icon: '📋' },
   { id: 'administrativo', label: 'Administrativo', detail: 'Panel completo · 2FA por correo', icon: '🏛️' },
   { id: 'ciudadano', label: 'Ciudadano', detail: 'Portal ciudadano', icon: '👤' },
@@ -50,9 +51,11 @@ export function roleMeta(role: string) {
   const normalized = role.trim().toLowerCase();
   const id: ManagedRole = normalized === 'conductor' || normalized === 'recolector'
     ? 'conductor'
-    : normalized === 'supervisor' || normalized === 'supervisora'
-      ? 'supervisor'
-      : ['admin', 'administrador', 'administrativo'].includes(normalized) ? 'administrativo' : 'ciudadano';
+    : normalized === 'cuadrilla' || normalized === 'cuadrillero' || normalized === 'cuadrilleros'
+      ? 'cuadrilla'
+      : normalized === 'supervisor' || normalized === 'supervisora'
+        ? 'supervisor'
+        : ['admin', 'administrador', 'administrativo'].includes(normalized) ? 'administrativo' : 'ciudadano';
   return MANAGED_ROLES.find((item) => item.id === id)!;
 }
 

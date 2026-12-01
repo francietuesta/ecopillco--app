@@ -14,7 +14,7 @@ import { formatBirthDate, formatPhone } from '@/lib/citizen-data';
 import { PERMISSION_META, type Permission } from '@/lib/permissions';
 import { LOCAL_ADMIN_ID } from '@/lib/session';
 
-const FILTERS = ['Todos', 'Conductores', 'Supervisores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
+const FILTERS = ['Todos', 'Conductores', 'Cuadrillas', 'Supervisores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
 
 const EMPTY_DRAFT = { nombre: '', email: '', password: '', rol: 'conductor' as ManagedRole };
 
@@ -68,12 +68,14 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
   const total = users.length;
   const active = users.filter((user) => user.activo).length;
   const drivers = users.filter((user) => user.rol === 'conductor').length;
+  const crews = users.filter((user) => user.rol === 'cuadrilla').length;
   const supervisors = users.filter((user) => user.rol === 'supervisor').length;
   const admins = users.filter((user) => user.rol === 'administrativo').length;
 
   const query = search.trim().toLowerCase();
   const visible = users.filter((user) => {
     if (filter === 'Conductores' && user.rol !== 'conductor') return false;
+    if (filter === 'Cuadrillas' && user.rol !== 'cuadrilla') return false;
     if (filter === 'Supervisores' && user.rol !== 'supervisor') return false;
     if (filter === 'Administrativos' && user.rol !== 'administrativo') return false;
     if (filter === 'Ciudadanos' && user.rol !== 'ciudadano') return false;
@@ -211,6 +213,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       <Stat value={admins} label="administrativos" icon="🏛️" />
       <Stat value={supervisors} label="supervisores" icon="📋" />
       <Stat value={drivers} label="conductores" icon="🚛" />
+      <Stat value={crews} label="cuadrillas" icon="👷" />
     </View>
 
     <SectionTitle action={<Badge tone="blue">Credenciales reales</Badge>}>Crear cuenta</SectionTitle>

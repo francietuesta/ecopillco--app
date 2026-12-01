@@ -27,6 +27,7 @@ export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
 const ROLE_LABEL: Record<Role, string> = {
   ciudadano: 'Ciudadano',
   conductor: 'Conductor',
+  cuadrilla: 'Cuadrilla',
   supervisor: 'Supervisor',
   administrativo: 'Administrativo',
 };
@@ -83,7 +84,7 @@ export function ConductorMenu({ active }: { active?: string }) {
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
               <Text style={styles.profileRole} numberOfLines={1}>
-                {ROLE_LABEL[profile?.role ?? 'conductor']} · EcoPillco
+                {profile?.displayRole ?? ROLE_LABEL[profile?.role ?? 'conductor']} · EcoPillco
               </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Cerrar menú" hitSlop={8}

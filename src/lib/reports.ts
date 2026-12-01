@@ -17,6 +17,7 @@ export type Report = {
   cuadrilla?: string;
   vehiculo?: string;
   asignado_a?: string;
+  asignado_usuario_id?: string | null;
   despachado_en?: string;
   despachado_por?: string;
   nota_despacho?: string;
@@ -42,6 +43,7 @@ function normalizeReport(row: Record<string, unknown>): Report {
     cuadrilla: String(row.cuadrilla || ''),
     vehiculo: String(row.vehiculo || ''),
     asignado_a: String(row.asignado_a || ''),
+    asignado_usuario_id: row.asignado_usuario_id ? String(row.asignado_usuario_id) : null,
     despachado_en: row.despachado_en ? String(row.despachado_en) : undefined,
     despachado_por: row.despachado_por ? String(row.despachado_por) : undefined,
     nota_despacho: String(row.nota_despacho || ''),
@@ -111,12 +113,26 @@ export async function uploadReportPhoto(uri: string, userId: string): Promise<st
   }
 }
 
+export type FieldAccount = { id: string; nombre: string; rol: string };
+
+/** Cuentas de conductor/cuadrilla que el panel puede asignar a un despacho. */
+export async function fetchFieldAccounts(): Promise<FieldAccount[]> {
+  const { data, error } = await supabase.rpc('ecopillco_field_accounts');
+  if (error) throw error;
+  return (data || []).map((row: Record<string, unknown>) => ({
+    id: String(row.id),
+    nombre: String(row.nombre || 'Cuadrilla'),
+    rol: String(row.rol || 'cuadrilla'),
+  }));
+}
+
 /** Despacha una alerta a una cuadrilla y deja el registro en el reporte. */
 export async function dispatchReport(id: string, input: {
   urgencia: 'alta' | 'media' | 'baja';
   cuadrilla: string;
   vehiculo: string;
   asignadoA: string;
+  asignadoId?: string | null;
   nota: string;
   descripcion?: string;
   despachadoPor?: string | null;
@@ -127,6 +143,7 @@ export async function dispatchReport(id: string, input: {
     cuadrilla: input.cuadrilla.trim(),
     vehiculo: input.vehiculo.trim(),
     asignado_a: input.asignadoA.trim(),
+    asignado_usuario_id: input.asignadoId || null,
     nota_despacho: input.nota.trim(),
     despachado_en: new Date().toISOString(),
     despachado_por: input.despachadoPor || null,
@@ -149,6 +166,7 @@ export async function dispatchReport(id: string, input: {
       tipo: 'alerta',
       // "personal" es el valor heredado que la app interpreta como conductores.
       para: 'personal',
+      usuario_id: input.asignadoId || null,
       sector: input.cuadrilla || input.asignadoA || null,
       leido: false,
       fecha_enviado: now,

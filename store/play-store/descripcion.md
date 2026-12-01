@@ -39,7 +39,6 @@ EcoPillco es una aplicación independiente, desarrollada en Pillco Marca, Huánu
 La información del servicio se basa en datos públicos y en los canales oficiales del distrito:
 • https://www.gob.pe/munipillcomarca
 • https://munipillcomarca.gob.pe
-• https://www.gob.pe/minam
 
 Para trámites, reclamos formales o información oficial, acude directamente a la municipalidad.
 

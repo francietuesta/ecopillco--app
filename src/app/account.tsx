@@ -16,6 +16,7 @@ import { formatKg, formatRecordDate } from '@/lib/waste-typing';
 const ROLE_LABEL: Record<Role, string> = {
   ciudadano: 'Ciudadano',
   conductor: 'Conductor',
+  cuadrilla: 'Cuadrilla',
   supervisor: 'Supervisor',
   administrativo: 'Administrativo',
 };
@@ -44,6 +45,7 @@ export default function AccountScreen() {
 
   const details = data?.details;
   const role = details?.rol ?? profile?.role ?? 'ciudadano';
+  const roleLabel = profile?.displayRole ?? ROLE_LABEL[role];
   const name = details?.nombre || profile?.name?.trim() || 'Usuario';
   const email = details?.email || profile?.email || '';
   const active = details?.activo !== false;
@@ -78,7 +80,7 @@ export default function AccountScreen() {
         </Text>
       </View>
       <View style={styles.badges}>
-        <Badge tone="blue">{ROLE_LABEL[role]}</Badge>
+        <Badge tone="blue">{roleLabel}</Badge>
         <Badge tone={active ? 'green' : 'red'} dot>{active ? 'Activa' : 'Suspendida'}</Badge>
       </View>
     </Card>
@@ -92,7 +94,7 @@ export default function AccountScreen() {
     <Card style={styles.section}>
       <DataRow icon="👤" label="Nombre completo" value={name} />
       <DataRow icon="✉️" label="Correo electrónico" value={email || 'No registrado'} selectable />
-      <DataRow icon="🪪" label="Rol" value={ROLE_LABEL[role]} />
+      <DataRow icon="🪪" label="Rol" value={roleLabel} />
       <DataRow icon="🟢" label="Estado" value={active ? 'Cuenta activa' : 'Cuenta suspendida'} />
       <DataRow icon="📅" label="Miembro desde" value={formatAccountDate(details?.createdAt)} />
       <DataRow icon="🕒" label="Último acceso" value={details?.lastSignInAt ? formatRecordDate(details.lastSignInAt) : 'No disponible'} />
@@ -199,7 +201,6 @@ export default function AccountScreen() {
     <Card style={styles.section}>
       <DataRow icon="🔐" label="Verificación en dos pasos" value="Activada · cada inicio de sesión pide un código enviado a tu correo" />
       <AppButton variant="outline" icon="🛡️" title="Política de privacidad" onPress={() => router.push('/privacy')} />
-      <AppButton variant="outline" icon="🏛️" title="Fuentes oficiales del distrito" onPress={() => router.push('/official-sources')} />
       <AppButton variant="outline" icon="📄" title="Cómo eliminar mi cuenta" onPress={() => router.push(DELETE_ACCOUNT_PATH)} />
       {error ? <Notice error>{error}</Notice> : null}
       <AppButton variant="outline" icon="🚪" title="Cerrar sesión" loading={signingOut} onPress={() => void handleSignOut()} />

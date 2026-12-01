@@ -29,6 +29,8 @@ export type AppNotification = {
   banner_ubicacion: NoticeBannerLocation | null;
   /** URL pública de la imagen adjunta al aviso (opcional). */
   imagen_url: string | null;
+  /** Destinatario directo; null significa aviso general. */
+  usuario_id?: string | null;
 };
 
 export type NoticeRole = 'ciudadano' | 'conductor' | 'supervisor' | 'administrativo';
@@ -155,6 +157,7 @@ export function normalizeNotification(row: Record<string, unknown>): AppNotifica
     banner: row.banner === true,
     banner_ubicacion: normalizeBannerLocation(row.banner_ubicacion),
     imagen_url: typeof row.imagen_url === 'string' && row.imagen_url.trim() ? row.imagen_url : null,
+    usuario_id: typeof row.usuario_id === 'string' ? row.usuario_id : null,
   };
 }
 
@@ -221,6 +224,13 @@ export function useNotifications(role: NoticeRole) {
           query = query.in('para', role === 'conductor'
             ? ['todos', 'conductor', 'personal']
             : ['todos', 'zona', 'ciudadano']);
+          if (role === 'conductor') {
+            const { data: auth } = await supabase.auth.getUser();
+            const userId = auth.user?.id;
+            if (userId) {
+              query = query.or(`usuario_id.is.null,usuario_id.eq.${userId}`);
+            }
+          }
         }
         const { data, error } = await query;
         if (error) throw error;

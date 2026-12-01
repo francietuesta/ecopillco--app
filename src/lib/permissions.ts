@@ -1,4 +1,4 @@
-export type PanelRole = 'ciudadano' | 'conductor' | 'administrativo' | 'supervisor';
+export type PanelRole = 'ciudadano' | 'conductor' | 'cuadrilla' | 'administrativo' | 'supervisor';
 
 export type Permission =
   | 'monitoreo'
@@ -35,7 +35,7 @@ export function permissionsForRole(role: PanelRole | string): Permission[] {
   if (role === 'supervisor') {
     return ['monitoreo', 'programacion', 'reportes', 'equipo', 'exportaciones', 'avisos', 'puntos'];
   }
-  if (role === 'conductor') return [];
+  if (role === 'conductor' || role === 'cuadrilla') return [];
   return [];
 }
 

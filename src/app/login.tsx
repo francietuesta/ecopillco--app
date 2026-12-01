@@ -56,9 +56,10 @@ function registrationError(error: { code?: string; status?: number; message?: st
   }
 }
 
-const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string }[] = [
+const accessRoles: { id: 'ciudadano' | 'conductor' | 'cuadrilla'; title: string; icon: string }[] = [
   { id: 'ciudadano', title: 'Ciudadano', icon: '👤' },
   { id: 'conductor', title: 'Conductor', icon: '🚛' },
+  { id: 'cuadrilla', title: 'Cuadrilla', icon: '👷' },
 ];
 /** Public self-registration only creates citizen accounts. */
 const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadano');
@@ -86,7 +87,7 @@ export default function LoginScreen() {
   const [district, setDistrict] = useState<string>(DEFAULT_LOCATION.distrito);
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | null>(null);
+  const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | 'cuadrilla' | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const registering = !isDesktop && mode === 'register';
@@ -121,7 +122,7 @@ export default function LoginScreen() {
     try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
     finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
   };
-  const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
+  const submit = async (selectedRole: 'ciudadano' | 'conductor' | 'cuadrilla' = 'ciudadano') => {
     if (loading) return;
     setError(''); setSuccess('');
 
@@ -176,7 +177,8 @@ export default function LoginScreen() {
     let accountCreated = false;
     try {
       if (!registering) {
-        const result = await signIn(email, password, selectedRole);
+        const authRole = selectedRole === 'cuadrilla' ? 'conductor' : selectedRole;
+        const result = await signIn(email, password, authRole);
         if (result.status === 'code_sent') {
           setStep('code'); setCode('');
           setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para completar el acceso.`);
@@ -378,9 +380,9 @@ export default function LoginScreen() {
             ) : (
               <View style={styles.roleButtons}>
                 {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
-                  title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.id}`}
+                  title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.title}`}
                   icon={option.icon}
-                  variant={option.id === 'conductor' ? 'secondary' : 'primary'}
+                  variant={option.id === 'conductor' || option.id === 'cuadrilla' ? 'secondary' : 'primary'}
                   disabled={loading}
                   loading={loading && pendingRole === option.id}
                   onPress={() => void submit(option.id)} />)}
@@ -403,10 +405,6 @@ export default function LoginScreen() {
             <Pressable accessibilityRole="link" accessibilityLabel="Política de privacidad"
               hitSlop={8} onPress={() => router.push('/privacy')} style={({ pressed }) => pressed && { opacity: 0.7 }}>
               <Text style={styles.footerLink}>Política de privacidad</Text>
-            </Pressable>
-            <Pressable accessibilityRole="link" accessibilityLabel="Fuentes oficiales del distrito"
-              hitSlop={8} onPress={() => router.push('/official-sources')} style={({ pressed }) => pressed && { opacity: 0.7 }}>
-              <Text style={styles.footerLink}>Fuentes oficiales · munipillcomarca.gob.pe</Text>
             </Pressable>
             <Text style={styles.footerLeaf}>🌿</Text>
           </View>

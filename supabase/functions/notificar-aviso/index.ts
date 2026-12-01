@@ -22,6 +22,7 @@ type NoticeRow = {
   para: string;
   sector: string | null;
   banner: boolean;
+  usuario_id: string | null;
 };
 
 type TokenRow = { token: string; usuario_id: string };
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
 
   const { data: notices, error: noticesError } = await supabase
     .from('notificaciones')
-    .select('id, titulo, contenido, tipo, para, sector, banner')
+    .select('id, titulo, contenido, tipo, para, sector, banner, usuario_id')
     .is('push_enviado_en', null)
     .order('created_at', { ascending: true })
     .limit(20);
@@ -132,10 +133,16 @@ Deno.serve(async (req) => {
           ? ['ciudadano']
           : ['ciudadano', 'conductor'];
 
-    for (const [userId, tokens] of tokensByUser) {
+    const recipientIds = notice.usuario_id
+      ? [notice.usuario_id]
+      : Array.from(tokensByUser.keys());
+
+    for (const userId of recipientIds) {
+      const tokens = tokensByUser.get(userId);
+      if (!tokens?.length) continue;
       const user = users.get(userId);
       if (!user || user.activo === false) continue;
-      if (!targetRoles.includes(user.rol?.trim().toLowerCase())) continue;
+      if (!notice.usuario_id && !targetRoles.includes(user.rol?.trim().toLowerCase())) continue;
       for (const token of tokens) {
         messages.push({
           to: token,

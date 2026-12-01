@@ -6,7 +6,15 @@ import type { User } from '@supabase/supabase-js';
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 
 export type Role = PanelRole;
-export type Profile = { id: string; role: Role; name: string; email?: string; permissions: string[] };
+export type Profile = {
+  id: string;
+  role: Role;
+  name: string;
+  email?: string;
+  permissions: string[];
+  /** Etiqueta visible cuando la cuenta es de cuadrilla pero usa la UI del conductor. */
+  displayRole?: string;
+};
 
 // Cuenta administrativa de demostración para el panel de escritorio.
 // Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
@@ -105,6 +113,7 @@ function normalizeRole(value: string): Role | null {
   const role = value.trim().toLowerCase();
   if (role === 'ciudadano') return 'ciudadano';
   if (role === 'conductor' || role === 'recolector') return 'conductor';
+  if (role === 'cuadrilla' || role === 'cuadrillero' || role === 'cuadrilleros') return 'conductor';
   if (role === 'supervisor' || role === 'supervisora') return 'supervisor';
   if (['admin', 'administrador', 'administrativo'].includes(role)) return 'administrativo';
   return null;
@@ -212,12 +221,15 @@ async function loadProfile(user: User): Promise<Profile> {
   if (!role) throw new Error('Tu cuenta no tiene un rol habilitado. Contacta a la administración.');
   if ((data as { activo?: boolean | null }).activo === false) throw new Error(SUSPENDED_PROFILE_ERROR);
   const permissions = normalizePermissions((data as { permisos?: unknown }).permisos, role);
+  const rawRole = String((data as { rol?: unknown }).rol || '').trim().toLowerCase();
+  const isCrew = rawRole === 'cuadrilla' || rawRole === 'cuadrillero' || rawRole === 'cuadrilleros';
   return {
     id: user.id,
     role,
     name: data.nombre || 'Vecino',
     email: user.email?.trim() || undefined,
     permissions,
+    ...(isCrew ? { displayRole: 'Cuadrilla' } : {}),
   };
 }
 
@@ -291,13 +303,15 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const normalizedEmail = email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw new Error(signInError(error));
-    // Verificación en dos pasos obligatoria para conductores.
-    if (selectedRole === 'conductor') {
+    // La cuadrilla reutiliza el acceso del conductor, con la misma verificación 2FA.
+    const expectedRole = selectedRole === 'cuadrilla' ? 'conductor' : selectedRole;
+    // Verificación en dos pasos obligatoria para conductores y cuadrillas.
+    if (expectedRole === 'conductor') {
       try {
         // Valida rol y estado antes de enviar el código: una cuenta suspendida
         // no debe recibir el paso de 2FA.
         const next = await loadProfile(data.user);
-        if (next.role !== selectedRole) {
+        if (next.role !== expectedRole) {
           throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
         }
         await sendEmailCode(normalizedEmail);
@@ -310,7 +324,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
     try {
       const next = await loadProfile(data.user);
-      if (selectedRole && next.role !== selectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+      if (expectedRole && next.role !== expectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
       await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       resetCampaignSession();
       setProfile(next);

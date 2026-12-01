@@ -62,6 +62,7 @@ type TabId = typeof TABS[number]['label'];
 const ROLES = [
   { id: 'ciudadano', label: 'Ciudadano' },
   { id: 'conductor', label: 'Conductor' },
+  { id: 'cuadrilla', label: 'Cuadrilla' },
   { id: 'supervisor', label: 'Supervisor' },
   { id: 'administrativo', label: 'Administrativo' },
 ] as const;

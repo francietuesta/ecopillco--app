@@ -189,12 +189,6 @@ export default function PrivacyScreen() {
         <Text style={styles.contactIcon}>🗑️</Text>
         <Text type="smallBold" style={{ flex: 1 }}>Eliminar mi cuenta</Text>
       </Pressable>
-      <Pressable accessibilityRole="link" accessibilityLabel="Ver las fuentes oficiales del distrito"
-        onPress={() => router.push('/official-sources')}
-        style={({ pressed }) => [styles.contactRow, pressed && styles.pressed]}>
-        <Text style={styles.contactIcon}>🏛️</Text>
-        <Text type="smallBold" style={{ flex: 1 }}>Fuentes oficiales del distrito</Text>
-      </Pressable>
       <View style={styles.contactRow}>
         <Text style={styles.contactIcon}>📍</Text>
         <Text type="small" themeColor="textSecondary" style={{ flex: 1 }}>

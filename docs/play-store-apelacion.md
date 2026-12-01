@@ -31,13 +31,13 @@ Hemos corregido el problema señalado en la Política de afirmaciones engañosas
 2. La descripción incluye las fuentes oficiales del Estado peruano:
    - https://www.gob.pe/munipillcomarca
    - https://munipillcomarca.gob.pe
-3. La app muestra una pantalla pública "Fuentes oficiales" con esos mismos
-   enlaces y la aclaración de que no reemplaza los canales oficiales.
+3. La aplicación no afirma en ninguna pantalla ser oficial ni estar afiliada a la
+   municipalidad; se corrigieron los textos internos que podían sugerirlo.
 
 La aplicación ofrece información de consulta y reporte sobre el servicio de
 residuos del distrito, basada en datos públicos, sin atribuirse carácter oficial.
 
-Adjuntamos capturas de la ficha actualizada y de la pantalla de fuentes oficiales.
+Adjuntamos capturas de la ficha actualizada y de las pantallas principales de la app.
 
 Atentamente,
 [nombre]

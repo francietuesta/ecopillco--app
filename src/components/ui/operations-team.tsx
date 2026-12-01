@@ -149,6 +149,10 @@ export function OperationsTeam() {
 
   return <>
     <Notice>{sourceNotice}</Notice>
+    <Notice>
+      Para que un integrante entre a la app, crea una cuenta con rol <Text type="smallBold">Cuadrilla</Text> en
+      Usuarios y Roles. Usará la misma app del conductor: Mi recorrido, GPS, pesajes y registros.
+    </Notice>
     {error ? <Notice error>{error}</Notice> : null}
     {notice ? <Notice success>{notice}</Notice> : null}
 
