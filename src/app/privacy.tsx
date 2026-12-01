@@ -29,7 +29,7 @@ const SECTIONS: Section[] = [
       'EcoPillco es una aplicación independiente para consultar el recorrido del camión de residuos, reportar puntos críticos y seguir el servicio de limpieza pública del distrito de Pillco Marca (Huánuco, Perú).',
       'El responsable del tratamiento de los datos personales es el equipo de EcoPillco, con domicilio en Pillco Marca, Huánuco, Perú, conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.',
       `Para consultas sobre tus datos personales escríbenos a ${PRIVACY_EMAIL}.`,
-      `EcoPillco no está afiliada, no pertenece ni representa a la Municipalidad Distrital de Pillco Marca ni a ninguna entidad del Estado peruano. La información del servicio se basa en datos públicos del distrito y puede contrastarse en: ${OFFICIAL_SOURCES_URL}.`,
+      `EcoPillco es una aplicación independiente: no está afiliada ni representa a ninguna institución pública. La información de rutas, horarios y avisos corresponde al servicio de limpieza pública del distrito; el canal de referencia es: ${OFFICIAL_SOURCES_URL}.`,
     ],
   },
   {
@@ -78,7 +78,7 @@ const SECTIONS: Section[] = [
     title: '6. Con quién compartimos la información',
     bullets: [
       'Con el personal autorizado del servicio de limpieza pública (administrativos y conductores) que atiende rutas, reportes y avisos.',
-      'Con el área de limpieza pública de la Municipalidad Distrital de Pillco Marca, a la que se canalizan los reportes y avisos del servicio.',
+      'Con el área de limpieza pública del distrito, a la que se canalizan los reportes y avisos del servicio.',
       'Con Supabase, proveedor que aloja la base de datos, la autenticación y las fotografías de evidencia. Trata la información solo por encargo nuestro y bajo obligaciones de confidencialidad.',
       'Con Google Maps y OpenStreetMap, que entregan las imágenes del mapa y convierten coordenadas en direcciones. Para eso reciben el área del mapa o el punto que consultas.',
       'Con el proveedor de correo que envía los códigos de verificación a tu dirección.',
