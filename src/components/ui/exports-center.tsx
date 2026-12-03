@@ -4,12 +4,12 @@ import * as XLSX from 'xlsx';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, Notice, SearchBar } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
-import { fetchManagedUsers, roleMeta, type ManagedUser } from '@/lib/admin-users';
+import { DEMO_MANAGED_USERS, fetchManagedUsers, roleMeta, type ManagedUser } from '@/lib/admin-users';
 import {
   campaignAudienceMeta, campaignStatus, campaignStatusMeta, campaignTypeLabel,
   frequencyLabel, loadCampaigns, type Campaign,
 } from '@/lib/campaigns';
-import { DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS } from '@/lib/demo-admin';
+import { DEMO_FIELD_RECORDS, DEMO_REPORTS } from '@/lib/demo-admin';
 import {
   fetchFieldRecords, formatKg, incidenceLabel, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
@@ -91,21 +91,6 @@ const WASTE_KINDS: Record<string, string> = {
   'escombros-desmonte': 'Escombros / desmonte',
   'residuos-mixteados': 'Residuos mezclados',
 };
-
-const DEMO_MANAGED_USERS: ManagedUser[] = DEMO_USERS.map((user) => ({
-  id: user.id,
-  nombre: user.nombre,
-  email: '',
-  rol: user.rol as ManagedUser['rol'],
-  activo: user.activo !== false,
-  permisos: [],
-  dni: null,
-  fechaNacimiento: null,
-  telefono: null,
-  departamento: null,
-  provincia: null,
-  distrito: null,
-}));
 
 function text(value: unknown): string {
   if (value === null || value === undefined) return '';

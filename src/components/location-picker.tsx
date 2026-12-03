@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Notice } from '@/components/ui/app-ui';
-import { LiveFleetMap } from '@/components/fleet-map';
+import { CollectionMap } from '@/components/collection-map';
 import { cardShadow, UI } from '@/constants/theme';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
 
@@ -12,7 +12,7 @@ type LocationPickerProps = {
   visible: boolean;
   /** Punto que ya estaba elegido antes de abrir el selector. */
   value: Coordinate | null;
-  /** Domicilio guardado, solo como referencia en el mapa. */
+  /** Domicilio guardado; solo sirve para centrar el mapa si aún no hay punto. */
   home?: Coordinate | null;
   onClose: () => void;
   onConfirm: (coordinate: Coordinate) => void;
@@ -22,14 +22,18 @@ type LocationPickerProps = {
  * Selector a pantalla completa: el vecino toca cualquier lugar del mapa para
  * clavar el chinche donde quiere que el camión recoja sus residuos, aunque no
  * se encuentre físicamente en ese punto.
+ *
+ * El mapa se muestra limpio a propósito: sin rutas, camiones ni otros puntos,
+ * para que el ciudadano vea con claridad dónde está colocando su ubicación.
  */
 export function LocationPicker({ visible, value, home, onClose, onConfirm }: LocationPickerProps) {
   const insets = useSafeAreaInsets();
+  const initialFocus = isCoordinate(value) ? value : isCoordinate(home) ? home : null;
   const [point, setPoint] = useState<Coordinate | null>(isCoordinate(value) ? value : null);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
-  const [focusCoordinate, setFocusCoordinate] = useState<Coordinate | null>(isCoordinate(value) ? value : null);
-  const [focusSignal, setFocusSignal] = useState(isCoordinate(value) ? 1 : 0);
+  const [focusCoordinate, setFocusCoordinate] = useState<Coordinate | null>(initialFocus);
+  const [focusSignal, setFocusSignal] = useState(initialFocus ? 1 : 0);
 
   const locate = async () => {
     setLocating(true); setError('');
@@ -58,11 +62,11 @@ export function LocationPicker({ visible, value, home, onClose, onConfirm }: Loc
 
   return <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
     <View style={styles.screen}>
-      <LiveFleetMap
-        home={home}
+      <CollectionMap
+        chrome="full"
+        mapType="roadmap"
         selected={point}
         onSelect={(next) => { setPoint(next); setError(''); }}
-        mapType="roadmap"
         viewportKey="elegir-punto"
         focusCoordinate={focusCoordinate}
         focusSignal={focusSignal}

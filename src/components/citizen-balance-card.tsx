@@ -134,7 +134,40 @@ export function CitizenBalanceCard({ userId, userEmail, onLinked, readOnly = fal
   </Card>;
 }
 
+/**
+ * Píldora compacta del saldo ecológico para la cabecera azul del inicio.
+ * Muestra los eco-puntos al instante; el detalle completo sigue en la tarjeta
+ * "Tu saldo ecológico" más abajo.
+ */
+export function CitizenPointsPill({ userId, userEmail }: { userId?: string; userEmail?: string }) {
+  const load = useCallback(() => loadCitizenBalance(userId, userEmail), [userId, userEmail]);
+  const { data, loading } = useRemoteData<CitizenBalance | null>(load, null);
+  const demo = data?.source === 'demo';
+  const value = data ? formatPoints(data.points) : '—';
+  return <View accessible accessibilityRole="text"
+    accessibilityLabel={data
+      ? `Saldo ecológico: ${value} eco-puntos${demo ? ', datos de ejemplo' : ''}`
+      : 'Consultando saldo ecológico'}
+    style={styles.pointsPill}>
+    <Text style={styles.pointsEmoji}>♻️</Text>
+    <Text style={styles.pointsValue}>{loading && !data ? '…' : value}</Text>
+    <Text style={styles.pointsUnit}>pts</Text>
+    {demo ? <Text style={styles.pointsDemo}>ej.</Text> : null}
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  pointsPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)', borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 6,
+  },
+  pointsEmoji: { fontSize: 13, lineHeight: 18 },
+  pointsValue: { color: '#FFFFFF', fontSize: 15, lineHeight: 20, fontWeight: '800' },
+  pointsUnit: { color: 'rgba(255,255,255,0.86)', fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  pointsDemo: { color: '#FFE0A8', fontSize: 9, lineHeight: 13, fontWeight: '800' },
+
   center: { alignItems: 'center', gap: 10, paddingVertical: 26 },
   gap: { gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },

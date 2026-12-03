@@ -1,4 +1,5 @@
 import { normalizePermissions, type Permission } from '@/lib/permissions';
+import { DEMO_USERS } from '@/lib/demo-admin';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -58,6 +59,39 @@ export function roleMeta(role: string) {
         : ['admin', 'administrador', 'administrativo'].includes(normalized) ? 'administrativo' : 'ciudadano';
   return MANAGED_ROLES.find((item) => item.id === id)!;
 }
+
+/** Correos de referencia para las cuentas de demostración del panel. */
+const DEMO_EMAILS: Record<string, string> = {
+  'demo-user-1': 'ana.torres@ecopillco.demo',
+  'demo-user-2': 'luis.quispe@ecopillco.demo',
+  'demo-user-3': 'maria.salazar@ecopillco.demo',
+  'demo-user-4': 'jorge.ramos@ecopillco.demo',
+  'demo-user-5': 'lucia.paredes@ecopillco.demo',
+  'demo-user-6': 'carlos.mendoza@ecopillco.demo',
+};
+
+/**
+ * Cuentas de demostración que ya traen un rol asignado. Se muestran cuando la
+ * sesión no puede leer la tabla `usuarios` (acceso local sin JWT o RLS), para
+ * que «Usuarios y Roles» nunca quede vacío.
+ */
+export const DEMO_MANAGED_USERS: ManagedUser[] = DEMO_USERS.map((user) => {
+  const role = roleMeta(user.rol).id;
+  return {
+    id: user.id,
+    nombre: user.nombre,
+    email: DEMO_EMAILS[user.id] ?? '',
+    rol: role,
+    activo: user.activo !== false,
+    permisos: normalizePermissions(undefined, role),
+    dni: null,
+    fechaNacimiento: null,
+    telefono: null,
+    departamento: null,
+    provincia: null,
+    distrito: null,
+  };
+});
 
 const ERROR_MESSAGES: Record<string, string> = {
   NO_AUTORIZADO: 'Tu cuenta no tiene permisos de administrador para gestionar usuarios.',
@@ -140,6 +174,26 @@ export async function fetchManagedUsers(): Promise<ManagedUser[]> {
   }
   if (error) throw error;
   return (data || []).map((row) => mapUser(row));
+}
+
+export type ManagedUsersLoad = { users: ManagedUser[]; demo: boolean };
+
+/**
+ * Cuentas para «Usuarios y Roles» con respaldo de demostración.
+ *
+ * El acceso local del panel no tiene JWT de Supabase y la tabla `usuarios`
+ * exige ser administrador autenticado, así que la consulta puede fallar o
+ * volver vacía. En ese caso se listan las cuentas de demostración ya asignadas
+ * y la sección lo advierte, en lugar de mostrarse en blanco.
+ */
+export async function loadManagedUsers(): Promise<ManagedUsersLoad> {
+  try {
+    const users = await fetchManagedUsers();
+    if (users.length) return { users, demo: false };
+  } catch {
+    // RLS sin sesión real o migración pendiente: se usa el respaldo local.
+  }
+  return { users: DEMO_MANAGED_USERS, demo: true };
 }
 
 export async function createManagedUser(input: NewManagedUser): Promise<string> {

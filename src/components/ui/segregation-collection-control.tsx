@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { formatKg, formatRecordDate } from '@/lib/field-records';
+import { formatTons } from '@/lib/analytics';
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import { loadSegregationRegistry, type SegregationCode } from '@/lib/segregation';
 import {
@@ -79,8 +80,8 @@ function FamilyCard({ family }: { family: FamilyCollection }) {
 
     <View style={styles.metrics}>
       <View style={styles.metric}>
-        <Text style={styles.metricValue}>{formatKg(family.totalKg)}</Text>
-        <Text style={styles.metricLabel}>kg recolectados</Text>
+        <Text style={styles.metricValue}>{formatTons(family.totalKg)}</Text>
+        <Text style={styles.metricLabel}>acumulado · {formatKg(family.totalKg)} kg</Text>
       </View>
       <View style={styles.metric}>
         <Text style={styles.metricValue}>{family.deliveries}</Text>
@@ -121,8 +122,9 @@ function FamilyCard({ family }: { family: FamilyCollection }) {
  *
  * Se alimenta de las tipificaciones guardadas con `tipo_registro =
  * 'segregacion'` y las cruza con el padrón por DNI para mostrar el titular, su
- * dirección y la ruta que lo atiende. Incluye búsqueda, periodo, filtro por
- * ruta y una alerta para las familias que llevan más de dos semanas sin recojo.
+ * dirección y la ruta que lo atiende. Muestra el acumulado total en toneladas y
+ * el acumulado de cada vecino empadronado (incluidos los que aún están en cero),
+ * con búsqueda, periodo, filtro por ruta y alerta de vecinos sin recojo.
  */
 export function SegregationCollectionControl() {
   const { data, loading, error, refresh } = useRemoteData(loadCollectionData, {
@@ -139,9 +141,16 @@ export function SegregationCollectionControl() {
     [data.rows, data.codes, period],
   );
 
+  /** Todos los vecinos: los que ya entregaron, ordenados por toneladas, y los empadronados en cero. */
+  const allFamilies = useMemo(
+    () => [...summary.families, ...summary.pendingFamilies]
+      .sort((a, b) => b.totalKg - a.totalKg || a.titular.localeCompare(b.titular, 'es')),
+    [summary.families, summary.pendingFamilies],
+  );
+
   const query = search.trim().toLowerCase();
   const visible = useMemo(() => {
-    const base = status === 'Sin recolección' ? summary.pendingFamilies : summary.families;
+    const base = status === 'Sin recolección' ? summary.pendingFamilies : allFamilies;
     return base.filter((family) => {
       if (route !== 'Todas' && family.routeCode !== route) return false;
       if (status === 'Al día' && family.status !== 'al_dia') return false;
@@ -150,13 +159,13 @@ export function SegregationCollectionControl() {
       return [family.titular, family.dni, family.codigo, family.direccion, family.sector, family.routeCode, family.zona]
         .some((value) => (value || '').toLowerCase().includes(query));
     });
-  }, [summary.families, summary.pendingFamilies, status, route, query]);
+  }, [summary.pendingFamilies, allFamilies, status, route, query]);
 
   const shown = visible.slice(0, limit);
   const statusFilters = data.demo
     ? STATUS_FILTERS.filter((item) => item !== 'Sin recolección')
     : STATUS_FILTERS;
-  const totalInView = status === 'Sin recolección' ? summary.pendingFamilies.length : summary.families.length;
+  const totalInView = status === 'Sin recolección' ? summary.pendingFamilies.length : allFamilies.length;
   const maxMaterialKg = Math.max(1, ...summary.byMaterial.map((item) => item.kg));
 
   const resetLimit = () => setLimit(PAGE_SIZE);
@@ -170,25 +179,26 @@ export function SegregationCollectionControl() {
 
   return <>
     {data.demo ? <Notice>
-      Datos de demostración: la tabla de tipificación todavía no está disponible en Supabase. Las familias y los kilos que ves son un ejemplo del control que se mostrará con las entregas reales que registren los conductores.
+      Datos de demostración: la tabla de tipificación todavía no está disponible en Supabase. Los vecinos y las toneladas que ves son un ejemplo del control que se mostrará con las entregas reales que registren los conductores.
     </Notice> : null}
     {!data.demo && !summary.families.length ? <Notice>
-      Aún no hay entregas de segregación registradas. Cuando el conductor escanee el DNI de un vecino y tipifique su material, la familia aparecerá aquí con sus kilos y fechas de recojo.
+      Aún no hay entregas de segregación registradas. Cuando el conductor escanee el DNI de un vecino y tipifique su material, el vecino aparecerá aquí con sus toneladas, kilos y fechas de recojo.
     </Notice> : null}
 
     <View style={styles.stats}>
-      <Stat value={`${formatKg(summary.totalKg)} kg`} label={period ? `segregados en ${period} días` : 'segregados en total'} icon="♻️" />
-      <Stat value={summary.families.length} label="familias con entregas" icon="🏠" />
+      <Stat value={formatTons(summary.totalKg)} label={period ? `toneladas en ${period} días` : 'toneladas acumuladas'} icon="⚖️" />
+      <Stat value={`${formatKg(summary.totalKg)} kg`} label="acumulado total" icon="♻️" />
+      <Stat value={summary.families.length} label="vecinos con entregas" icon="🏠" />
       <Stat value={summary.deliveries} label="entregas registradas" icon="🚛" />
-      <Stat value={`${formatKg(summary.averageKgPerFamily)} kg`} label="promedio por familia" icon="⚖️" />
+      <Stat value={`${formatKg(summary.averageKgPerFamily)} kg`} label="promedio por vecino" icon="📊" />
     </View>
 
     {!data.demo && summary.withoutCollection ? <>
       <Notice>
-        {summary.withoutCollection} familia(s) activa(s) con DNI del padrón aún no registran entregas en el periodo seleccionado. Puedes revisarlas para coordinar su visita.
+        {summary.withoutCollection} vecino(s) activo(s) con DNI del padrón aún no registran entregas en el periodo seleccionado. Puedes revisarlos para coordinar su visita.
       </Notice>
       <AppButton compact variant="outline"
-        title={`Ver ${summary.withoutCollection} familia(s) sin recolección`}
+        title={`Ver ${summary.withoutCollection} vecino(s) sin recolección`}
         onPress={() => { setStatus('Sin recolección'); resetLimit(); }} />
     </> : null}
 
@@ -218,7 +228,7 @@ export function SegregationCollectionControl() {
     </> : null}
 
     <SectionTitle action={<Badge tone="gray">{visible.length} de {totalInView}</Badge>}>
-      {status === 'Sin recolección' ? 'Familias sin recolección' : 'Recolección por familia'}
+      {status === 'Sin recolección' ? 'Vecinos sin recolección' : 'Acumulado por vecino empadronado'}
     </SectionTitle>
 
     <View style={styles.tools}>
@@ -241,22 +251,22 @@ export function SegregationCollectionControl() {
 
     {shown.length
       ? shown.map((family) => <FamilyCard key={family.dni || family.codigo} family={family} />)
-      : <EmptyState icon="🏠" title="Sin familias en esta vista"
+      : <EmptyState icon="🏠" title="Sin vecinos en esta vista"
         description={status === 'Sin recolección'
           ? (summary.pendingFamilies.length
-            ? 'Ninguna familia coincide con la búsqueda o los filtros.'
-            : 'Todas las familias activas del padrón ya registran entregas en este periodo.')
+            ? 'Ningún vecino coincide con la búsqueda o los filtros.'
+            : 'Todos los vecinos activos del padrón ya registran entregas en este periodo.')
           : summary.families.length
-            ? 'Ninguna familia coincide con la búsqueda o los filtros. Prueba con otro periodo o ruta.'
-            : 'Cuando se registren entregas de segregación, aquí verás los kilos y la frecuencia de cada familia.'} />}
+            ? 'Ningún vecino coincide con la búsqueda o los filtros. Prueba con otro periodo o ruta.'
+            : 'Cuando se registren entregas de segregación, aquí verás las toneladas acumuladas de cada vecino empadronado.'} />}
 
     {visible.length > shown.length ? <AppButton variant="secondary"
-      title={`Ver más familias (${visible.length - shown.length} restantes)`}
+      title={`Ver más vecinos (${visible.length - shown.length} restantes)`}
       onPress={() => setLimit((current) => current + PAGE_SIZE)} /> : null}
 
     <View style={styles.footerRow}>
       <Text type="small" themeColor="textSecondary">
-        Una familia pasa a “Sin recojo reciente” cuando acumula más de {STALE_COLLECTION_DAYS} días sin una entrega registrada.
+        Un vecino pasa a “Sin recojo reciente” cuando acumula más de {STALE_COLLECTION_DAYS} días sin una entrega registrada.
       </Text>
       <AppButton secondary title="Actualizar recolección" disabled={loading} onPress={refresh} />
     </View>

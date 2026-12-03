@@ -1,15 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 } from '@/components/ui/app-ui';
-import { DriverIncidentCard } from '@/components/ui/driver-incident-card';
 import { UI } from '@/constants/theme';
-import { useRemoteData } from '@/hooks/use-remote-data';
-import { loadDriverIncidents } from '@/lib/driver-incidents';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import {
@@ -59,11 +55,6 @@ function NoticeCard({ notification, onRead }: { notification: AppNotification; o
 
 function InboxScreen({ role, emptyIcon }: { role: 'ciudadano' | 'conductor'; emptyIcon: string }) {
   const { notifications, loading, demo, markAsRead, unreadCount, refresh } = useNotifications(role);
-  const loadIncidents = useCallback(
-    () => (role === 'ciudadano' ? loadDriverIncidents() : Promise.resolve([])),
-    [role],
-  );
-  const { data: incidents, error: incidentsError } = useRemoteData(loadIncidents, []);
 
   return <AppScreen title={role === 'conductor' ? 'Notificaciones' : 'Avisos de recolección'} subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
@@ -84,19 +75,6 @@ function InboxScreen({ role, emptyIcon }: { role: 'ciudadano' | 'conductor'; emp
       : notifications.length ? notifications.map((item) => <NoticeCard key={item.id} notification={item}
         onRead={() => void markAsRead(item.id)} />)
         : <EmptyState icon={emptyIcon} title="Sin notificaciones" description="Cuando la municipalidad envíe un aviso sobre el servicio de recolección aparecerá en esta bandeja." />}
-
-    {role === 'ciudadano' ? <>
-      <SectionTitle action={<Badge tone="gray" dot>{incidents.length}</Badge>}>
-        Incidentes del equipo de recolección
-      </SectionTitle>
-      {incidentsError
-        ? <Notice>No pudimos cargar los incidentes del equipo de recolección.</Notice>
-        : incidents.length
-          ? incidents.slice(0, 3).map((incident) => <DriverIncidentCard key={incident.id} incident={incident} compact />)
-          : <Text type="small" themeColor="textSecondary">El equipo de recolección todavía no ha reportado incidentes.</Text>}
-      <AppButton variant="secondary" icon="⚠️" title="Ver todos los incidentes"
-        onPress={() => router.push('/incidents' as Href)} />
-    </> : null}
 
     <AppButton secondary title="Actualizar avisos" loading={loading} onPress={refresh} />
   </AppScreen>;

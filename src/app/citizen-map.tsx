@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Field, Notice, SectionTitle } from '@/components/ui/app-ui';
-import { FleetMap } from '@/components/fleet-map';
+import { CollectionMap } from '@/components/collection-map';
 import { LocationPicker } from '@/components/location-picker';
 import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
 import { clearHomeAddress, homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
@@ -141,9 +141,11 @@ export default function CitizenMapScreen() {
       {homeSuccess ? <Notice success>{homeSuccess}</Notice> : null}
     </Card>
 
-    <SectionTitle action={<Badge tone="gray" dot>Mapa real</Badge>}>Toca el mapa para ubicar</SectionTitle>
-    <FleetMap selected={isCoordinate(selected) ? selected : null} onSelect={select}
-      home={home ? homeCoordinate(home) : null} />
+    <SectionTitle action={<Badge tone="gray" dot>Mapa limpio</Badge>}>Toca el mapa para ubicar</SectionTitle>
+    <View style={styles.cleanMap}>
+      <CollectionMap chrome="full" selected={isCoordinate(selected) ? selected : null} onSelect={select}
+        viewportKey="ubicar-mi-punto" />
+    </View>
     <Text type="small" themeColor="textSecondary" style={styles.help}>
       Toca cualquier lugar del mapa para colocar el chinche; no necesitas estar físicamente en ese punto.
     </Text>
@@ -162,6 +164,7 @@ const styles = StyleSheet.create({
   locationBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
   locationIcon: { fontSize: 20, lineHeight: 26 },
   locationAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
+  cleanMap: { height: 340, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: UI.border, backgroundColor: '#E9EFF7' },
   homeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   homeIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   homeEmoji: { fontSize: 23, lineHeight: 29 },

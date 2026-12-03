@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { ActionTile, AppButton, AppScreen, Badge, Card, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { NoticeBanner } from '@/components/ui/notice-banner';
-import { CitizenBalanceCard } from '@/components/citizen-balance-card';
+import { CitizenBalanceCard, CitizenPointsPill } from '@/components/citizen-balance-card';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { FleetMap } from '@/components/fleet-map';
 import { useSession } from '@/lib/session';
@@ -67,10 +67,13 @@ function HomeScreen() {
   const { fleet, resetDemo } = useSimulation();
   const { notifications, unreadCount } = useNotifications('ciudadano');
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
+  const [routeService, setRouteService] = useState<'segregacion' | 'general'>('segregacion');
   const [home, setHome] = useState<HomeAddress | null>(null);
   // El resumen del camión arranca reducido para que el mapa quede a la vista.
   const [summaryOpen, setSummaryOpen] = useState(false);
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
+  const showingGeneral = routeService === 'general';
+  const serviceRoutes = DEMO_ROUTES.filter((item) => item.service === routeService);
   const truck = fleet.find((v) => v.routeId === routeId)!;
   const homeInfo = home ? homeRoute(home) : null;
   const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
@@ -109,8 +112,16 @@ function HomeScreen() {
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false}
     action={<CitizenMenu active="Inicio" />} footer={<CitizenNav active="Inicio" />}
     headerExtra={<View style={styles.compactHeader}>
-      <Text style={styles.greeting}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
-      <Pressable accessibilityRole="button"
+      <View style={styles.headerTopRow}>
+        <Text style={styles.greeting} numberOfLines={1}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
+        <CitizenPointsPill userId={profile?.id} userEmail={profile?.email} />
+      </View>
+      {showingGeneral ? <View style={styles.summaryPill}>
+        <View style={[styles.summaryDot, { backgroundColor: 'rgba(255,255,255,0.55)' }]} />
+        <Text style={styles.summaryText} numberOfLines={1}>
+          Camión recolector · Aún no hay rutas registradas
+        </Text>
+      </View> : <Pressable accessibilityRole="button"
         accessibilityLabel={summaryOpen ? 'Ocultar resumen del camión' : 'Mostrar resumen del camión'}
         accessibilityState={{ expanded: summaryOpen }}
         onPress={() => setSummaryOpen((current) => !current)}
@@ -122,9 +133,9 @@ function HomeScreen() {
           {route.name} · {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)} · {arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`}
         </Text>
         <Text style={styles.summaryChevron}>{summaryOpen ? '⌃' : '⌄'}</Text>
-      </Pressable>
+      </Pressable>}
 
-      {summaryOpen ? <View style={styles.liveCard}>
+      {!showingGeneral && summaryOpen ? <View style={styles.liveCard}>
         <View style={styles.liveRow}>
           <View style={styles.liveIcon}><Text style={styles.liveEmoji}>🚛</Text></View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -150,19 +161,45 @@ function HomeScreen() {
       </View> : null}
     </View>}>
 
-    <FleetMap routeId={routeId} />
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>
-      {DEMO_ROUTES.map((item) => {
-        const selected = item.id === routeId;
-        return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
-          onPress={() => setRouteId(item.id)}
-          style={({ pressed }) => [styles.routeChip, selected && styles.routeChipActive, pressed && styles.pressed]}>
-          <Text type="smallBold" style={{ color: selected ? '#FFFFFF' : UI.muted, fontSize: 12.5 }}>{item.name}</Text>
-        </Pressable>;
-      })}
-    </ScrollView>
-    <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
-      onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
+    <View style={styles.serviceTabs}>
+      <Chips
+        values={['Segregación', 'Camión recolector']}
+        value={showingGeneral ? 'Camión recolector' : 'Segregación'}
+        onChange={(value) => {
+          const next = value === 'Camión recolector' ? 'general' : 'segregacion';
+          setRouteService(next);
+          if (next === 'segregacion' && !DEMO_ROUTES.some((item) => item.id === routeId && item.service === 'segregacion')) {
+            setRouteId(DEMO_ROUTES.find((item) => item.service === 'segregacion')?.id ?? DEMO_ROUTES[0].id);
+          }
+        }}
+      />
+    </View>
+
+    {showingGeneral ? <>
+      <Card style={styles.emptyService}>
+        <View style={styles.emptyServiceIcon}><Text style={styles.emptyServiceEmoji}>🚛</Text></View>
+        <Text type="subtitle">Rutas del camión recolector</Text>
+        <Text type="small" themeColor="textSecondary">
+          La municipalidad aún no ha registrado rutas de recolección general. Cuando las agregue,
+          aparecerán en este espacio con sus horarios y su recorrido.
+        </Text>
+      </Card>
+      <FleetMap service="general" />
+    </> : <>
+      <FleetMap routeId={routeId} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>
+        {serviceRoutes.map((item) => {
+          const selected = item.id === routeId;
+          return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
+            onPress={() => setRouteId(item.id)}
+            style={({ pressed }) => [styles.routeChip, selected && styles.routeChipActive, pressed && styles.pressed]}>
+            <Text type="smallBold" style={{ color: selected ? '#FFFFFF' : UI.muted, fontSize: 12.5 }}>{item.name}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
+      <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
+        onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
+    </>}
 
     <NoticeBanner location="inicio" />
 
@@ -285,7 +322,8 @@ function HomeScreen() {
 const styles = StyleSheet.create({
   tourGate: { flex: 1, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center' },
   compactHeader: { gap: 8 },
-  greeting: { color: 'rgba(255,255,255,0.9)', fontSize: 13.5, lineHeight: 19, fontWeight: '700' },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  greeting: { flex: 1, minWidth: 0, color: 'rgba(255,255,255,0.9)', fontSize: 13.5, lineHeight: 19, fontWeight: '700' },
   summaryPill: {
     flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch',
     backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1,
@@ -297,6 +335,10 @@ const styles = StyleSheet.create({
   summaryChevron: { color: 'rgba(255,255,255,0.9)', fontSize: 13, lineHeight: 17, fontWeight: '800' },
   pressed: { opacity: 0.85 },
 
+  serviceTabs: { marginBottom: 4 },
+  emptyService: { gap: 8, alignItems: 'flex-start' },
+  emptyServiceIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.input, alignItems: 'center', justifyContent: 'center' },
+  emptyServiceEmoji: { fontSize: 24, lineHeight: 30 },
   routeChips: { gap: 8, paddingRight: 4 },
   routeChip: {
     minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8,

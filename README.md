@@ -9,6 +9,7 @@
 - Se usan las variables `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. La autorización de datos debe estar configurada con políticas RLS en Supabase; las protecciones de navegación son del cliente.
 - Rutas y reportes consultan `rutas` y `reportes`. La calificación inserta en `calificaciones`. El registro de campo guarda **borradores locales**, sin simular envíos al servidor. Los contenidos municipales y beneficios siguen siendo un catálogo local de referencia.
 - El Módulo 1 usa Leaflet 1.9.4 con teselas de Google (Map Tiles API) u OpenStreetMap como respaldo, en web y Android, con centro en `-9.9615, -76.2442`. Las seis rutas numeradas (RUTA I–VI), sus camiones, geocercas y horarios están identificados como simulados; los reportes sí se guardan en Supabase.
+- **Usuarios y Roles:** lee las cuentas reales de `usuarios` cuando hay una sesión administrativa de Supabase. En el acceso local de demostración (sin JWT) esa tabla está protegida por RLS, así que la sección muestra las cuentas de demostración con su rol ya asignado y queda en solo lectura hasta entrar con la cuenta administrativa real.
 
 ## Registro ciudadano
 

@@ -6,13 +6,13 @@ import {
 } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import {
-  createManagedUser, deleteManagedUser, fetchManagedUsers, MANAGED_ROLES, resetManagedUserPassword,
+  createManagedUser, deleteManagedUser, loadManagedUsers, MANAGED_ROLES, resetManagedUserPassword,
   roleMeta, setManagedUserActive, setManagedUserPermissions, setManagedUserRole,
   type ManagedRole, type ManagedUser,
 } from '@/lib/admin-users';
 import { formatBirthDate, formatPhone } from '@/lib/citizen-data';
 import { PERMISSION_META, type Permission } from '@/lib/permissions';
-import { LOCAL_ADMIN_ID } from '@/lib/session';
+import { LOCAL_ADMIN_ID, useSession } from '@/lib/session';
 
 const FILTERS = ['Todos', 'Conductores', 'Cuadrillas', 'Supervisores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
 
@@ -27,8 +27,10 @@ const EMPTY_DRAFT = { nombre: '', email: '', password: '', rol: 'conductor' as M
  * sesión en Supabase, no solo la oculta del panel.
  */
 export function UserManager({ currentUserId, onChanged }: { currentUserId?: string; onChanged?: () => void }) {
+  const { signOut } = useSession();
   const demoSession = currentUserId === LOCAL_ADMIN_ID;
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [demoUsers, setDemoUsers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -41,12 +43,17 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const demoLock = 'Las cuentas de demostración no se pueden modificar. Inicia sesión con una cuenta administrativa de Supabase (correo, contraseña y código) para gestionar las cuentas reales.';
+  /** Sin sesión real o con el listado de demostración, la sección es solo lectura. */
+  const readOnly = demoSession || demoUsers;
 
   const reload = async (): Promise<void> => {
     setLoading(true);
     setLoadError('');
     try {
-      setUsers(await fetchManagedUsers());
+      const result = await loadManagedUsers();
+      setUsers(result.users);
+      setDemoUsers(result.demo);
     } catch (caught) {
       setLoadError(caught instanceof Error ? caught.message : 'No pudimos consultar las cuentas del distrito.');
     } finally {
@@ -56,10 +63,11 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   useEffect(() => {
     let active = true;
-    void fetchManagedUsers()
-      .then((rows) => { if (active) setUsers(rows); })
-      .catch((caught) => {
-        if (active) setLoadError(caught instanceof Error ? caught.message : 'No pudimos consultar las cuentas del distrito.');
+    void loadManagedUsers()
+      .then((result) => {
+        if (!active) return;
+        setUsers(result.users);
+        setDemoUsers(result.demo);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -87,7 +95,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const create = async () => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede gestionar cuentas reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     setError(''); setNotice('');
     if (!draft.nombre.trim()) { setError('Escribe el nombre completo de la persona.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) { setError('Escribe un correo electrónico válido.'); return; }
@@ -109,7 +117,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const changeRole = async (user: ManagedUser, role: ManagedRole) => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede gestionar cuentas reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
       await setManagedUserRole(user.id, role);
@@ -125,7 +133,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const togglePermission = async (user: ManagedUser, permission: Permission) => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede cambiar permisos reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     if (user.rol === 'administrativo') { setError('El administrador siempre tiene acceso total.'); return; }
     const current: Permission[] = user.permisos;
     const next: Permission[] = current.includes(permission)
@@ -146,7 +154,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const toggleStatus = async (user: ManagedUser) => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede gestionar cuentas reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
       await setManagedUserActive(user.id, !user.activo);
@@ -164,7 +172,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const remove = async (user: ManagedUser) => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede gestionar cuentas reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
       await deleteManagedUser(user.id);
@@ -182,7 +190,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const changePassword = async (user: ManagedUser) => {
     if (busy) return;
-    if (demoSession) { setError('La sesión de demostración local no puede gestionar cuentas reales.'); return; }
+    if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
       await resetManagedUserPassword(user.id, newPassword);
@@ -203,7 +211,21 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       suspender una cuenta también se bloquea su inicio de sesión.
     </Notice>
     {loadError ? <Notice error>{loadError}</Notice> : null}
-    {demoSession ? <Notice error>Estás con el acceso de demostración local, sin sesión de Supabase. Para crear o quitar cuentas reales entra con una cuenta administrativa de Supabase (correo, contraseña y código).</Notice> : null}
+    {demoSession ? <Card style={styles.demoCard}>
+      <Text type="smallBold">Sesión de demostración local</Text>
+      <Text type="small" themeColor="textSecondary">
+        No hay una sesión de Supabase activa, así que esta sección no puede leer las cuentas reales
+        del distrito. Ingresa con tu cuenta administrativa (correo, contraseña y el código enviado a
+        tu correo) para verlas y gestionarlas.
+      </Text>
+      <AppButton compact variant="secondary" icon="🔐" title="Iniciar sesión con mi cuenta"
+        onPress={() => void signOut()} />
+    </Card> : null}
+    {demoUsers && !demoSession ? <Notice>
+      No pudimos leer las cuentas reales de Supabase desde esta sesión. Mostramos las cuentas de
+      demostración que ya tienen un rol asignado para que la lista no quede vacía. Inicia sesión con
+      tu cuenta administrativa real y pulsa «Actualizar cuentas» para ver el padrón completo.
+    </Notice> : null}
     {error ? <Notice error>{error}</Notice> : null}
     {notice ? <Notice success>{notice}</Notice> : null}
 
@@ -251,7 +273,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
         <Text type="small" themeColor="textSecondary">{roleMeta(draft.rol).detail}</Text>
       </View>
 
-      <AppButton icon="➕" title="Crear cuenta con acceso" loading={busy === 'new'} onPress={() => void create()} />
+      <AppButton icon="➕" title="Crear cuenta con acceso" loading={busy === 'new'} disabled={readOnly} onPress={() => void create()} />
       <Text type="small" themeColor="textSecondary">
         El correo queda confirmado automáticamente: las credenciales funcionan de inmediato.
         El primer acceso de conductores y administrativos pide además el código de 6 dígitos
@@ -321,12 +343,12 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
                 const active = user.rol === 'administrativo' || user.permisos.includes(permission.id);
                 return <Pressable key={permission.id}
                   accessibilityRole="checkbox" accessibilityState={{ checked: active }}
-                  aria-checked={active} disabled={busy === user.id || user.rol === 'administrativo'}
+                  aria-checked={active} disabled={busy === user.id || user.rol === 'administrativo' || readOnly}
                   onPress={() => void togglePermission(user, permission.id)}
                   style={({ pressed }) => [
                     styles.permissionPill,
                     active && styles.permissionPillOn,
-                    (busy === user.id || user.rol === 'administrativo') && { opacity: 0.65 },
+                    (busy === user.id || user.rol === 'administrativo' || readOnly) && { opacity: 0.65 },
                     pressed && { opacity: 0.8 },
                   ]}>
                   <Text type="small" style={[styles.permissionText, active && styles.permissionTextOn]}>
@@ -344,14 +366,14 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
           <View style={styles.actions}>
             <AppButton compact variant="secondary" icon="🔑" title="Restablecer contraseña"
-              disabled={busy === user.id}
+              disabled={busy === user.id || readOnly}
               onPress={() => { setPasswordFor(passwordFor === user.id ? null : user.id); setNewPassword(''); }} />
             <AppButton compact variant={user.activo ? 'secondary' : 'primary'}
               icon={user.activo ? '⏸' : '▶'} title={user.activo ? 'Suspender' : 'Reactivar'}
-              disabled={isSelf || busy === user.id} loading={busy === user.id}
+              disabled={isSelf || busy === user.id || readOnly} loading={busy === user.id}
               onPress={() => void toggleStatus(user)} />
             <AppButton compact variant="danger" icon="🗑" title="Eliminar"
-              disabled={isSelf || busy === user.id}
+              disabled={isSelf || busy === user.id || readOnly}
               onPress={() => setConfirmDelete(user.id)} />
           </View>
 
@@ -394,6 +416,7 @@ const styles = StyleSheet.create({
 
   tools: { gap: 10 },
   searchWrap: { minWidth: 240 },
+  demoCard: { gap: 10 },
   roleBlock: { gap: 7 },
   permissionBlock: { gap: 9, backgroundColor: UI.tint, borderWidth: 1, borderColor: UI.tintStrong, borderRadius: 14, padding: 12 },
   permissionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

@@ -27,7 +27,7 @@ import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
-import { useSession } from '@/lib/session';
+import { LOCAL_ADMIN_ID, useSession } from '@/lib/session';
 import {
   fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
   summarizeFieldRecords, wasteLabel, type FieldRecord,
@@ -98,7 +98,7 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
   Segregación: {
     badge: 'Módulo 8 · segregación en origen',
     title: 'Vecinos empadronados',
-    subtitle: 'Agrega, da de baja o quita a los vecinos que separan residuos en casa. Su DNI es el QR que escanea el conductor.',
+    subtitle: 'Acumulado total en toneladas y por cada vecino empadronado. Agrega, da de baja o quita a los vecinos que separan residuos en casa: su DNI es el QR que escanea el conductor.',
   },
   'Campañas y Pop-ups': {
     badge: 'Publicidad y comunicación',
@@ -344,7 +344,9 @@ export default function AdminDashboardScreen() {
             <Text style={styles.navItemText}>Política de privacidad</Text>
           </Pressable>
           <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>EcoPillco · Pillco Marca</Text>
-          <Badge tone="green" dot>Panel en línea</Badge>
+          <Badge tone={profile?.id === LOCAL_ADMIN_ID ? 'amber' : 'green'} dot>
+            {profile?.id === LOCAL_ADMIN_ID ? 'Sesión demo' : 'Panel en línea'}
+          </Badge>
         </View>
       </ScrollView>
 
@@ -356,6 +358,17 @@ export default function AdminDashboardScreen() {
         </View>
 
         {error ? <Notice error>{error}</Notice> : null}
+
+        {profile?.id === LOCAL_ADMIN_ID ? <Card style={{ gap: 10 }}>
+          <Text type="smallBold">Sesión de demostración local</Text>
+          <Text type="small" themeColor="textSecondary">
+            No hay una sesión de Supabase activa, por eso «Usuarios y Roles» no puede leer las cuentas
+            reales del distrito. Ingresa con tu cuenta administrativa (correo, contraseña y el código
+            enviado a tu correo) para verlas y gestionarlas.
+          </Text>
+          <AppButton compact variant="secondary" icon="🔐" title="Iniciar sesión con mi cuenta"
+            onPress={() => void signOut()} />
+        </Card> : null}
 
         {demoData ? <Notice>
           Datos de demostración: todavía no se aplicaron las tablas del panel en Supabase (carpeta supabase/migrations). Las secciones muestran información de ejemplo y los botones funcionan solo en esta pantalla hasta que las apliques.
@@ -430,7 +443,7 @@ export default function AdminDashboardScreen() {
           </Card>
 
           {hasPermission(profile, 'segregacion') ? <>
-            <SectionTitle action={<Badge tone="green" dot>Por DNI</Badge>}>Control de recolección por familia</SectionTitle>
+            <SectionTitle action={<Badge tone="green" dot>Por DNI</Badge>}>Control de recolección de segregación</SectionTitle>
             <SegregationCollectionControl />
           </> : null}
 
@@ -514,7 +527,13 @@ export default function AdminDashboardScreen() {
 
         {activeTab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
 
-        {activeTab === 'Segregación' ? <SegregationRegistry /> : null}
+        {activeTab === 'Segregación' ? <>
+          <SectionTitle action={<Badge tone="green" dot>Toneladas y por vecino</Badge>}>
+            Acumulado de recolección
+          </SectionTitle>
+          <SegregationCollectionControl />
+          <SegregationRegistry />
+        </> : null}
 
         {activeTab === 'Equipo' ? <>
           <OperationsTeam />
