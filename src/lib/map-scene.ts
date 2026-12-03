@@ -35,11 +35,14 @@ export type CollectionMapProps = {
   /** Bump together with a coordinate to pan the map to that point. */
   focusSignal?: number;
   focusCoordinate?: Coordinate | null;
+  /** Draw the dashed geofence around routes (only needed by the admin editor). */
+  showGeofence?: boolean;
 };
 export type MapScene = {
   routes: DemoRoute[]; vehicles: MapVehicle[]; markers: MapPoint[];
   selected: Coordinate | null; selectable: boolean; viewportKey: string; mapType: MapType;
   chrome: 'card' | 'full'; chromeBottomInset: number;
+  showGeofence: boolean;
   /** Trazo en edición; `null` cuando el mapa es de solo lectura. */
   edit: {
     enabled: boolean; mode: MapDrawMode; points: [number, number][];
@@ -59,6 +62,7 @@ export function mapScene(props: CollectionMapProps): MapScene {
     mapType: props.mapType === 'satellite' ? 'satellite' : 'roadmap',
     chrome: props.chrome === 'full' ? 'full' : 'card',
     chromeBottomInset: Math.max(0, Math.round(props.chromeBottomInset ?? 0)),
+    showGeofence: !!props.showGeofence,
     edit: props.draw ? {
       enabled: true, mode: props.draw.mode,
       points: drawPoints.map((p) => [p.latitude, p.longitude]),

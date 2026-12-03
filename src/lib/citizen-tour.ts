@@ -81,7 +81,7 @@ export const CITIZEN_TOUR_STEPS: TourStep[] = [
     description: 'Es la primera pantalla al entrar. Reúne lo más importante de tu zona en un solo lugar.',
     bullets: [
       { icon: '🚛', text: 'Tarjeta “Tu camión en el mapa” con la llegada estimada a tu punto.' },
-      { icon: '🔔', text: 'Avisos del distrito, horarios y campañas vigentes.' },
+      { icon: '🔔', text: 'Avisos del servicio de recolección, horarios y campañas vigentes.' },
       { icon: '🧩', text: 'Accesos rápidos a Cronograma, Avisos, Ayuda, Reportar, Obras y Calificar.' },
     ],
   },

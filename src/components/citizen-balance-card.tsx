@@ -12,8 +12,13 @@ import { formatKg, formatRecordDate, materialColor, materialIcon } from '@/lib/w
  * camión de segregación. Mientras la cuenta no esté vinculada a un código
  * `ECO-SEG`, muestra cifras de ejemplo con el distintivo "Ejemplo".
  */
-export function CitizenBalanceCard({ userId, onLinked }: { userId?: string; onLinked?: () => void }) {
-  const load = useCallback(() => loadCitizenBalance(userId), [userId]);
+export function CitizenBalanceCard({ userId, userEmail, onLinked }: {
+  userId?: string;
+  /** Correo de la cuenta; habilita la vista previa de la cuenta de demostración. */
+  userEmail?: string;
+  onLinked?: () => void;
+}) {
+  const load = useCallback(() => loadCitizenBalance(userId, userEmail), [userId, userEmail]);
   const { data, loading, error, refresh } = useRemoteData<CitizenBalance | null>(load, null);
   const [code, setCode] = useState('');
   const [linking, setLinking] = useState(false);
@@ -88,32 +93,32 @@ export function CitizenBalanceCard({ userId, onLinked }: { userId?: string; onLi
         </View>)}
       </View>
     ) : <Text type="small" themeColor="textSecondary">
-      Aún no hay entregas registradas para el código {data.codigo}. Cuando el camión de segregación lo escanee, el detalle aparecerá aquí.
+      Aún no hay entregas registradas para {data.codigo}. Cuando el camión de segregación escanee tu DNI, el detalle aparecerá aquí.
     </Text>}
 
     <View style={styles.foot}>
-      <Text type="small" themeColor="textSecondary">{demo ? 'Sin código vinculado' : `Código ${data.codigo}`}</Text>
+      <Text type="small" themeColor="textSecondary">{demo ? 'Sin DNI vinculado' : `DNI / código ${data.codigo}`}</Text>
       <Text type="small" themeColor="textSecondary">
         {data.lastDelivery ? `Última entrega: ${formatRecordDate(data.lastDelivery)}` : 'Sin entregas todavía'}
       </Text>
     </View>
 
     {demo ? <Notice>
-      Datos de ejemplo. Vincula tu código ECO-SEG para ver tu saldo real.
+      Datos de ejemplo. Vincula tu DNI o el código ECO-SEG de tu tarjeta para ver tu saldo real.
     </Notice> : null}
 
     {!demo && !changeCode ? <Pressable accessibilityRole="button" hitSlop={8}
       onPress={() => { setChangeCode(true); setLinkError(''); }}>
-      <Text type="smallBold" style={styles.changeCode}>Usar otro código de segregación</Text>
+      <Text type="smallBold" style={styles.changeCode}>Usar otro DNI o código</Text>
     </Pressable> : null}
 
     {demo || changeCode ? <View style={styles.linkBox}>
-      <Text type="smallBold">Vincula tu código de segregación</Text>
+      <Text type="smallBold">Vincula tu DNI al programa</Text>
       <Text type="small" themeColor="textSecondary">
-        Escribe el código ECO-SEG de tu tarjeta o bolsa. Cuando el camión lo escanee, tus kilos y
-        eco-puntos aparecerán aquí.
+        Escribe los 8 dígitos de tu DNI si estás en el padrón de segregación. También puedes usar el
+        código ECO-SEG de tu tarjeta. Cuando el camión lo escanee, tus kilos y eco-puntos aparecerán aquí.
       </Text>
-      <Field label="Código ECO-SEG" icon="♻️" placeholder="ECO-SEG-0001" autoCapitalize="characters"
+      <Field label="DNI o código ECO-SEG" icon="♻️" placeholder="Ej. 22642141" autoCapitalize="characters"
         autoCorrect={false} maxLength={12} value={code} editable={!linking}
         onChangeText={(value) => { setCode(value.toUpperCase()); setLinkError(''); }} />
       {linkError ? <Notice error>{linkError}</Notice> : null}

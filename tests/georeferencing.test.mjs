@@ -4,7 +4,7 @@ import {
   PILLCO, DEMO_ROUTES, DEMO_POINTS, assignedDemoRoute, initialFleet, advanceFleet,
   vehiclePosition, vehicleOutside, isInsideGeofence, positionAlongRoute, routeLength,
   distanceMeters, stopArrival, isCoordinate, SIMULATION_TIME_SCALE, TRUCK_SPEED_MPS,
-  routeOffset, arrivalTo,
+  routeOffset, arrivalTo, nearestRouteForCoordinate,
 } from '../src/lib/georeferencing.ts';
 
 test('six numbered routes with distinct trucks, colors, geofences and typed service points near Pillcomarca', () => {
@@ -97,6 +97,15 @@ test('arrival estimates decrease toward reference stop and indicate a truck alre
   assert.ok(approaching.meters < start.meters);
   assert.ok(approaching.minutes <= start.minutes);
   assert.equal(stopArrival({ ...truck, meters: routeLength(DEMO_ROUTES[0].points) }).passed, true);
+});
+
+test('a house is assigned to the segregation route whose line passes closest to it', () => {
+  for (const route of DEMO_ROUTES) {
+    assert.equal(nearestRouteForCoordinate(route.referenceStop).id, route.id);
+    const house = route.points[Math.floor(route.points.length / 2)];
+    assert.equal(nearestRouteForCoordinate({ latitude: house.latitude + 0.0002, longitude: house.longitude }).id, route.id);
+  }
+  assert.equal(nearestRouteForCoordinate({ latitude: NaN, longitude: NaN }).id, DEMO_ROUTES[0].id);
 });
 
 test('pickup arrival follows the closest route point to the citizen address', () => {

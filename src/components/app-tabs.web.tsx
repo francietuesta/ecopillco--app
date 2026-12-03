@@ -64,7 +64,7 @@ export function CustomTabList(props: TabListProps) {
 
         {props.children}
 
-        <Pressable style={styles.reportPressable} onPress={() => router.push('/citizen-map')}>
+        <Pressable style={styles.reportPressable} onPress={() => router.push('/alert-residuos')}>
           <ThemedText type="link" style={{ color: '#0F62D6', fontWeight: 'bold' }}>Reportes</ThemedText>
         </Pressable>
       </ThemedView>

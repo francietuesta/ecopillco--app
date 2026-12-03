@@ -16,7 +16,7 @@ type Props = {
  * Full-screen QR reader for the driver app. It only reads QR codes and stops
  * after the first valid read, so a single scan cannot fire several times.
  */
-export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear código QR' }: Props) {
+export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear QR del DNI' }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [locked, setLocked] = useState(false);
   const [mountError, setMountError] = useState('');
@@ -41,7 +41,7 @@ export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear 
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>Apunta la cámara al QR de la tarjeta o bolsa del vecino.</Text>
+          <Text style={styles.subtitle}>Apunta la cámara al QR del DNI del vecino.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar escáner" hitSlop={10}
           onPress={onClose} style={({ pressed }) => [styles.close, pressed && { opacity: 0.7 }]}>
@@ -51,7 +51,7 @@ export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear 
 
       {permission?.granted ? <View style={styles.cameraWrap}>
         <CameraView style={StyleSheet.absoluteFill} facing="back"
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          barcodeScannerSettings={{ barcodeTypes: ['qr', 'pdf417'] }}
           onBarcodeScanned={locked ? undefined : handleScan}
           onMountError={(event) => setMountError(event.message)} />
         <View pointerEvents="none" style={styles.frame}>
@@ -65,7 +65,7 @@ export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear 
         </View> : null}
         {mountError ? <View style={styles.errorBox}>
           <Text style={styles.errorText}>{mountError}</Text>
-          <Text style={styles.errorHint}>Si la cámara no abre, escribe el código manualmente.</Text>
+          <Text style={styles.errorHint}>Si la cámara no abre, escribe el DNI manualmente.</Text>
         </View> : null}
       </View> : <View style={styles.permissionBox}>
         <View style={styles.permissionIcon}><Text style={styles.permissionEmoji}>▣</Text></View>
@@ -73,8 +73,8 @@ export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear 
           {permission === null ? 'Preparando la cámara…' : 'Permiso de cámara'}
         </Text>
         <Text style={styles.permissionText}>
-          Necesitamos la cámara para leer el código QR de segregación. También puedes escribir el
-          código manualmente desde el formulario.
+          Necesitamos la cámara para leer el QR del DNI del vecino y comprobar que figura en el padrón.
+          También puedes escribir los 8 dígitos manualmente desde el formulario.
         </Text>
         {permission && !permission.granted ? <AppButton icon="📷"
           title={permission.canAskAgain || Platform.OS === 'web' ? 'Permitir cámara' : 'Abrir ajustes del teléfono'}
@@ -82,8 +82,8 @@ export function QrScannerModal({ visible, onClose, onScanned, title = 'Escanear 
       </View>}
 
       <View style={styles.footer}>
-        <AppButton variant="secondary" title="Escribir el código manualmente" onPress={onClose} />
-        <Text style={styles.footerHint}>El código debe empezar con ECO-SEG- y tener 4 dígitos.</Text>
+        <AppButton variant="secondary" title="Escribir el DNI manualmente" onPress={onClose} />
+        <Text style={styles.footerHint}>El DNI tiene 8 dígitos y debe figurar en el padrón de segregación.</Text>
       </View>
     </SafeAreaView>
   </Modal>;

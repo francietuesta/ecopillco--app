@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
@@ -7,7 +7,7 @@ import { AppButton, AppScreen, Badge, Card, Notice, SectionTitle, Stat } from '@
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import {
-  fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone, pendingFieldRecords,
+  fetchFieldRecords, formatKg, formatRecordDate, pendingFieldRecords,
   summarizeFieldRecords, syncPendingFieldRecords, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
 import { useSession } from '@/lib/session';
@@ -66,7 +66,6 @@ export default function FieldRegistrationScreen() {
     <View style={styles.metrics}>
       <Stat value={formatKg(summary.totalKg)} label="kg registrados" />
       <Stat value={summary.count} label="registros" />
-      <Stat value={summary.incidents} label="incidencias" />
     </View>
 
     {syncMessage ? <Notice success>{syncMessage}</Notice> : null}
@@ -77,18 +76,15 @@ export default function FieldRegistrationScreen() {
     <SectionTitle action={<Badge tone="gray" dot>{merged.length}</Badge>}>Últimos registros</SectionTitle>
     {loading && !merged.length ? <ActivityIndicator color={UI.primary} /> : merged.length ? merged.slice(0, 20).map((record) => <Card key={record.id}>
       <View style={styles.recordHeader}>
-        <Badge tone={incidenceTone(record.incidencia)} dot>{incidenceLabel(record.incidencia)}</Badge>
+        <Badge tone="green" dot>Registro</Badge>
         {record.pending ? <Badge tone="amber">Pendiente local</Badge> : null}
         <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>{formatRecordDate(record.created_at)}</Text>
       </View>
-      <View style={styles.recordBody}>
-        {record.evidencia_url ? <Image source={{ uri: record.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia del registro" /> :
-          <View style={styles.thumbEmpty}><Text style={styles.thumbEmoji}>📝</Text></View>}
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
-          <Text type="small" themeColor="textSecondary">{record.sector} · {record.conductor_nombre || 'Conductor'}</Text>
-          {record.observacion ? <Text type="small" themeColor="textSecondary">{record.observacion}</Text> : null}
-        </View>
+      <View style={{ gap: 4 }}>
+        <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{wasteLabel(record.tipo_residuo)} · {formatKg(record.kg)} kg</Text>
+        <Text type="smallBold">{record.ciudadano_nombre || 'Ciudadano sin identificar'}</Text>
+        <Text type="small" themeColor="textSecondary">DNI {record.ciudadano_dni || '—'} · {record.sector}</Text>
+        <Text type="small" themeColor="textSecondary">Registrado por {record.conductor_nombre || 'Conductor'}</Text>
       </View>
     </Card>) : <Notice>Todavía no hay registros. Guarda el primero con el formulario de arriba.</Notice>}
   </AppScreen>;
@@ -97,8 +93,4 @@ export default function FieldRegistrationScreen() {
 const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', gap: 8 },
   recordHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  recordBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  thumbnail: { width: 58, height: 58, borderRadius: 14, backgroundColor: '#E6EBF3' },
-  thumbEmpty: { width: 58, height: 58, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
-  thumbEmoji: { fontSize: 24, lineHeight: 30 },
 });

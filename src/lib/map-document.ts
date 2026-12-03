@@ -110,7 +110,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     }
     function popup(title){var node=document.createElement('div');node.className='eco-popup';node.textContent=title;return node;}
     function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#0F62D6';}
-    function icon(kind,c){var symbol={critical:'!',recycling:'♻',report:'⚑',selected:'⌖',home:'🏠',user:'📍',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
+    function icon(kind,c){var symbol={critical:'!',recycling:'♻',segregation:'🏠',report:'⚑',selected:'📍',home:'🏠',user:'📍',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
       return L.divIcon({className:'eco-icon',html:'<div class="eco-pin '+(kind==='truck'?'eco-truck':'')+'" style="background:'+color(c)+'">'+symbol+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]});}
     /* ---- Editor de trazos: la geometría real vive en React Native ---- */
     function drawIcon(kind){
@@ -182,15 +182,15 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       applyTiles(next.tiles,next.mapType);
       var mapElement=document.getElementById('map');
       if(mapElement){mapElement.classList.toggle('eco-live',next.chrome==='full');mapElement.style.setProperty('--eco-bottom',(next.chromeBottomInset||0)+'px');}
-      var nextSignature=JSON.stringify([next.routes,next.markers]);
+      var nextSignature=JSON.stringify([next.routes,next.markers,next.showGeofence]);
       if(nextSignature!==signature){
         staticLayer.clearLayers();fences={};
         next.routes.forEach(function(route){
           if(route.points.length>1)L.polyline(route.points.map(xy),{color:color(route.color),weight:5,opacity:0.85}).bindPopup(popup(route.name)).on('click',selectAt).addTo(staticLayer);
-          if(route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
+          if(next.showGeofence&&route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });
-        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#0F62D6':p.kind==='home'?'#0F62D6':p.kind==='user'?'#0B4CA8':p.kind==='critical'?'#dc2626':'#F28A1E';
+        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#0F62D6':p.kind==='segregation'?'#16A34A':p.kind==='home'?'#0F62D6':p.kind==='user'?'#0B4CA8':p.kind==='critical'?'#dc2626':'#F28A1E';
           L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);});
         signature=nextSignature;
       }
@@ -205,7 +205,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       if(selection){map.removeLayer(selection);selection=null;}
       if(next.selected)selection=L.marker(xy(next.selected),{icon:icon('selected','#0F2137'),title:'Ubicación elegida'}).addTo(map);
       if(viewport!==next.viewportKey){
-        var bounds=[];next.routes.forEach(function(r){var outline=(r.geofence&&r.geofence.length>2)?r.geofence:r.points;outline.forEach(function(p){bounds.push(xy(p));});});
+        var bounds=[];next.routes.forEach(function(r){var outline=(next.showGeofence&&r.geofence&&r.geofence.length>2)?r.geofence:r.points;outline.forEach(function(p){bounds.push(xy(p));});});
         next.vehicles.forEach(function(v){bounds.push(xy(v.coordinate));});
         if(edit&&edit.enabled&&Array.isArray(edit.points)){edit.points.forEach(function(p){bounds.push([p[0],p[1]]);});}
         if(bounds.length)map.fitBounds(bounds,{padding:[16,16],maxZoom:16});else map.setView([-9.9615,-76.2442],15);

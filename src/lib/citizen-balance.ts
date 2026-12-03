@@ -1,8 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import {
+  isSegregationPreviewAccount,
+  SEGREGATION_PREVIEW_CODE,
+  SEGREGATION_PREVIEW_SECTOR,
+} from '@/lib/preview-citizen';
 import { normalizeSegregationCode } from '@/lib/segregation';
 import {
-  MATERIAL_TYPES, type MaterialState, type MaterialType,
+  MATERIAL_TYPES, normalizeMaterial, type MaterialState, type MaterialType,
 } from '@/lib/waste-typing';
 
 /**
@@ -57,7 +62,7 @@ export type CitizenBalance = {
 };
 
 const CODE_KEY = 'ecopillco:codigo-segregacion';
-const CODE_PATTERN = /^ECO-SEG-\d{4}$/;
+const CODE_PATTERN = /^(?:\d{8}|ECO-SEG-\d{4})$/;
 
 export function formatPoints(value: number): string {
   const rounded = Math.round(Number.isFinite(value) ? value : 0);
@@ -68,10 +73,6 @@ export function formatPoints(value: number): string {
 export function pointsFor(kg: number, state: MaterialState): number {
   const factor = ECO_POINTS.stateFactor[state] ?? 1;
   return kg * ECO_POINTS.perKg * factor;
-}
-
-function normalizeMaterial(value: unknown): MaterialType {
-  return MATERIAL_TYPES.some((type) => type.id === value) ? value as MaterialType : 'otros';
 }
 
 function normalizeState(value: unknown): MaterialState {
@@ -124,7 +125,7 @@ export async function saveSegregationCode(profileId: string | undefined, code: s
 
 function linkErrorMessage(message: string): string {
   const text = message.toUpperCase();
-  if (text.includes('CODIGO_INVALIDO')) return 'El código debe tener el formato ECO-SEG-0000.';
+  if (text.includes('CODIGO_INVALIDO')) return 'Escribe los 8 dígitos de tu DNI o el código ECO-SEG-0000 de tu tarjeta.';
   if (text.includes('CODIGO_NO_REGISTRADO')) {
     return 'Ese código no está registrado o está inactivo. Pide a la administración que lo habilite.';
   }
@@ -145,7 +146,7 @@ function linkErrorMessage(message: string): string {
  */
 export async function linkCitizenSegregationCode(profileId: string | undefined, raw: string): Promise<string> {
   const code = normalizeSegregationCode(raw);
-  if (!CODE_PATTERN.test(code)) throw new Error('El código debe tener el formato ECO-SEG-0000.');
+  if (!CODE_PATTERN.test(code)) throw new Error('Escribe los 8 dígitos de tu DNI o el código ECO-SEG-0000 de tu tarjeta.');
   if (!profileId) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
   const { data, error } = await supabase.rpc('ecopillco_link_segregation_code', { p_codigo: code });
   if (error) throw new Error(linkErrorMessage(error.message || ''));
@@ -210,12 +211,23 @@ export async function fetchSegregationRows(codigo: string): Promise<BalanceRow[]
 /**
  * Saldo del vecino. Si la cuenta todavía no tiene código vinculado devuelve
  * cifras de ejemplo marcadas como `demo` para que la sección sea comprensible.
+ *
+ * La cuenta de vista previa (`yespinoc@gmail.com`) muestra el saldo ficticio de
+ * `PREVIEW_BALANCE` como si estuviera vinculado, para explicar la pantalla. Un
+ * código real vinculado siempre tiene prioridad sobre la vista previa.
  */
-export async function loadCitizenBalance(profileId?: string): Promise<CitizenBalance> {
+export async function loadCitizenBalance(profileId?: string, email?: string): Promise<CitizenBalance> {
   const codigo = await resolveSegregationCode(profileId);
-  if (!codigo) return { ...DEMO_BALANCE, source: 'demo' };
-  const rows = await fetchSegregationRows(codigo);
-  return balanceFromRows(codigo, rows, 'supabase');
+  const preview = isSegregationPreviewAccount(email);
+  if (codigo) {
+    const rows = await fetchSegregationRows(codigo);
+    // La cuenta de vista previa conserva su código real, pero usa las entregas
+    // ficticias mientras el camión todavía no le registró ninguna.
+    if (!rows.length && preview) return { ...PREVIEW_BALANCE, codigo };
+    return balanceFromRows(codigo, rows, 'supabase');
+  }
+  if (preview) return { ...PREVIEW_BALANCE };
+  return { ...DEMO_BALANCE, source: 'demo' };
 }
 
 /* ---------------------------------------------------------------------------
@@ -224,13 +236,42 @@ export async function loadCitizenBalance(profileId?: string): Promise<CitizenBal
  * ------------------------------------------------------------------------- */
 
 const DEMO_ROWS: BalanceRow[] = [
-  { tipificacion_id: 'demo-seg-1', material: 'plastico', kg: 3.4, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
-  { tipificacion_id: 'demo-seg-1', material: 'papel', kg: 2.1, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
-  { tipificacion_id: 'demo-seg-1', material: 'vidrio', kg: 1.8, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
-  { tipificacion_id: 'demo-seg-2', material: 'carton', kg: 5.2, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-15T10:05:00-05:00' },
-  { tipificacion_id: 'demo-seg-2', material: 'plastico', kg: 2.6, state: 'mezclado', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-15T10:05:00-05:00' },
-  { tipificacion_id: 'demo-seg-3', material: 'metales', kg: 1.4, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-08T08:40:00-05:00' },
-  { tipificacion_id: 'demo-seg-3', material: 'papel', kg: 1.1, state: 'mezclado', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-08T08:40:00-05:00' },
+  { tipificacion_id: 'demo-seg-1', material: 'plastico_pet', kg: 3.4, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
+  { tipificacion_id: 'demo-seg-1', material: 'papel_mixto', kg: 2.1, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
+  { tipificacion_id: 'demo-seg-1', material: 'botella_vidrio', kg: 1.8, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-22T09:15:00-05:00' },
+  { tipificacion_id: 'demo-seg-2', material: 'carton_a', kg: 5.2, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-15T10:05:00-05:00' },
+  { tipificacion_id: 'demo-seg-2', material: 'plastico_pet', kg: 2.6, state: 'mezclado', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-15T10:05:00-05:00' },
+  { tipificacion_id: 'demo-seg-3', material: 'chatarra', kg: 1.4, state: 'limpio_seco', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-08T08:40:00-05:00' },
+  { tipificacion_id: 'demo-seg-3', material: 'papel_mixto', kg: 1.1, state: 'mezclado', sector: 'Cayhuayna · eje Universitaria', created_at: '2026-11-08T08:40:00-05:00' },
 ];
 
 export const DEMO_BALANCE: CitizenBalance = balanceFromRows('ECO-SEG-0001', DEMO_ROWS, 'demo');
+
+/* ---------------------------------------------------------------------------
+ * Vista previa de la cuenta de Noel: seis entregas semanales ficticias para
+ * explicar cómo se ve el saldo cuando el código ya está vinculado.
+ * ------------------------------------------------------------------------- */
+
+const PREVIEW_ROWS: BalanceRow[] = [
+  { tipificacion_id: 'preview-seg-1', material: 'plastico_pet', kg: 4.6, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-30T09:15:00-05:00' },
+  { tipificacion_id: 'preview-seg-1', material: 'papel_mixto', kg: 3.2, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-30T09:15:00-05:00' },
+  { tipificacion_id: 'preview-seg-1', material: 'carton_a', kg: 2.9, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-30T09:15:00-05:00' },
+  { tipificacion_id: 'preview-seg-2', material: 'botella_vidrio', kg: 3.8, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-23T09:20:00-05:00' },
+  { tipificacion_id: 'preview-seg-2', material: 'chatarra', kg: 1.4, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-23T09:20:00-05:00' },
+  { tipificacion_id: 'preview-seg-2', material: 'plastico_pet', kg: 2.2, state: 'mezclado', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-23T09:20:00-05:00' },
+  { tipificacion_id: 'preview-seg-3', material: 'carton_a', kg: 5.4, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-16T09:10:00-05:00' },
+  { tipificacion_id: 'preview-seg-3', material: 'papel_mixto', kg: 2.6, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-16T09:10:00-05:00' },
+  { tipificacion_id: 'preview-seg-3', material: 'plastico_pet', kg: 1.8, state: 'contaminado', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-16T09:10:00-05:00' },
+  { tipificacion_id: 'preview-seg-4', material: 'botella_vidrio', kg: 2.9, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-09T09:25:00-05:00' },
+  { tipificacion_id: 'preview-seg-4', material: 'plastico_pet', kg: 3.5, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-09T09:25:00-05:00' },
+  { tipificacion_id: 'preview-seg-4', material: 'otros', kg: 1.6, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-09T09:25:00-05:00' },
+  { tipificacion_id: 'preview-seg-5', material: 'plastico_pet', kg: 4.1, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-02T09:05:00-05:00' },
+  { tipificacion_id: 'preview-seg-5', material: 'carton_a', kg: 4.8, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-02T09:05:00-05:00' },
+  { tipificacion_id: 'preview-seg-5', material: 'papel_mixto', kg: 2.2, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-11-02T09:05:00-05:00' },
+  { tipificacion_id: 'preview-seg-6', material: 'chatarra', kg: 1.9, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-10-26T09:30:00-05:00' },
+  { tipificacion_id: 'preview-seg-6', material: 'botella_vidrio', kg: 3.3, state: 'limpio_seco', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-10-26T09:30:00-05:00' },
+  { tipificacion_id: 'preview-seg-6', material: 'papel_mixto', kg: 1.7, state: 'mezclado', sector: SEGREGATION_PREVIEW_SECTOR, created_at: '2026-10-26T09:30:00-05:00' },
+];
+
+/** Saldo ficticio que ve la cuenta de vista previa (sin distintivo "Ejemplo"). */
+export const PREVIEW_BALANCE: CitizenBalance = balanceFromRows(SEGREGATION_PREVIEW_CODE, PREVIEW_ROWS, 'supabase');

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { ActionTile, AppButton, AppScreen, Badge, Card, Chips, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
+import { ActionTile, AppButton, AppScreen, Badge, Card, CitizenNav, HeroCard, SectionTitle } from '@/components/ui/app-ui';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { CitizenBalanceCard } from '@/components/citizen-balance-card';
@@ -19,9 +19,9 @@ import { cachedCitizenTourSeen, hasSeenCitizenTour } from '@/lib/citizen-tour';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
-  { title: 'Avisos', detail: 'Novedades del distrito', icon: '🔔', href: '/notifications' },
+  { title: 'Avisos de recolección', detail: 'Sobre el servicio de recolección', icon: '🔔', href: '/notifications' },
   { title: 'Ayuda', detail: 'Guías paso a paso', icon: '💡', href: '/help-tutorials' },
-  { title: 'Reportar', detail: 'Cuidemos tu zona', icon: '📍', href: '/citizen-map' },
+  { title: 'Reportar', detail: 'Cuidemos tu zona', icon: '📍', href: '/alert-residuos' },
   { title: 'Obras', detail: 'Tu distrito avanza', icon: '🏗️', href: '/works' },
   { title: 'Calificar', detail: 'Tu opinión cuenta', icon: '⭐', href: '/rating' },
 ];
@@ -68,13 +68,15 @@ function HomeScreen() {
   const { notifications, unreadCount } = useNotifications('ciudadano');
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
   const [home, setHome] = useState<HomeAddress | null>(null);
+  // El resumen del camión arranca reducido para que el mapa quede a la vista.
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const truck = fleet.find((v) => v.routeId === routeId)!;
   const homeInfo = home ? homeRoute(home) : null;
   const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
   const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
 
-  // La dirección puede cambiar en "Mi domicilio y reportes"; se relee al volver.
+  // La dirección puede cambiar en "Mi domicilio"; se relee al volver.
   const appliedHomeRoute = useRef(false);
   useFocusEffect(useCallback(() => {
     if (!profile?.id) return;
@@ -106,12 +108,23 @@ function HomeScreen() {
 
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false}
     action={<CitizenMenu active="Inicio" />} footer={<CitizenNav active="Inicio" />}
-    headerExtra={<View style={styles.headerExtra}>
-      <View style={{ gap: 6 }}>
-        <Text style={styles.greeting}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
-        <Text style={styles.heroTitle}>Tu ciudad limpia,{'\n'}tu día más simple.</Text>
-      </View>
-      <View style={styles.liveCard}>
+    headerExtra={<View style={styles.compactHeader}>
+      <Text style={styles.greeting}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={summaryOpen ? 'Ocultar resumen del camión' : 'Mostrar resumen del camión'}
+        accessibilityState={{ expanded: summaryOpen }}
+        onPress={() => setSummaryOpen((current) => !current)}
+        style={({ pressed }) => [styles.summaryPill, pressed && styles.pressed]}>
+        <View style={[styles.summaryDot, {
+          backgroundColor: online ? '#7EE3A6' : outside ? '#FFC46B' : 'rgba(255,255,255,0.55)',
+        }]} />
+        <Text style={styles.summaryText} numberOfLines={1}>
+          {route.name} · {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)} · {arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`}
+        </Text>
+        <Text style={styles.summaryChevron}>{summaryOpen ? '⌃' : '⌄'}</Text>
+      </Pressable>
+
+      {summaryOpen ? <View style={styles.liveCard}>
         <View style={styles.liveRow}>
           <View style={styles.liveIcon}><Text style={styles.liveEmoji}>🚛</Text></View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -134,13 +147,20 @@ function HomeScreen() {
           </View>
         </View>
         <Text style={styles.liveHint}>{route.sector}</Text>
-      </View>
+      </View> : null}
     </View>}>
 
-    <SectionTitle>Tu camión en el mapa</SectionTitle>
-    <Chips values={DEMO_ROUTES.map((r) => r.name)} value={route.name}
-      onChange={(value) => setRouteId(DEMO_ROUTES.find((r) => r.name === value)!.id)} />
     <FleetMap routeId={routeId} />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>
+      {DEMO_ROUTES.map((item) => {
+        const selected = item.id === routeId;
+        return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
+          onPress={() => setRouteId(item.id)}
+          style={({ pressed }) => [styles.routeChip, selected && styles.routeChipActive, pressed && styles.pressed]}>
+          <Text type="smallBold" style={{ color: selected ? '#FFFFFF' : UI.muted, fontSize: 12.5 }}>{item.name}</Text>
+        </Pressable>;
+      })}
+    </ScrollView>
     <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
       onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
 
@@ -186,7 +206,7 @@ function HomeScreen() {
     </Card>
 
     <SectionTitle>Tu saldo ecológico</SectionTitle>
-    <CitizenBalanceCard userId={profile?.id} />
+    <CitizenBalanceCard userId={profile?.id} userEmail={profile?.email} />
 
     <Card>
       <View style={styles.stateRow}>
@@ -211,7 +231,7 @@ function HomeScreen() {
           </View>
         </View>
       </View>
-      <AppButton icon="📍" title="Reportar un punto crítico" onPress={() => router.push('/citizen-map')} />
+      <AppButton icon="📍" title="Reportar un punto crítico" onPress={() => router.push('/alert-residuos')} />
       {truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary" onPress={resetDemo} />}
     </Card>
 
@@ -220,7 +240,7 @@ function HomeScreen() {
       style={({ pressed }) => [styles.noticesCard, pressed && { opacity: 0.9 }]}>
       <View style={styles.noticesIcon}><Text style={styles.noticesEmoji}>🔔</Text></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text type="smallBold">{unreadCount ? `Tienes ${unreadCount} aviso${unreadCount === 1 ? '' : 's'} sin leer` : 'Avisos del distrito'}</Text>
+        <Text type="smallBold">{unreadCount ? `Tienes ${unreadCount} aviso${unreadCount === 1 ? '' : 's'} sin leer` : 'Avisos del servicio de recolección'}</Text>
         <Text type="small" themeColor="textSecondary" numberOfLines={1}>
           {notifications[0]?.titulo || 'Horarios, alertas y campañas del distrito.'}
         </Text>
@@ -264,9 +284,25 @@ function HomeScreen() {
 
 const styles = StyleSheet.create({
   tourGate: { flex: 1, backgroundColor: UI.background, alignItems: 'center', justifyContent: 'center' },
-  headerExtra: { gap: 16 },
+  compactHeader: { gap: 8 },
   greeting: { color: 'rgba(255,255,255,0.9)', fontSize: 13.5, lineHeight: 19, fontWeight: '700' },
-  heroTitle: { color: '#FFFFFF', fontSize: 28, lineHeight: 35, fontWeight: '800', letterSpacing: -0.8 },
+  summaryPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch',
+    backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)', borderRadius: 999,
+    paddingHorizontal: 12, paddingVertical: 9,
+  },
+  summaryDot: { width: 7, height: 7, borderRadius: 4 },
+  summaryText: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 12.5, lineHeight: 17, fontWeight: '700' },
+  summaryChevron: { color: 'rgba(255,255,255,0.9)', fontSize: 13, lineHeight: 17, fontWeight: '800' },
+  pressed: { opacity: 0.85 },
+
+  routeChips: { gap: 8, paddingRight: 4 },
+  routeChip: {
+    minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 999, backgroundColor: UI.surface, borderWidth: 1, borderColor: UI.border,
+  },
+  routeChipActive: { backgroundColor: UI.primary, borderColor: UI.primary },
 
   liveCard: { backgroundColor: '#FFFFFF', borderRadius: 22, padding: 16, gap: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },

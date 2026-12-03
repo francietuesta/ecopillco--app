@@ -26,6 +26,10 @@ export type FieldRecord = {
   conductor_nombre: string;
   ruta_id: string;
   sector: string;
+  /** Nombre del ciudadano cuyo DNI se validó en el registro operativo. */
+  ciudadano_nombre: string;
+  /** DNI de 8 dígitos del ciudadano atendido. */
+  ciudadano_dni: string;
   tipo_residuo: WasteType;
   kg: number;
   incidencia: IncidenceType;
@@ -90,6 +94,8 @@ function normalizeRecord(row: Record<string, unknown>, pending = false): FieldRe
     conductor_nombre: String(row.conductor_nombre || 'Conductor'),
     ruta_id: normalizeRouteId(String(row.ruta_id || '')),
     sector: String(row.sector || 'Pillcomarca'),
+    ciudadano_nombre: String(row.ciudadano_nombre || ''),
+    ciudadano_dni: String(row.ciudadano_dni || ''),
     tipo_residuo: normalizeWaste(row.tipo_residuo),
     kg: Number(row.kg) || 0,
     incidencia: normalizeIncidence(row.incidencia),
@@ -108,6 +114,8 @@ function toRow(record: FieldRecord) {
     conductor_nombre: record.conductor_nombre,
     ruta_id: record.ruta_id,
     sector: record.sector,
+    ciudadano_nombre: record.ciudadano_nombre,
+    ciudadano_dni: record.ciudadano_dni,
     tipo_residuo: record.tipo_residuo,
     kg: record.kg,
     incidencia: record.incidencia,

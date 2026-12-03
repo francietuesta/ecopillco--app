@@ -245,10 +245,23 @@ export async function loadSupportRequests(): Promise<{ items: SupportRequest[]; 
   }
 }
 
-/** Solicitudes escritas desde este dispositivo por el vecino de la sesión. */
+/** Solicitudes escritas por el usuario de la sesión, con respuestas del panel. */
 export async function loadMySupportRequests(usuarioId?: string | null): Promise<SupportRequest[]> {
   const local = await readLocal();
-  return sortRequests(usuarioId ? local.filter((item) => item.usuario_id === usuarioId) : local);
+  const mine = usuarioId ? local.filter((item) => item.usuario_id === usuarioId) : local;
+  if (!usuarioId) return sortRequests(mine);
+  try {
+    const { data, error } = await supabase
+      .from('solicitudes_ayuda')
+      .select('*')
+      .eq('usuario_id', usuarioId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error || !data) return sortRequests(mine);
+    return mergeWithLocal(data.map((row) => normalize(row as Record<string, unknown>)), mine);
+  } catch {
+    return sortRequests(mine);
+  }
 }
 
 /**

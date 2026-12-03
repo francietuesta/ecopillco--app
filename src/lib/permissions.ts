@@ -23,7 +23,7 @@ export const PERMISSION_META: { id: Permission; label: string; detail: string }[
   { id: 'reportes', label: 'Reportes', detail: 'Alertas ciudadanas, incidencias y despacho.' },
   { id: 'usuarios', label: 'Usuarios', detail: 'Crear cuentas, roles y permisos.' },
   { id: 'campanas', label: 'Campañas', detail: 'Pop-ups y publicidad institucional.' },
-  { id: 'segregacion', label: 'Segregación', detail: 'Padrón de vecinos y códigos QR.' },
+  { id: 'segregacion', label: 'Segregación', detail: 'Padrón de vecinos identificados por DNI.' },
   { id: 'equipo', label: 'Equipo', detail: 'Titulares, auxiliares y vehículos.' },
   { id: 'exportaciones', label: 'Exportaciones', detail: 'Descargar la información en Excel.' },
   { id: 'avisos', label: 'Avisos', detail: 'Enviar notificaciones masivas.' },

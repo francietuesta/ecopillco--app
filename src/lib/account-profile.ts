@@ -6,6 +6,7 @@ import { fetchReportsForUser, type Report } from '@/lib/reports';
 import { fetchFieldRecords, summarizeFieldRecords, type FieldSummary } from '@/lib/field-records';
 import { fetchWeighings, summarizeWeighings, type WeighingSummary } from '@/lib/weighing';
 import { fetchWasteTyping, summarizeWasteTyping, type WasteTypingSummary } from '@/lib/waste-typing';
+import { isSegregationPreviewAccount, SEGREGATION_PREVIEW_CODE } from '@/lib/preview-citizen';
 
 /**
  * Datos completos de la cuenta que se muestran en «Mi perfil».
@@ -78,8 +79,13 @@ function fallbackDetails(profile: SessionProfile): AccountDetails {
     departamento: null,
     provincia: null,
     distrito: null,
-    codigoSegregacion: null,
+    codigoSegregacion: previewSegregationCode(profile.email),
   };
+}
+
+/** Código ilustrativo de la cuenta de vista previa cuando aún no tiene uno real. */
+function previewSegregationCode(email?: string | null): string | null {
+  return isSegregationPreviewAccount(email) ? SEGREGATION_PREVIEW_CODE : null;
 }
 
 /** Own `usuarios` row with a graceful fallback to the session profile. */
@@ -115,7 +121,7 @@ export async function loadAccountDetails(profile: SessionProfile): Promise<Accou
       departamento: text(row.departamento) || null,
       provincia: text(row.provincia) || null,
       distrito: text(row.distrito) || null,
-      codigoSegregacion: text(row.codigo_segregacion) || null,
+      codigoSegregacion: text(row.codigo_segregacion) || previewSegregationCode(profile.email),
     };
   } catch {
     return fallbackDetails(profile);

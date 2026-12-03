@@ -133,7 +133,7 @@ export default function AccountScreen() {
       </Card>
 
       <SectionTitle>Mi saldo ecológico</SectionTitle>
-      <CitizenBalanceCard userId={profile?.id} onLinked={refreshAccount} />
+      <CitizenBalanceCard userId={profile?.id} userEmail={profile?.email} onLinked={refreshAccount} />
 
       <SectionTitle action={<Badge tone="gray" dot>{reports.length}</Badge>}>Mis reportes</SectionTitle>
       <Card style={styles.section}>

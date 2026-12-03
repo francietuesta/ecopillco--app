@@ -70,7 +70,7 @@ const SECTIONS: Section[] = [
     paragraphs: [
       'La dirección de tu casa se guarda en el almacenamiento local de tu dispositivo, asociada a tu usuario. Solo se usa para mostrarte qué camión pasa por tu zona y a qué hora.',
       'La ubicación GPS se solicita únicamente cuando tocas "Usar mi ubicación actual" o marcas un punto en el mapa. No hacemos seguimiento de tu ubicación en segundo plano.',
-      'Puedes actualizar o eliminar tu domicilio desde la sección "Mi domicilio y reportes". Para borrar tus reportes, fotos de evidencia o solicitudes de ayuda sin eliminar tu cuenta, escríbenos a ' + PRIVACY_EMAIL + '; también puedes eliminar toda tu cuenta desde "Mi cuenta" o en ecopillco.com/eliminar-cuenta.',
+      'Puedes actualizar o eliminar tu domicilio desde la sección "Mi domicilio". Tus reportes y fotos de evidencia están en "Alerta Ciudadana"; para borrarlos sin eliminar tu cuenta, escríbenos a ' + PRIVACY_EMAIL + '; también puedes eliminar toda tu cuenta desde "Mi cuenta" o en ecopillco.com/eliminar-cuenta.',
     ],
   },
   {

@@ -6,13 +6,12 @@ import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTi
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
+import { SegregationCollectionControl } from '@/components/ui/segregation-collection-control';
 import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
 import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
-import { GeofenceManager } from '@/components/ui/geofence-manager';
-import { RecyclingPointsManager } from '@/components/ui/recycling-points';
 import { ReportDispatchButton, urgencyMeta } from '@/components/ui/report-dispatch';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
@@ -52,8 +51,6 @@ const TABS = [
   { label: 'Segregación', icon: '♻️', permission: 'segregacion' },
   { label: 'Campañas y Pop-ups', icon: '📣', permission: 'campanas' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
-  { label: 'Puntos de reciclaje', icon: '📍', permission: 'puntos' },
-  { label: 'Geocercas', icon: '🧭', permission: 'monitoreo' },
   { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
 ] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
 
@@ -101,7 +98,7 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
   Segregación: {
     badge: 'Módulo 8 · segregación en origen',
     title: 'Vecinos empadronados',
-    subtitle: 'Agrega, da de baja o quita a los vecinos que separan residuos en casa y reciben un código QR.',
+    subtitle: 'Agrega, da de baja o quita a los vecinos que separan residuos en casa. Su DNI es el QR que escanea el conductor.',
   },
   'Campañas y Pop-ups': {
     badge: 'Publicidad y comunicación',
@@ -113,20 +110,10 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     title: 'Equipo del distrito',
     subtitle: 'Registra a los titulares y auxiliares con su celular y vehículo, y revisa las cuentas de acceso del personal.',
   },
-  'Puntos de reciclaje': {
-    badge: 'Módulo 1 · red de acopio',
-    title: 'Puntos de reciclaje\ndel distrito.',
-    subtitle: 'Registra, edita y desactiva los puntos de acopio, contenedores y zonas de recolección de aprovechables.',
-  },
-  Geocercas: {
-    badge: 'Módulo 1 · control de rutas',
-    title: 'Geocercas\nde cada ruta.',
-    subtitle: 'Dibuja el polígono permitido o ajusta el corredor para que el servidor detecte desvíos automáticamente.',
-  },
   Exportaciones: {
     badge: 'Descargas · Excel',
     title: 'Toda la información,\nen un solo lugar.',
-    subtitle: 'Descarga un archivo Excel por sección: reportes, registros, pesajes, usuarios, rutas, campañas, ayuda, avisos, segregación, puntos y equipo.',
+    subtitle: 'Descarga un archivo Excel por sección: reportes, registros, pesajes, tipificación, recolección por familia, usuarios, rutas, campañas, ayuda, avisos, segregación y equipo.',
   },
 };
 
@@ -441,6 +428,12 @@ export default function AdminDashboardScreen() {
               </View>
             </View>) : <Text type="small" themeColor="textSecondary">Aún no hay registros de campo en este periodo.</Text>}
           </Card>
+
+          {hasPermission(profile, 'segregacion') ? <>
+            <SectionTitle action={<Badge tone="green" dot>Por DNI</Badge>}>Control de recolección por familia</SectionTitle>
+            <SegregationCollectionControl />
+          </> : null}
+
           <SectionTitle action={<Badge tone="gray">{reports.length} en total</Badge>}>Últimos reportes</SectionTitle>
           {reportsList(5)}
           <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
@@ -520,10 +513,6 @@ export default function AdminDashboardScreen() {
         </> : null}
 
         {activeTab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
-
-        {activeTab === 'Puntos de reciclaje' ? <RecyclingPointsManager /> : null}
-
-        {activeTab === 'Geocercas' ? <GeofenceManager /> : null}
 
         {activeTab === 'Segregación' ? <SegregationRegistry /> : null}
 

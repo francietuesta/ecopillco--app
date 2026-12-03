@@ -505,11 +505,13 @@ export function RouteProgramming() {
             <Chips values={REAL_ROUTES.map((route) => route.code)} value={draft.routeName}
               onChange={(code) => {
                 const route = REAL_ROUTES.find((item) => item.code === code);
+                // Solo se copian los datos operativos de la ruta. La calle de
+                // referencia y las notas las escribe el administrador: no deben
+                // rellenarse con la dirección del catálogo.
                 if (route) patch({
                   routeId: route.id, routeName: route.code, zone: route.zone,
-                  sector: route.sector, service: route.service, days: [route.day],
+                  service: route.service, days: [route.day],
                   shift: 'manana', startTime: route.startTime, endTime: route.endTime,
-                  notes: route.notes,
                 });
               }} />
             <Field label="Nombre de la ruta" icon="🛣️" value={draft.routeName}

@@ -130,6 +130,7 @@ export function routeFromPoints(
     id: 'trazo-disenado',
     name,
     sector: 'Recorrido dibujado en el panel',
+    service: 'segregacion',
     color,
     truck,
     streets: '',

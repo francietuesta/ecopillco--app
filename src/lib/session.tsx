@@ -32,6 +32,34 @@ const ADMIN_PROFILE: Profile = {
   permissions: permissionsForRole('administrativo'),
 };
 
+/** Roles que abren el panel de escritorio. */
+function isPanelRole(role: Role | string | null | undefined): boolean {
+  return role === 'administrativo' || role === 'supervisor';
+}
+
+/** Roles de la app móvil que una cuenta del panel también puede usar. */
+function isMobileRole(role: Role | string | null | undefined): role is 'ciudadano' | 'conductor' {
+  return role === 'ciudadano' || role === 'conductor';
+}
+
+/**
+ * Recuerda con qué interfaz entró una cuenta del panel. Sin esto, al reabrir
+ * la app se perdería la elección y volvería al panel administrativo.
+ */
+const VIEW_ROLE_KEY = (id: string) => `ecopillco.view-role.${id}`;
+
+async function readViewRole(id: string): Promise<'ciudadano' | 'conductor' | null> {
+  if (!id) return null;
+  const value = await AsyncStorage.getItem(VIEW_ROLE_KEY(id)).catch(() => null);
+  return value === 'ciudadano' || value === 'conductor' ? value : null;
+}
+
+async function writeViewRole(id: string, role: 'ciudadano' | 'conductor' | null): Promise<void> {
+  if (!id) return;
+  if (role) await AsyncStorage.setItem(VIEW_ROLE_KEY(id), role).catch(() => undefined);
+  else await AsyncStorage.removeItem(VIEW_ROLE_KEY(id)).catch(() => undefined);
+}
+
 const SessionContext = createContext<{
   profile: Profile | null; ready: boolean; pendingEmail: string | null;
   signIn: (email: string, password: string, selectedRole?: Role) => Promise<SignInResult>;
@@ -283,7 +311,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
         if (error) throw error;
         if (data.session) {
           const next = await loadProfile(data.session.user);
-          if (active) setProfile(next);
+          // Una cuenta del panel puede haber entrado como conductor o
+          // ciudadano desde el celular. Se recuerda esa elección para no volver
+          // al panel cada vez que se abre la app.
+          const viewRole = isPanelRole(next.role) ? await readViewRole(next.id) : null;
+          if (active) setProfile(viewRole ? { ...next, role: viewRole } : next);
           return;
         }
         // Respaldo local de demostración (sin JWT).
@@ -305,33 +337,35 @@ export function SessionProvider({ children }: PropsWithChildren) {
     if (error) throw new Error(signInError(error));
     // La cuadrilla reutiliza el acceso del conductor, con la misma verificación 2FA.
     const expectedRole = selectedRole === 'cuadrilla' ? 'conductor' : selectedRole;
-    // Verificación en dos pasos obligatoria para conductores y cuadrillas.
-    if (expectedRole === 'conductor') {
-      try {
-        // Valida rol y estado antes de enviar el código: una cuenta suspendida
-        // no debe recibir el paso de 2FA.
-        const next = await loadProfile(data.user);
-        if (next.role !== expectedRole) {
-          throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
-        }
-        await sendEmailCode(normalizedEmail);
-      } catch (codeError) {
-        await supabase.auth.signOut().catch(() => undefined);
-        throw codeError;
-      }
-      setPending({ email: normalizedEmail, role: 'conductor' });
-      return { status: 'code_sent', email: normalizedEmail };
-    }
     try {
+      // Valida rol y estado antes de enviar el código: una cuenta suspendida
+      // no debe recibir el paso de 2FA.
       const next = await loadProfile(data.user);
-      if (expectedRole && next.role !== expectedRole) throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+      const panelAccount = isPanelRole(next.role);
+      // Una cuenta del panel puede entrar a la app móvil como ciudadano o
+      // conductor con el mismo correo. Las demás cuentas deben elegir su rol real.
+      if (expectedRole && next.role !== expectedRole && !panelAccount) {
+        throw new Error('El perfil seleccionado no coincide con tu cuenta. Selecciona tu rol asignado para continuar.');
+      }
+      const requestedRole: Role = expectedRole ?? next.role;
+      const mobileView = panelAccount && isMobileRole(requestedRole) && requestedRole !== next.role
+        ? requestedRole
+        : null;
+      // Conductores y cuadrillas siempre confirman el código. Una cuenta del
+      // panel también lo confirma cuando entra a la app móvil.
+      if (requestedRole === 'conductor' || mobileView) {
+        await sendEmailCode(normalizedEmail);
+        setPending({ email: normalizedEmail, role: requestedRole });
+        return { status: 'code_sent', email: normalizedEmail };
+      }
       await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       resetCampaignSession();
-      setProfile(next);
+      await writeViewRole(next.id, mobileView);
+      setProfile(mobileView ? { ...next, role: mobileView } : next);
       return { status: 'ok' };
-    } catch (error) {
-      await supabase.auth.signOut();
-      throw error;
+    } catch (codeError) {
+      await supabase.auth.signOut().catch(() => undefined);
+      throw codeError;
     }
   };
 
@@ -395,9 +429,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
       return;
     }
     const next = await loadProfile(data.user);
+    const requestedRole = pending.role;
+    const mobileView = isPanelRole(next.role) && isMobileRole(requestedRole) && requestedRole !== next.role
+      ? requestedRole
+      : null;
     await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
+    await writeViewRole(next.id, mobileView);
     setPending(null);
-    setProfile(next);
+    setProfile(mobileView ? { ...next, role: mobileView } : next);
   };
 
   /** Cancela el segundo paso y cierra la sesión temporal abierta por la contraseña. */
@@ -407,6 +446,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   };
 
   const resetSession = async () => {
+    if (profile?.id) await writeViewRole(profile.id, null);
     await AsyncStorage.removeItem(ADMIN_STORAGE_KEY).catch(() => undefined);
     setPending(null);
     resetCampaignSession();

@@ -41,8 +41,10 @@ export function mapTiles(): MapTiles {
   return { provider: 'osm', url: OSM_TILES_URL, attribution: OSM_ATTRIBUTION };
 }
 
+export type RouteService = 'segregacion' | 'general';
 export type DemoRoute = {
   id: string; name: string; sector: string; color: string; truck: string;
+  service: RouteService;
   streets: string; schedule: string; days: string; points: Coordinate[];
   geofence: Coordinate[]; referenceStop: Coordinate;
 };
@@ -91,6 +93,7 @@ export const DEMO_ROUTES: DemoRoute[] = REAL_ROUTES.map((route, index) => {
     id: route.id,
     name: route.code,
     sector: `${route.zone} · ${route.sector}`,
+    service: route.service,
     color: ROUTE_COLORS[index % ROUTE_COLORS.length],
     truck: ROUTE_TRUCKS[index % ROUTE_TRUCKS.length],
     streets: streetSummary(route.notes),
@@ -103,7 +106,11 @@ export const DEMO_ROUTES: DemoRoute[] = REAL_ROUTES.map((route, index) => {
 });
 
 
-export type MapPoint = { id: string; coordinate: Coordinate; title: string; kind: 'critical' | 'recycling' | 'report' | 'selected' | 'home' | 'user' };
+export type MapPoint = {
+  id: string; coordinate: Coordinate; title: string;
+  /** `segregation` marks a registered neighbour's house, not a public collection point. */
+  kind: 'critical' | 'recycling' | 'segregation' | 'report' | 'selected' | 'home' | 'user';
+};
 export const DEMO_POINTS: MapPoint[] = [
   { id: 'critico-1', kind: 'critical', title: 'Punto crítico de prueba · Cayhuayna', coordinate: point(-9.9617, -76.2470) },
   { id: 'critico-2', kind: 'critical', title: 'Punto crítico de prueba · sector este', coordinate: point(-9.9630, -76.2410) },
@@ -261,6 +268,17 @@ export function routeOffset(points: Coordinate[], target: Coordinate): { meters:
 }
 
 export type PickupArrival = { passed: boolean; meters: number; minutes: number; distance: number };
+
+/**
+ * Ruta cuyo trazado pasa más cerca del punto. Sirve para asignar una casa del
+ * padrón de segregación a la ruta que realmente pasa por su vereda, incluso
+ * cuando las geocercas de prueba se superponen.
+ */
+export function nearestRouteForCoordinate(coordinate: Coordinate, routes: DemoRoute[] = DEMO_ROUTES): DemoRoute {
+  const candidates = routes.length ? routes : DEMO_ROUTES;
+  return [...candidates].sort((a, b) =>
+    routeOffset(a.points, coordinate).distance - routeOffset(b.points, coordinate).distance)[0];
+}
 
 /** Llegada del camión al punto de recolección guardado por el ciudadano. */
 export function arrivalTo(vehicle: SimulatedVehicle, target: Coordinate): PickupArrival {

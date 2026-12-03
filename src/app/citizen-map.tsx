@@ -1,28 +1,22 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, EmptyState, Field, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Field, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
+import { LocationPicker } from '@/components/location-picker';
 import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
 import { clearHomeAddress, homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { sendTestTruckAlert } from '@/lib/local-truck-alerts';
-import { createReport, fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
-import { useRemoteData } from '@/hooks/use-remote-data';
 
 export default function CitizenMapScreen() {
   const { profile } = useSession();
-  const { data: reports, loading, error: loadError, refresh: load } = useRemoteData(fetchReports, []);
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
-  const [description, setDescription] = useState('');
-  const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [home, setHome] = useState<HomeAddress | null>(null);
   const [homeLabel, setHomeLabel] = useState('');
   const [editingHome, setEditingHome] = useState(false);
@@ -31,7 +25,7 @@ export default function CitizenMapScreen() {
   const [homeSuccess, setHomeSuccess] = useState('');
   const [testingAlert, setTestingAlert] = useState(false);
   const selected = lat.trim() && lng.trim() ? { latitude: Number(lat.replace(',', '.')), longitude: Number(lng.replace(',', '.')) } : null;
-  const select = (coord: Coordinate) => { setLat(coord.latitude.toFixed(6)); setLng(coord.longitude.toFixed(6)); setSuccess(false); };
+  const select = (coord: Coordinate) => { setLat(coord.latitude.toFixed(6)); setLng(coord.longitude.toFixed(6)); setHomeError(''); };
   const homeRouteInfo = home ? homeRoute(home) : null;
   useEffect(() => {
     if (!profile?.id) return;
@@ -62,18 +56,18 @@ export default function CitizenMapScreen() {
     setHomeBusy(true); setHomeError(''); setHomeSuccess('');
     try {
       await clearHomeAddress(profile.id);
-      setHome(null); setHomeLabel(''); setEditingHome(true);
+      setHome(null); setHomeLabel(''); setEditingHome(true); setLat(''); setLng('');
     } catch {
       setHomeError('No pudimos quitar tu ubicación. Inténtalo otra vez.');
     } finally { setHomeBusy(false); }
   };
   const locate = async () => {
-    setLocating(true); setError('');
+    setLocating(true); setHomeError('');
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') throw new Error('Permite el acceso a tu ubicación o ingresa las coordenadas manualmente.');
+      if (permission.status !== 'granted') throw new Error('Permite el acceso a tu ubicación o marca el punto tocando el mapa.');
       select((await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })).coords);
-    } catch (e) { setError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.'); }
+    } catch (e) { setHomeError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.'); }
     finally { setLocating(false); }
   };
   const testTruckAlert = async () => {
@@ -86,21 +80,7 @@ export default function CitizenMapScreen() {
     if (ok) setHomeSuccess('Aviso de prueba enviado. Debe sonar y aparecer en el centro de notificaciones.');
     else setHomeError('No pudimos mostrar el aviso. Revisa que las notificaciones estén permitidas para EcoPillco en los ajustes del teléfono.');
   };
-  const submit = async () => {
-    const latitude = Number(lat.replace(',', '.')); const longitude = Number(lng.replace(',', '.'));
-    if (!lat.trim() || !lng.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-      setError('Selecciona una ubicación válida antes de enviar tu reporte.'); return;
-    }
-    if (description.trim().length < 10) { setError('Describe el problema con al menos 10 caracteres.'); return; }
-    setBusy(true); setError('');
-    try {
-      if (!profile) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión para enviar el reporte.');
-      await createReport(description, { latitude, longitude }, profile.id);
-      setSuccess(true); setDescription(''); void load();
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.'); }
-    finally { setBusy(false); }
-  };
-  return <AppScreen title="Mi domicilio y reportes" subtitle="Tu punto de recolección y reportes vecinales">
+  return <AppScreen title="Mi domicilio" subtitle="Tu punto de recolección de residuos">
     <SectionTitle action={home ? <Badge tone="green" dot>Definido</Badge> : <Badge tone="gray">Sin definir</Badge>}>Mi punto de recolección</SectionTitle>
     <Card>
       {home && homeRouteInfo && !editingHome ? <>
@@ -123,7 +103,10 @@ export default function CitizenMapScreen() {
           Mientras la app esté abierta programaremos un aviso con sonido para cuando el camión esté a 5 minutos de tu domicilio. Puedes cerrar la app: el teléfono lo mostrará igual.
         </Text>
         <AppButton icon="✏️" title="Actualizar ubicación" variant="secondary" disabled={homeBusy}
-          onPress={() => { setEditingHome(true); setHomeError(''); setHomeSuccess(''); }} />
+          onPress={() => {
+            select({ latitude: home.latitude, longitude: home.longitude });
+            setEditingHome(true); setHomeError(''); setHomeSuccess('');
+          }} />
         <AppButton icon="🗑️" title="Quitar mi ubicación" variant="danger" disabled={homeBusy} onPress={() => void removeHome()} />
       </> : <>
         <View style={styles.intro}>
@@ -135,15 +118,19 @@ export default function CitizenMapScreen() {
         </View>
         <Field label="Dirección o referencia" icon="🏠" placeholder="Ej. Jr. Los Álamos 145, Cayhuayna"
           value={homeLabel} onChangeText={setHomeLabel} editable={!homeBusy} maxLength={120} />
-        <View style={styles.locationBox}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Marcar mi punto en el mapa"
+          accessibilityHint="Abre el mapa para elegir el punto exacto con el chinche"
+          onPress={() => { setHomeError(''); setPickerOpen(true); }}
+          style={({ pressed }) => [styles.locationBox, pressed && styles.pressed]}>
           <Text style={styles.locationIcon}>📌</Text>
           <View style={{ flex: 1, gap: 2 }}>
             <Text type="smallBold">{selected && isCoordinate(selected) ? 'Punto elegido para tu recolección' : 'Aún no marcas tu punto'}</Text>
             <Text type="small" themeColor="textSecondary">
-              {selected && isCoordinate(selected) ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Toca el mapa o usa tu ubicación actual.'}
+              {selected && isCoordinate(selected) ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Toca aquí para marcar el punto exacto, aunque no estés en ese lugar.'}
             </Text>
           </View>
-        </View>
+          <Text style={styles.locationAction}>{selected && isCoordinate(selected) ? 'Cambiar' : 'Marcar'}</Text>
+        </Pressable>
         <AppButton icon="📍" title={locating ? 'Obteniendo ubicación…' : 'Usar mi ubicación actual'} variant="secondary"
           loading={locating} disabled={homeBusy} onPress={() => void locate()} />
         <AppButton icon="🏠" title="Guardar mi ubicación" loading={homeBusy} disabled={locating} onPress={() => void saveHome()} />
@@ -155,76 +142,16 @@ export default function CitizenMapScreen() {
     </Card>
 
     <SectionTitle action={<Badge tone="gray" dot>Mapa real</Badge>}>Toca el mapa para ubicar</SectionTitle>
-    <FleetMap reports={reports} selected={isCoordinate(selected) ? selected : null} onSelect={select}
+    <FleetMap selected={isCoordinate(selected) ? selected : null} onSelect={select}
       home={home ? homeCoordinate(home) : null} />
-    <AppButton icon="🗺️" title="Abrir mapa en pantalla completa" variant="secondary"
-      onPress={() => router.push({ pathname: '/citizen-live-map', params: homeRouteInfo ? { routeId: homeRouteInfo.id } : {} })} />
+    <Text type="small" themeColor="textSecondary" style={styles.help}>
+      Toca cualquier lugar del mapa para colocar el chinche; no necesitas estar físicamente en ese punto.
+    </Text>
 
-    <Card>
-      <View style={styles.intro}>
-        <View style={styles.introIcon}><Text style={styles.introEmoji}>📣</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text type="subtitle">¿Algo necesita atención?</Text>
-          <Text type="small" themeColor="textSecondary">Tu reporte llega al equipo de limpieza y aparece en el mapa de la comunidad.</Text>
-        </View>
-      </View>
-
-      <View style={styles.stepHead}>
-        <View style={styles.stepNumber}><Text style={styles.stepNumberText}>1</Text></View>
-        <Text type="smallBold" style={styles.stepTitle}>Ubica el punto</Text>
-        {selected && isCoordinate(selected) ? <Badge tone="green" dot>Seleccionado</Badge> : <Badge tone="gray">Pendiente</Badge>}
-      </View>
-      <View style={styles.locationBox}>
-        <Text style={styles.locationIcon}>📌</Text>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text type="smallBold">{selected && isCoordinate(selected) ? 'Punto marcado en el mapa' : 'Aún no eliges un punto'}</Text>
-          <Text type="small" themeColor="textSecondary">
-            {selected && isCoordinate(selected) ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : 'Toca el mapa o usa tu ubicación actual.'}
-          </Text>
-        </View>
-      </View>
-      <AppButton icon="📍" title={locating ? 'Obteniendo ubicación…' : 'Usar mi ubicación'} variant="secondary" loading={locating} disabled={busy} onPress={() => void locate()} />
-      <View style={styles.coords}>
-        <View style={{ flex: 1 }}><Field label="Latitud" placeholder="Ej. -9.9615" value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" editable={!busy} /></View>
-        <View style={{ flex: 1 }}><Field label="Longitud" placeholder="Ej. -76.2442" value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation" editable={!busy} /></View>
-      </View>
-
-      <View style={styles.stepHead}>
-        <View style={styles.stepNumber}><Text style={styles.stepNumberText}>2</Text></View>
-        <Text type="smallBold" style={styles.stepTitle}>Describe el problema</Text>
-      </View>
-      <Field placeholder="Indica qué ocurre y una referencia del lugar…" multiline maxLength={600}
-        value={description} onChangeText={setDescription} editable={!busy} />
-      <Text type="small" themeColor="textSecondary" style={styles.counter}>{description.length}/600 caracteres · mínimo 10</Text>
-
-      {error ? <Notice error>{error}</Notice> : null}
-      {success && <Notice success>Tu reporte fue enviado. Gracias por cuidar tu comunidad.</Notice>}
-      <AppButton icon="→" title="Enviar reporte" loading={busy} disabled={locating} onPress={() => void submit()} />
-      <Text type="small" themeColor="textSecondary" style={styles.help}>
-        El reporte se guarda en Supabase. Las rutas y camiones del mapa se muestran como referencia del servicio.
-      </Text>
-    </Card>
-
-    <SectionTitle action={<Badge tone="gray" dot>{reports.length}</Badge>}>Reportes de la comunidad</SectionTitle>
-    {loading ? <ActivityIndicator color={UI.primary} /> : loadError ? <>
-      <Notice error>No pudimos cargar los reportes. Inténtalo nuevamente.</Notice>
-      <AppButton variant="secondary" title="Volver a cargar" onPress={load} />
-    </> : reports.length ? reports.map((r) => <Card key={r.id} style={styles.reportCard}>
-      <View style={styles.reportRow}>
-        <View style={[styles.reportIcon, { backgroundColor: (r.estado || 'pendiente') === 'pendiente' ? '#FEF0DE' : UI.tint }]}>
-          <Text style={styles.reportEmoji}>{(r.estado || 'pendiente') === 'pendiente' ? '⏳' : '✅'}</Text>
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Badge tone={r.estado === 'pendiente' ? 'amber' : 'green'} dot>{r.estado || 'pendiente'}</Badge>
-          <Text type="smallBold">{r.descripcion}</Text>
-          <Text type="small" themeColor="textSecondary">
-            {Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng))
-              ? `📍 ${Number(r.lat).toFixed(5)}, ${Number(r.lng).toFixed(5)}`
-              : 'Sin coordenadas registradas'}
-          </Text>
-        </View>
-      </View>
-    </Card>) : <EmptyState title="Sin reportes disponibles" description="Los reportes que puedas consultar aparecerán aquí." icon="🗺️" />}
+    <LocationPicker key={pickerOpen ? 'abierto' : 'cerrado'} visible={pickerOpen} value={isCoordinate(selected) ? selected : null}
+      home={home ? homeCoordinate(home) : null}
+      onClose={() => setPickerOpen(false)}
+      onConfirm={(coordinate) => { select(coordinate); setPickerOpen(false); }} />
   </AppScreen>;
 }
 
@@ -232,22 +159,14 @@ const styles = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   introIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   introEmoji: { fontSize: 23, lineHeight: 29 },
-  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  stepNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: UI.primary, alignItems: 'center', justifyContent: 'center' },
-  stepNumberText: { color: '#FFFFFF', fontSize: 12, lineHeight: 16, fontWeight: '800' },
-  stepTitle: { flex: 1 },
   locationBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
   locationIcon: { fontSize: 20, lineHeight: 26 },
+  locationAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
   homeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   homeIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   homeEmoji: { fontSize: 23, lineHeight: 29 },
   homeRoute: { gap: 3, backgroundColor: UI.input, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: UI.border },
   homeRouteLabel: { color: UI.muted, fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 1.1 },
-  coords: { flexDirection: 'row', gap: 10 },
-  counter: { fontSize: 11, textAlign: 'right' },
   help: { fontSize: 11, lineHeight: 16 },
-  reportCard: { padding: 14 },
-  reportRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  reportIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  reportEmoji: { fontSize: 20, lineHeight: 26 },
+  pressed: { opacity: 0.85 },
 });

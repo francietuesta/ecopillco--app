@@ -22,7 +22,10 @@ const categoryTint: Record<string, string> = { Comercios: '#E8F1FE', Servicios: 
 
 export default function PromotionsScreen() {
   const { profile } = useSession();
-  const loadBalance = useCallback(() => loadCitizenBalance(profile?.id), [profile?.id]);
+  const loadBalance = useCallback(
+    () => loadCitizenBalance(profile?.id, profile?.email),
+    [profile?.id, profile?.email],
+  );
   const { data: balance } = useRemoteData<CitizenBalance | null>(loadBalance, null);
   const [district, setDistrict] = useState('Pillcomarca');
   const [filter, setFilter] = useState('Todas');
@@ -59,8 +62,8 @@ export default function PromotionsScreen() {
             {!balance
               ? 'Estamos revisando tus entregas de segregación.'
               : balanceDemo
-                ? 'Vincula tu código ECO-SEG en Inicio para ver tu saldo real.'
-                : `${formatKg(balance.totalKg)} kg de segregación · Código ${balance.codigo}`}
+                ? 'Vincula tu DNI en Inicio para ver tu saldo real.'
+                : `${formatKg(balance.totalKg)} kg de segregación · DNI ${balance.codigo}`}
           </Text>
         </View>
         <Badge tone={!balance ? 'gray' : balanceDemo ? 'amber' : 'green'} dot>

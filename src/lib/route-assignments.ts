@@ -63,7 +63,7 @@ export const DAYS: { id: DayId; short: string; label: string }[] = [
 ];
 
 export const SERVICE_TYPES: { id: ServiceType; label: string; short: string; icon: string; detail: string }[] = [
-  { id: 'general', label: 'Recolección general', short: 'General', icon: '🗑️', detail: 'Residuos domiciliarios no aprovechables' },
+  { id: 'general', label: 'Camión recolector', short: 'Camión recolector', icon: '🚛', detail: 'Residuos domiciliarios no aprovechables' },
   { id: 'segregacion', label: 'Segregación en origen', short: 'Segregación', icon: '♻️', detail: 'Residuos segregados en la fuente para su recolección selectiva' },
 ];
 
@@ -233,7 +233,13 @@ export function helpersLabel(assignment: Pick<RouteAssignment, 'helpers'>): stri
   return helpers.length ? helpers.join(', ') : 'Sin ayudantes registrados';
 }
 
-/** Fresh draft for the admin form: arranca con la primera ruta real. */
+/**
+ * Fresh draft for the admin form: arranca con la primera ruta real.
+ *
+ * La calle/referencia y las notas se dejan vacías a propósito: son datos que el
+ * administrador escribe al crear la cuadrilla. Antes se copiaban del catálogo y
+ * aparecía una dirección por defecto sin haber marcado nada en el mapa.
+ */
 export function emptyDraft(): AssignmentDraft {
   const route = REAL_ROUTES[0];
   return {
@@ -241,7 +247,7 @@ export function emptyDraft(): AssignmentDraft {
     routeName: route.code,
     truck: '',
     zone: route.zone,
-    sector: route.sector,
+    sector: '',
     service: route.service,
     days: [route.day],
     shift: 'manana',
@@ -251,7 +257,7 @@ export function emptyDraft(): AssignmentDraft {
     driverId: null,
     driverName: '',
     helpers: ['', '', ''],
-    notes: route.notes,
+    notes: '',
     active: true,
     geometry: [],
     routeSummary: '',
@@ -549,6 +555,7 @@ export function assignmentRoute(assignment: RouteAssignment): DemoRoute | null {
     id: `trazo-${assignment.id}`,
     name: `${assignment.routeName} · trazo diseñado`,
     sector: assignment.zone,
+    service: assignment.service,
     color: meta.color,
     truck: assignment.truck,
     streets: assignment.routeSummary,

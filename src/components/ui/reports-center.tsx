@@ -151,7 +151,7 @@ function buildItems(reports: Report[], records: FieldRecord[], requests: Support
     key: `solicitud-${request.id}`,
     group: request.rol === 'conductor' ? 'conductor' : 'ciudadano',
     kind: 'solicitud',
-    title: `Solicitud · ${supportCategory(request.categoria).label}`,
+    title: `${request.rol === 'conductor' ? 'Incidente' : 'Solicitud'} · ${supportCategory(request.categoria).label}`,
     detail: [
       request.mensaje,
       request.latitud !== null && request.longitud !== null

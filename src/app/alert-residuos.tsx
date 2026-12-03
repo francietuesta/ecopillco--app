@@ -17,9 +17,8 @@ import type { Report } from '@/lib/models';
 const WASTE_TYPES = ['bolsa-domiciliario', 'montículo-grande', 'escombros-desmonte', 'residuos-mixteados'];
 
 /**
- * Alerta Ciudadana · el vecino completa el punto crítico de un reporte que ya
- * creó en "Mi domicilio y reportes". La ubicación y la descripción viven en el
- * reporte; aquí solo se agregan volumen, tipo de desecho y foto.
+ * Alerta Ciudadana · el vecino crea el reporte con su ubicación y descripción
+ * y luego completa el punto crítico con volumen, tipo de desecho y foto.
  */
 export default function AlertResiduosScreen() {
   const { profile } = useSession();
@@ -30,7 +29,6 @@ export default function AlertResiduosScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [mode, setMode] = useState<'report' | 'help'>('report');
 
   const profileId = profile?.id;
 
@@ -156,53 +154,48 @@ export default function AlertResiduosScreen() {
         </Text>
       </View>
       <View style={styles.choiceRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: mode === 'report' }}
-          onPress={() => setMode('report')}
-          style={[styles.choice, mode === 'report' && styles.choiceActive]}
-        >
-          <View style={[styles.choiceIcon, mode === 'report' && styles.choiceIconActive]}>
+        <View style={[styles.choice, styles.choiceActive]}>
+          <View style={[styles.choiceIcon, styles.choiceIconActive]}>
             <Text style={styles.choiceEmoji}>🚨</Text>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold" style={mode === 'report' ? styles.choiceLabelActive : styles.choiceLabel}>
+            <Text type="smallBold" style={styles.choiceLabelActive}>
               Completar alerta
             </Text>
             <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
               Punto crítico de un reporte existente
             </Text>
           </View>
-        </Pressable>
+        </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ selected: mode === 'help' }}
-          onPress={() => setMode('help')}
-          style={[styles.choice, mode === 'help' && styles.choiceActive]}
+          accessibilityLabel="Abrir el centro de ayuda"
+          onPress={() => router.push('/help-tutorials')}
+          style={styles.choice}
         >
-          <View style={[styles.choiceIcon, mode === 'help' && styles.choiceIconActive]}>
+          <View style={styles.choiceIcon}>
             <Text style={styles.choiceEmoji}>💡</Text>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold" style={mode === 'help' ? styles.choiceLabelActive : styles.choiceLabel}>
+            <Text type="smallBold" style={styles.choiceLabel}>
               Centro de ayuda
             </Text>
             <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
               Guías, cronograma y solicitudes
             </Text>
           </View>
+          <Text style={styles.choiceArrow}>›</Text>
         </Pressable>
       </View>
     </Card>
 
-    {mode === 'report' ? <>
-      {success ? <Notice success>{success}</Notice> : null}
-      {error ? <Notice error>{error}</Notice> : null}
+    {success ? <Notice success>{success}</Notice> : null}
+    {error ? <Notice error>{error}</Notice> : null}
 
-      <AlertComposer onCreated={() => void reload()} />
+    <AlertComposer onCreated={() => void reload()} />
 
-      {selected ? <Card style={styles.formCard}>
+    {selected ? <Card style={styles.formCard}>
         <View style={styles.sectionHeader}>
           <Text type="subtitle">Punto crítico del reporte</Text>
         </View>
@@ -257,8 +250,8 @@ export default function AlertResiduosScreen() {
         <SectionTitle action={<Badge tone="gray">{alerts.length}</Badge>}>Mis reportes</SectionTitle>
         {loadError ? <Notice error>No pudimos cargar tus reportes. Inténtalo de nuevo.</Notice> : null}
         <Notice>
-          El punto crítico se completa sobre un reporte ya creado. Si todavía no tienes uno, créalo primero en
-          «Mi domicilio y reportes».
+          El punto crítico se completa sobre un reporte ya creado. Si todavía no tienes uno, créalo con el
+          formulario «Nueva alerta ciudadana» de arriba.
         </Notice>
 
         {loading ? <ActivityIndicator color={UI.primary} /> : alerts.length ? alerts.map((report) => <Card key={String(report.id)} style={styles.alertCard}>
@@ -281,32 +274,9 @@ export default function AlertResiduosScreen() {
             Este reporte ya fue revisado por el equipo de limpieza.
           </Text> : null}
         </Card>) : <EmptyState title="Sin reportes todavía"
-          description="Primero crea un reporte en «Mi domicilio y reportes»; luego vuelve aquí para completar el punto crítico."
+          description="Primero crea tu reporte con el formulario de arriba; luego vuelve aquí para completar el punto crítico."
           icon="📝" />}
-
-        <AppButton icon="＋" title="Crear un reporte nuevo" variant="secondary"
-          onPress={() => router.push('/citizen-map')} />
       </>}
-    </> : null}
-
-    {mode === 'help' ? <Card style={styles.helpCard}>
-      <View style={styles.helpHead}>
-        <View style={styles.helpIcon}><Text style={styles.helpEmoji}>💡</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text type="subtitle">Centro de ayuda</Text>
-          <Text type="small" themeColor="textSecondary">
-            Guías para separar residuos, revisar tu cronograma o escribirle al equipo de limpieza.
-          </Text>
-        </View>
-      </View>
-      <View style={styles.helpTopics}>
-        <Text type="small" themeColor="textSecondary">• Cómo separar residuos aprovechables</Text>
-        <Text type="small" themeColor="textSecondary">• Revisar el cronograma distrital</Text>
-        <Text type="small" themeColor="textSecondary">• Enviar una solicitud al municipio</Text>
-      </View>
-      <AppButton icon="💡" title="Abrir centro de ayuda" onPress={() => router.push('/help-tutorials')} />
-      <AppButton icon="🚨" variant="secondary" title="Volver a la alerta" onPress={() => setMode('report')} />
-    </Card> : null}
   </AppScreen>;
 }
 
@@ -368,11 +338,7 @@ const styles = StyleSheet.create({
   choiceLabel: { color: UI.ink },
   choiceLabelActive: { color: UI.primaryDark },
   choiceHint: { lineHeight: 17 },
-  helpCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong, padding: 12, gap: 10 },
-  helpHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  helpIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  helpEmoji: { fontSize: 22, lineHeight: 28 },
-  helpTopics: { gap: 3, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: UI.border },
+  choiceArrow: { fontSize: 24, lineHeight: 28, color: UI.primary, fontWeight: '700' },
   sectionHeader: { padding: 12, borderBottomWidth: 1, borderBottomColor: UI.border },
   formCard: { gap: 10 },
   reportSummary: { gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },

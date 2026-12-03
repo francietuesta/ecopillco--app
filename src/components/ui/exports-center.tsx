@@ -11,7 +11,7 @@ import {
 } from '@/lib/campaigns';
 import { DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS } from '@/lib/demo-admin';
 import {
-  fetchFieldRecords, incidenceLabel, wasteLabel, type FieldRecord,
+  fetchFieldRecords, formatKg, incidenceLabel, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
 import { fetchIncidents, incidentLabel, type IncidentReport } from '@/lib/incidents';
 import {
@@ -26,8 +26,12 @@ import {
 } from '@/lib/route-assignments';
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import {
-  DEMO_SEGREGATION_CODES, loadSegregationRegistry, type SegregationCode,
+  loadSegregationRegistry, PADRON_SEGREGATION_CODES, type SegregationCode,
 } from '@/lib/segregation';
+import {
+  collectionStatusLabel, fetchSegregationCollectionRows, summarizeFamilyCollections,
+  type SegregationCollectionRow,
+} from '@/lib/segregation-collection';
 import { supabase } from '@/lib/supabase';
 import {
   DEMO_SUPPORT_REQUESTS, loadSupportRequests, supportCategory, supportStatus,
@@ -39,7 +43,7 @@ import {
 } from '@/lib/waste-typing';
 import { fetchWeighings, unitLabel, type WeighingRecord } from '@/lib/weighing';
 
-type Source = 'supabase' | 'demo' | 'local' | 'static' | 'empty';
+type Source = 'supabase' | 'demo' | 'local' | 'padron' | 'static' | 'empty';
 
 type Dataset = {
   id: string;
@@ -60,6 +64,7 @@ const SOURCE_LABEL: Record<Source, string> = {
   supabase: 'Datos reales',
   demo: 'Demostración',
   local: 'Datos locales',
+  padron: 'Padrón oficial',
   static: 'Catálogo',
   empty: 'Sin datos',
 };
@@ -68,6 +73,7 @@ const SOURCE_TONE: Record<Source, 'green' | 'amber' | 'blue' | 'gray'> = {
   supabase: 'green',
   demo: 'amber',
   local: 'blue',
+  padron: 'blue',
   static: 'gray',
   empty: 'gray',
 };
@@ -200,6 +206,7 @@ export function ExportsCenter() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [weighings, setWeighings] = useState<WeighingRecord[]>([]);
   const [wasteTyping, setWasteTyping] = useState<WasteTypingRow[]>([]);
+  const [collectionRows, setCollectionRows] = useState<SegregationCollectionRow[]>([]);
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const [assignments, setAssignments] = useState<RouteAssignment[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -220,7 +227,7 @@ export function ExportsCenter() {
     const [
       reportsResult, recordsResult, usersResult, weighingsResult, wasteResult,
       incidentsResult, assignmentsResult, campaignsResult, supportResult,
-      noticesResult, codesResult, teamResult,
+      noticesResult, codesResult, teamResult, collectionResult,
     ] = await Promise.all([
       safe(fetchReports, DEMO_REPORTS),
       safe(fetchFieldRecords, DEMO_FIELD_RECORDS),
@@ -232,8 +239,9 @@ export function ExportsCenter() {
       safe(loadCampaigns, { campaigns: [] as Campaign[], source: 'demo' as const }),
       safe(loadSupportRequests, { items: DEMO_SUPPORT_REQUESTS, demo: true }),
       safe(fetchNotifications, DEMO_NOTIFICATIONS),
-      safe(loadSegregationRegistry, { codes: DEMO_SEGREGATION_CODES, source: 'demo' as const }),
+      safe(loadSegregationRegistry, { codes: PADRON_SEGREGATION_CODES, source: 'padron' as const }),
       safe(loadTeam, { members: DEMO_TEAM, source: 'demo' as const }),
+      safe(fetchSegregationCollectionRows, [] as SegregationCollectionRow[]),
     ] as const);
 
     setReports(reportsResult.value);
@@ -241,6 +249,7 @@ export function ExportsCenter() {
     setUsers(usersResult.value);
     setWeighings(weighingsResult.value);
     setWasteTyping(wasteResult.value);
+    setCollectionRows(collectionResult.value);
     setIncidents(incidentsResult.value);
     setAssignments(assignmentsResult.value.assignments);
     setCampaigns(campaignsResult.value.campaigns);
@@ -254,6 +263,7 @@ export function ExportsCenter() {
       users: usersResult.ok ? 'supabase' : 'demo',
       weighings: weighingsResult.ok ? 'supabase' : 'empty',
       wasteTyping: wasteResult.ok ? 'supabase' : 'empty',
+      families: collectionResult.ok ? 'supabase' : 'empty',
       incidents: incidentsResult.ok ? 'supabase' : 'empty',
       assignments: assignmentsResult.ok ? assignmentsResult.value.source : 'demo',
       campaigns: campaignsResult.ok ? campaignsResult.value.source : 'empty',
@@ -269,6 +279,12 @@ export function ExportsCenter() {
   // La carga inicial consulta varias fuentes de datos de forma asíncrona.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadAll(); }, [loadAll]);
+
+  const familySummary = useMemo(() => summarizeFamilyCollections(
+    collectionRows,
+    codes,
+    { periodDays: null },
+  ), [collectionRows, codes]);
 
   const datasets = useMemo<Dataset[]>(() => [
     {
@@ -314,13 +330,28 @@ export function ExportsCenter() {
       id: 'tipificacion', title: 'Tipificación de residuos', short: 'Tipificación',
       description: 'Detalle de materiales aprovechables clasificados por conductor y parada.',
       icon: '♻️', category: 'Operación', source: sources.wasteTyping ?? 'empty',
-      headers: ['ID', 'Fecha', 'Conductor', 'Ruta', 'Sector', 'Registro', 'Código de segregación', 'Material', 'Kg', 'Estado', 'Observación', 'Evidencia', 'Pendiente'],
+      headers: ['ID', 'Fecha', 'Conductor', 'Ruta', 'Sector', 'Registro', 'DNI del vecino', 'Material', 'Kg', 'Estado', 'Observación', 'Evidencia', 'Pendiente'],
       widths: [38, 20, 24, 18, 28, 18, 22, 14, 10, 14, 45, 42, 12],
       rows: wasteTyping.map((row) => [
         row.id, dateText(row.created_at), row.conductor_nombre, row.ruta_id, row.sector,
         typingKindLabel(row.tipo_registro), row.codigo_segregacion, materialLabel(row.material),
         numberOrBlank(row.kg), stateLabel(row.state), row.observacion, text(row.evidencia_url),
         bool(row.pending),
+      ]),
+    },
+    {
+      id: 'recoleccion-familias', title: 'Recolección por familia', short: 'Familias',
+      description: 'Kilos, entregas, último recojo y materiales separados por cada familia empadronada.',
+      icon: '🏠', category: 'Administración', source: sources.families ?? 'empty',
+      headers: ['DNI', 'Familia', 'Dirección', 'Ruta', 'Zona', 'Activo', 'Kg recolectados', 'Entregas', 'Último recojo', 'Días sin recojo', 'Estado', 'Materiales'],
+      widths: [14, 30, 38, 10, 8, 10, 15, 10, 20, 14, 20, 60],
+      rows: familySummary.families.map((family) => [
+        text(family.dni), family.titular, family.direccion || family.sector,
+        text(family.routeCode), text(family.zona), bool(family.activo),
+        numberOrBlank(family.totalKg), family.deliveries, dateText(family.lastDelivery),
+        family.daysSinceLast === null ? '' : family.daysSinceLast,
+        collectionStatusLabel(family.status),
+        family.byMaterial.map((item) => `${item.label}: ${formatKg(item.kg)} kg`).join(' · '),
       ]),
     },
     {
@@ -400,11 +431,15 @@ export function ExportsCenter() {
     },
     {
       id: 'segregacion', title: 'Padrón de segregación', short: 'Segregación',
-      description: 'Vecinos empadronados que separan residuos en origen y reciben un código.',
+      description: 'Vecinos empadronados que separan residuos en origen, identificados por DNI y su vivienda.',
       icon: '🏠', category: 'Administración', source: sources.codes ?? 'empty',
-      headers: ['Código', 'Titular', 'Sector', 'Activo'],
-      widths: [18, 32, 32, 10],
-      rows: codes.map((row) => [row.codigo, row.titular, row.sector, bool(row.activo)]),
+      headers: ['DNI', 'Titular', 'Dirección', 'Código de vivienda', 'Zona', 'Ruta', 'En el mapa', 'Activo'],
+      widths: [14, 32, 38, 18, 8, 10, 12, 10],
+      rows: codes.map((row) => [
+        text(row.dni), row.titular, row.direccion || row.sector, text(row.codigoVivienda),
+        text(row.zona), text(REAL_ROUTES.find((route) => route.id === row.routeId)?.code),
+        bool(row.latitude != null), bool(row.activo),
+      ]),
     },
     {
       id: 'equipo', title: 'Equipo operativo', short: 'Equipo',
@@ -428,7 +463,7 @@ export function ExportsCenter() {
         row.sector, serviceLabel(row.service), row.notes,
       ]),
     },
-  ], [assignments, campaigns, codes, incidents, notices, records, reports, requests, sources, team, users, wasteTyping, weighings]);
+  ], [assignments, campaigns, codes, familySummary, incidents, notices, records, reports, requests, sources, team, users, wasteTyping, weighings]);
 
   const visible = datasets.filter((dataset) => {
     if (category !== 'Todos' && dataset.category !== category) return false;

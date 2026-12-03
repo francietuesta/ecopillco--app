@@ -1,30 +1,34 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, SectionTitle, Stat,
 } from '@/components/ui/app-ui';
+import { FleetMap } from '@/components/fleet-map';
 import { UI } from '@/constants/theme';
 import { REAL_ROUTES } from '@/lib/route-catalog';
+import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
 import {
-  addSegregationEntry, loadSegregationRegistry, nextSegregationCode, removeSegregationEntry,
-  setSegregationActive, type SegregationCode,
+  addSegregationEntry, isValidDni, loadSegregationRegistry, normalizeDni, removeSegregationEntry,
+  segregationCodeCoordinate, setSegregationActive, setSegregationLocation, type SegregationCode,
 } from '@/lib/segregation';
 
 const ALL = 'Todos';
-const FILTERS = [ALL, 'Activos', 'Inactivos'];
+const FILTERS = [ALL, 'Activos', 'Con DNI', 'Sin DNI', 'En el mapa', 'Dados de baja'];
 const SECTORS = Array.from(new Set(REAL_ROUTES.map((route) => route.sector)));
+const PAGE_SIZE = 40;
 
 /**
  * Panel administrativo del padrón de segregación en origen.
  *
- * Permite empadronar vecinos (con código automático o uno impreso), darlos de
- * baja temporalmente y quitarlos del padrón. Los códigos activos son los que el
- * conductor puede escanear al registrar una segregación.
+ * El padrón general 2026 viaja incluido en la app y se identifica por DNI. El
+ * administrador puede sumar vecinos con su DNI, ubicar su casa en el mapa,
+ * darlos de baja temporalmente y quitarlos del padrón. Solo los vecinos
+ * activos con DNI pueden validarse cuando el conductor escanea el QR del DNI.
  */
 export function SegregationRegistry() {
   const [codes, setCodes] = useState<SegregationCode[]>([]);
-  const [source, setSource] = useState<'supabase' | 'local' | 'demo'>('demo');
+  const [source, setSource] = useState<'supabase' | 'local' | 'padron'>('padron');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -32,8 +36,13 @@ export function SegregationRegistry() {
   const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState(ALL);
   const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmCode, setConfirmCode] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ codigo: '', titular: '', sector: '' });
+  const [draft, setDraft] = useState<{ dni: string; titular: string; sector: string; coordinate: Coordinate | null }>({
+    dni: '', titular: '', sector: '', coordinate: null,
+  });
+  /** `codigo: null` ubica la casa del formulario; con código, corrige una ya empadronada. */
+  const [locator, setLocator] = useState<{ codigo: string | null; coordinate: Coordinate | null } | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -54,22 +63,37 @@ export function SegregationRegistry() {
     return () => { active = false; };
   }, []);
 
-  const nextCode = nextSegregationCode(codes);
+  const withDni = codes.filter((item) => !!item.dni).length;
+  const withoutDni = codes.length - withDni;
   const activeCount = codes.filter((item) => item.activo).length;
   const inactiveCount = codes.length - activeCount;
+  const locatedCount = codes.filter((item) => !!segregationCodeCoordinate(item)).length;
+  const draftCoordinate = draft.coordinate && isCoordinate(draft.coordinate) ? draft.coordinate : null;
+  const draftRoute = draftCoordinate ? nearestRouteForCoordinate(draftCoordinate) : null;
+  const draftDni = normalizeDni(draft.dni);
+  const existing = draftDni.length === 8
+    ? codes.find((item) => (item.dni || item.codigo) === draftDni)
+    : undefined;
   const query = search.trim().toLowerCase();
   const visible = codes.filter((item) => {
     if (filter === 'Activos' && !item.activo) return false;
-    if (filter === 'Inactivos' && item.activo) return false;
+    if (filter === 'Dados de baja' && item.activo) return false;
+    if (filter === 'Con DNI' && !item.dni) return false;
+    if (filter === 'Sin DNI' && item.dni) return false;
+    if (filter === 'En el mapa' && !item.latitude) return false;
     if (!query) return true;
-    return [item.codigo, item.titular, item.sector].some((value) => value.toLowerCase().includes(query));
+    return [item.dni, item.codigo, item.titular, item.sector, item.direccion, item.codigoVivienda, item.zona]
+      .some((value) => (value || '').toLowerCase().includes(query));
   });
+  const shown = visible.slice(0, limit);
 
   const sourceNotice = source === 'supabase'
-    ? 'Padrón activo en Supabase (tabla codigos_segregacion). Los vecinos activos pueden escanear su código desde la app del conductor.'
+    ? 'Padrón conectado a Supabase (tabla codigos_segregacion). Los cambios se comparten con los celulares de los conductores y las casas ubicadas aparecen en el mapa de la ruta.'
     : source === 'local'
-      ? 'Modo local: los cambios se guardaron en este dispositivo. Aplica la migración 202611240002_segregation_qr.sql para compartir el padrón con todos los celulares.'
-      : 'Padrón de demostración: puedes agregar a los vecinos reales ahora; mientras la tabla no exista en Supabase, los cambios quedarán en este dispositivo.';
+      ? 'Modo local: el padrón general 2026 está cargado y tus cambios se guardaron en este dispositivo. Aplica la migración de segregación para compartirlos con todos los celulares.'
+      : 'Padrón general 2026 oficial cargado en la app. Puedes sumar, ubicar, dar de baja o quitar vecinos; mientras Supabase no tenga la migración aplicada, los cambios quedarán en este dispositivo.';
+
+  const resetLimit = () => setLimit(PAGE_SIZE);
 
   const add = async () => {
     if (saving) return;
@@ -79,12 +103,47 @@ export function SegregationRegistry() {
       const result = await addSegregationEntry(draft, codes);
       setCodes(result.codes);
       setSource(result.mode === 'supabase' ? 'supabase' : 'local');
-      setDraft({ codigo: '', titular: '', sector: '' });
-      setNotice(`Vecino empadronado con el código ${result.entry.codigo}.${result.mode === 'local' ? ' Se guardó en este dispositivo.' : ''}`);
+      setDraft({ dni: '', titular: '', sector: '', coordinate: null });
+      resetLimit();
+      setNotice(`Vecino con DNI ${result.entry.dni} agregado al padrón.${result.entry.latitude != null ? ' Su casa ya aparece en el mapa de la ruta.' : ' Aún no tiene un punto en el mapa; puedes ubicarla desde la lista.'}${result.mode === 'local' ? ' Se guardó en este dispositivo.' : ''}`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudo empadronar al vecino.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openLocator = (codigo: string | null, coordinate: Coordinate | null) => {
+    setError(''); setNotice('');
+    setLocator({ codigo, coordinate });
+  };
+
+  const saveLocation = async () => {
+    if (!locator) return;
+    const coordinate = locator.coordinate;
+    if (!coordinate || !isCoordinate(coordinate)) {
+      setError('Marca la casa en el mapa antes de guardar.');
+      return;
+    }
+    if (locator.codigo === null) {
+      setDraft((current) => ({ ...current, coordinate }));
+      setLocator(null);
+      return;
+    }
+    const codigo = locator.codigo;
+    setBusy(codigo); setError(''); setNotice('');
+    try {
+      const result = await setSegregationLocation(codigo, coordinate, codes);
+      setCodes(result.codes);
+      setSource(result.mode === 'supabase' ? 'supabase' : 'local');
+      setNotice(result.mode === 'supabase'
+        ? `${codigo} quedó ubicada en el mapa de su ruta.`
+        : `${codigo} quedó ubicada en este dispositivo.`);
+      setLocator(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo guardar la ubicación de la casa.');
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -96,8 +155,8 @@ export function SegregationRegistry() {
       setCodes(result.codes);
       setSource(result.mode === 'supabase' ? 'supabase' : 'local');
       setNotice(result.mode === 'supabase'
-        ? `${entry.codigo} quedó ${entry.activo ? 'dado de baja' : 'reactivado'}.`
-        : `${entry.codigo} quedó ${entry.activo ? 'dado de baja' : 'reactivado'} en este dispositivo.`);
+        ? `El DNI ${entry.dni || entry.codigo} quedó ${entry.activo ? 'dado de baja' : 'reactivado'}.`
+        : `El DNI ${entry.dni || entry.codigo} quedó ${entry.activo ? 'dado de baja' : 'reactivado'} en este dispositivo.`);
     } catch {
       setError('No se pudo actualizar el estado del vecino.');
     } finally {
@@ -114,8 +173,8 @@ export function SegregationRegistry() {
       setCodes(result.codes);
       setSource(result.mode === 'supabase' ? 'supabase' : 'local');
       setNotice(result.mode === 'supabase'
-        ? `${entry.codigo} se quitó del padrón.`
-        : `${entry.codigo} se quitó del padrón en este dispositivo.`);
+        ? `El DNI ${entry.dni || entry.codigo} se quitó del padrón.`
+        : `El DNI ${entry.dni || entry.codigo} se quitó del padrón en este dispositivo.`);
     } catch {
       setError('No se pudo quitar al vecino del padrón.');
     } finally {
@@ -130,31 +189,48 @@ export function SegregationRegistry() {
     {notice ? <Notice success>{notice}</Notice> : null}
 
     <View style={styles.stats}>
-      <Stat value={codes.length} label="empadronados" icon="👥" />
-      <Stat value={activeCount} label="activos" icon="✅" />
-      <Stat value={inactiveCount} label="dados de baja" icon="⏸" />
+      <Stat value={codes.length} label="en el padrón" icon="👥" />
+      <Stat value={withDni} label="con DNI" icon="🪪" />
+      <Stat value={activeCount} label="activos" icon="🟢" />
+      <Stat value={locatedCount} label="en el mapa" icon="📍" />
+      <Stat value={inactiveCount} label="dados de baja" icon="⛔" />
     </View>
+    {withoutDni ? <Notice>
+      {withoutDni} registro(s) del padrón no tienen DNI válido y no pueden validarse en la tipificación hasta que la administración los complete.
+    </Notice> : null}
 
-    <SectionTitle action={<Badge tone="blue">{nextCode}</Badge>}>Empadronar vecino</SectionTitle>
+    <SectionTitle action={<Badge tone="blue">DNI</Badge>}>Agregar vecino al padrón</SectionTitle>
     <Card style={styles.form}>
       <View style={styles.fieldsRow}>
+        <View style={styles.fieldDni}>
+          <Field label="DNI del vecino" icon="🪪" value={draft.dni} maxLength={8}
+            keyboardType="number-pad" placeholder="Ej. 22642141"
+            hint="Es el dato que el conductor escanea o escribe."
+            onChangeText={(value) => {
+              setDraft((current) => ({ ...current, dni: value.replace(/\D/g, '').slice(0, 8) }));
+              setError(''); setNotice('');
+            }} />
+        </View>
         <View style={styles.fieldWide}>
           <Field label="Vecino o familia" icon="👤" value={draft.titular} maxLength={120}
             placeholder="Ej. Familia Quispe"
             onChangeText={(value) => setDraft((current) => ({ ...current, titular: value }))} />
         </View>
         <View style={styles.fieldWide}>
-          <Field label="Sector o calle" icon="📍" value={draft.sector} maxLength={120}
-            placeholder="Ej. Calle San Andrés · Av. Juan Velasco Alvarado"
+          <Field label="Dirección o sector" icon="📍" value={draft.sector} maxLength={120}
+            placeholder="Ej. Calle San Andrés Mz. B Lt. 4"
             hint="El sector debe coincidir con la ruta que pasa por su casa."
             onChangeText={(value) => setDraft((current) => ({ ...current, sector: value }))} />
         </View>
-        <View style={styles.fieldCode}>
-          <Field label="Código de tarjeta" icon="#" value={draft.codigo} maxLength={20}
-            placeholder={nextCode} hint="Déjalo vacío para asignarlo automáticamente."
-            onChangeText={(value) => setDraft((current) => ({ ...current, codigo: value }))} />
-        </View>
       </View>
+
+      {draftDni.length === 8 && existing ? <Notice error>
+        El DNI {draftDni} ya pertenece a {existing.titular || 'un vecino del padrón'}
+        {existing.codigoVivienda ? ` (vivienda ${existing.codigoVivienda})` : ''}.
+        {!existing.activo ? ' Está dado de baja: reactívalo desde la lista.' : ' No es necesario volver a agregarlo.'}
+      </Notice> : draft.dni.length > 0 && draftDni.length < 8 ? <Text type="small" style={styles.hint}>
+        El DNI debe tener 8 dígitos ({draft.dni.length}/8).
+      </Text> : null}
 
       <View style={styles.sectorChips}>
         <Text type="small" themeColor="textSecondary">Sectores de las rutas:</Text>
@@ -162,45 +238,80 @@ export function SegregationRegistry() {
           onChange={(sector) => setDraft((current) => ({ ...current, sector }))} />
       </View>
 
-      <AppButton icon="➕" title={saving ? 'Empadronando…' : 'Agregar al padrón'}
-        loading={saving} onPress={() => void add()} />
+      <View style={styles.locationBox}>
+        <View style={styles.locationIcon}><Text style={styles.locationEmoji}>🗺️</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text type="smallBold">
+            {draftCoordinate ? `Casa ubicada · ${draftRoute?.name ?? ''}` : 'Casa sin ubicar en el mapa'}
+          </Text>
+          <Text type="small" themeColor="textSecondary">
+            {draftCoordinate
+              ? `${draftCoordinate.latitude.toFixed(5)}, ${draftCoordinate.longitude.toFixed(5)}`
+              : 'Ubícala para que aparezca sobre la ruta del camión de segregación.'}
+          </Text>
+        </View>
+        <AppButton compact variant="outline" title={draftCoordinate ? 'Cambiar' : 'Ubicar'}
+          onPress={() => openLocator(null, draftCoordinate)} />
+      </View>
+
+      <AppButton icon="➕" title={saving ? 'Agregando…' : 'Agregar al padrón'}
+        loading={saving} disabled={!isValidDni(draft.dni) || !!existing || saving}
+        onPress={() => void add()} />
     </Card>
 
-    <SectionTitle action={<Badge tone="gray">{visible.length} de {codes.length}</Badge>}>
+    <SectionTitle action={<Badge tone="gray">{visible.length.toLocaleString('es-PE')} de {codes.length.toLocaleString('es-PE')}</Badge>}>
       Vecinos empadronados
     </SectionTitle>
 
     <View style={styles.tools}>
       <View style={styles.searchWrap}>
-        <SearchBar value={search} onChangeText={setSearch} placeholder="Buscar por nombre, código o sector" />
+        <SearchBar value={search} onChangeText={(value) => { setSearch(value); resetLimit(); }}
+          placeholder="Buscar por DNI, nombre, dirección o código" />
       </View>
-      <Chips values={FILTERS} value={filter} onChange={setFilter} />
+      <Chips values={FILTERS} value={filter}
+        onChange={(value) => { setFilter(value); resetLimit(); }} />
     </View>
 
     {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando el padrón" />
-      : visible.length ? visible.map((entry) => {
+      : shown.length ? shown.map((entry) => {
         const working = busy === entry.codigo;
-        return <Card key={entry.codigo} style={styles.entryCard}>
+        const coordinate = segregationCodeCoordinate(entry);
+        const route = entry.routeId ? REAL_ROUTES.find((item) => item.id === entry.routeId) : null;
+        return <Card key={entry.dni || entry.codigo} style={styles.entryCard}>
           <View style={styles.entryHead}>
             <View style={[styles.entryIcon, !entry.activo && styles.entryIconMuted]}>
-              <Text style={styles.entryEmoji}>♻️</Text>
+              <Text style={styles.entryEmoji}>🧑‍🌾</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={styles.entryCode}>{entry.codigo}</Text>
-              <Text type="smallBold">{entry.titular || 'Sin titular registrado'}</Text>
-              <Text type="small" themeColor="textSecondary">{entry.sector}</Text>
+              <View style={styles.entryMeta}>
+                <Text style={styles.entryCode}>{entry.dni ? `DNI ${entry.dni}` : `Sin DNI · ${entry.codigoVivienda || entry.codigo}`}</Text>
+                {entry.zona ? <Badge tone="gray">Zona {entry.zona}</Badge> : null}
+                {route ? <Badge tone="blue">{route.code}</Badge> : null}
+              </View>
+              <Text type="smallBold">{entry.titular || 'Sin nombre registrado'}</Text>
+              <Text type="small" themeColor="textSecondary">{entry.direccion || entry.sector}</Text>
+              <Text type="small" themeColor="textSecondary">
+                {entry.codigoVivienda ? `Vivienda ${entry.codigoVivienda} · ` : ''}
+                {coordinate
+                  ? `📍 En el mapa · ${nearestRouteForCoordinate(coordinate).name}`
+                  : '📍 Sin ubicación en el mapa'}
+              </Text>
             </View>
             <Badge tone={entry.activo ? 'green' : 'gray'} dot>{entry.activo ? 'Activo' : 'Inactivo'}</Badge>
           </View>
 
           <View style={styles.entryActions}>
             {confirmCode === entry.codigo ? <>
-              <Text type="small" themeColor="textSecondary">¿Quitar a este vecino del padrón?</Text>
+              <Text type="small" themeColor="textSecondary">
+                ¿Quitar a {entry.titular || 'este vecino'} (DNI {entry.dni || entry.codigo}) del padrón?
+              </Text>
               <AppButton compact variant="danger" title="Sí, quitar" loading={working}
                 disabled={!!busy} onPress={() => void remove(entry)} />
               <AppButton compact variant="outline" title="Cancelar" disabled={!!busy}
                 onPress={() => setConfirmCode(null)} />
             </> : <>
+              <AppButton compact variant="secondary" title={coordinate ? 'Cambiar punto' : 'Ubicar en mapa'}
+                disabled={!!busy} onPress={() => openLocator(entry.codigo, coordinate)} />
               <AppButton compact variant="outline" title={entry.activo ? 'Dar de baja' : 'Reactivar'}
                 disabled={!!busy} loading={working} onPress={() => void toggleActive(entry)} />
               <AppButton compact variant="danger" title="Quitar" disabled={!!busy}
@@ -211,9 +322,50 @@ export function SegregationRegistry() {
       }) : <EmptyState icon="👥" title="Sin vecinos en esta vista"
         description={codes.length
           ? 'Ningún vecino coincide con el filtro o la búsqueda. Cambia el filtro para ver todo el padrón.'
-          : 'Agrega el primer vecino empadronado para que el conductor pueda escanear su código de segregación.'} />}
+          : 'Agrega el primer vecino con DNI para que el conductor pueda escanear el QR de su documento.'} />}
+
+    {visible.length > shown.length ? <AppButton variant="secondary"
+      title={`Ver más vecinos (${(visible.length - shown.length).toLocaleString('es-PE')} restantes)`}
+      onPress={() => setLimit((current) => current + PAGE_SIZE)} /> : null}
 
     <AppButton secondary title="Actualizar padrón" disabled={loading} onPress={() => void refresh()} />
+
+    <Modal visible={!!locator} transparent animationType="slide" onRequestClose={() => { if (!busy) setLocator(null); }}>
+      <View style={styles.modalOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar ubicación de la casa"
+          style={StyleSheet.absoluteFill} onPress={() => { if (!busy) setLocator(null); }} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+            <Text type="subtitle">Ubicar la casa en el mapa</Text>
+            <Text type="small" themeColor="textSecondary">
+              {locator?.codigo
+                ? `Marca el punto de la casa de ${codes.find((item) => item.codigo === locator.codigo)?.titular || 'este vecino'}.`
+                : 'Marca el punto de la casa del nuevo vecino. La ruta se asigna sola según la calle más cercana.'}
+            </Text>
+            <FleetMap selected={locator?.coordinate ?? null}
+              onSelect={(coordinate) => setLocator((current) => current ? { ...current, coordinate } : current)} />
+            <View style={styles.locationBox}>
+              <Text style={styles.locationEmoji}>📍</Text>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text type="smallBold">
+                  {locator?.coordinate ? 'Casa marcada' : 'Aún no marcas la casa'}
+                </Text>
+                <Text type="small" themeColor="textSecondary">
+                  {locator?.coordinate
+                    ? `${locator.coordinate.latitude.toFixed(5)}, ${locator.coordinate.longitude.toFixed(5)}`
+                    : 'Toca el mapa para colocar la casa sobre la vereda.'}
+                </Text>
+              </View>
+            </View>
+            {error ? <Notice error>{error}</Notice> : null}
+            <AppButton icon="✅" title={busy ? 'Guardando…' : locator?.codigo ? 'Guardar ubicación' : 'Usar esta ubicación'}
+              loading={!!busy} disabled={!locator?.coordinate} onPress={() => void saveLocation()} />
+            <AppButton title="Cancelar" variant="outline" disabled={!!busy} onPress={() => setLocator(null)} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   </>;
 }
 
@@ -222,9 +374,16 @@ const styles = StyleSheet.create({
 
   form: { gap: 14 },
   fieldsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  fieldWide: { flex: 1, minWidth: 240 },
-  fieldCode: { flex: 1, minWidth: 180, maxWidth: 260 },
+  fieldWide: { flex: 1, minWidth: 220 },
+  fieldDni: { flex: 1, minWidth: 170, maxWidth: 220 },
+  hint: { color: UI.muted, fontSize: 11, lineHeight: 16 },
   sectorChips: { gap: 6 },
+  locationBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input,
+    borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 12,
+  },
+  locationIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  locationEmoji: { fontSize: 19, lineHeight: 25 },
 
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   searchWrap: { flex: 1, minWidth: 240 },
@@ -234,6 +393,16 @@ const styles = StyleSheet.create({
   entryIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   entryIconMuted: { backgroundColor: UI.input },
   entryEmoji: { fontSize: 20, lineHeight: 26 },
+  entryMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   entryCode: { color: UI.primaryDark, fontSize: 13, lineHeight: 18, fontWeight: '800', letterSpacing: 0.4 },
   entryActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '92%', backgroundColor: UI.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    borderWidth: 1, borderColor: UI.border, paddingTop: 8,
+  },
+  sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: UI.border, marginBottom: 6 },
+  sheetScroll: { flexShrink: 1 },
+  sheetContent: { paddingHorizontal: 18, paddingBottom: 18, gap: 12 },
 });

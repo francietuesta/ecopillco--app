@@ -29,7 +29,7 @@ export default function DeleteAccountScreen() {
     <Card style={styles.section}>
       <Text type="subtitle">1. Eliminar algunos datos sin borrar tu cuenta</Text>
       <View style={styles.bulletRow}><View style={styles.dot} /><Text type="small" themeColor="textSecondary" style={styles.bulletText}>
-        Domicilio y coordenadas: abre EcoPillco, entra a «Mi domicilio y reportes» y pulsa
+        Domicilio y coordenadas: abre EcoPillco, entra a «Mi domicilio» y pulsa
         «Quitar mi ubicación». Tu cuenta sigue activa.
       </Text></View>
       <View style={styles.bulletRow}><View style={styles.dot} /><Text type="small" themeColor="textSecondary" style={styles.bulletText}>

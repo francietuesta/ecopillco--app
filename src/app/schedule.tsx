@@ -45,7 +45,7 @@ export default function ScheduleScreen() {
     <NoticeBanner location="cronograma" />
     <Notice>
       Cronograma de referencia del servicio de limpieza. Ante feriados, campañas o cambios de último minuto,
-      revisa los avisos del distrito.
+      revisa los avisos del servicio de recolección.
     </Notice>
 
     <SectionTitle action={<Badge tone="green" dot>{loading ? 'Cargando' : `${visible.length} ruta(s)`}</Badge>}>
@@ -128,7 +128,7 @@ export default function ScheduleScreen() {
         </> : null}
       </Card>;
     }) : <EmptyState icon="🗓️" title="Sin recojo para este filtro"
-      description="Prueba con otra zona, otro día o el servicio de recolección general." />}
+      description="Prueba con otra zona, otro día o el servicio de camión recolector." />}
 
     <Text type="small" themeColor="textSecondary" style={styles.footnote}>
       {source === 'supabase'

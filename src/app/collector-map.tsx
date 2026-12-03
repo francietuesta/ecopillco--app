@@ -50,7 +50,7 @@ export default function CollectorMapScreen() {
 
     <SectionTitle>Ruta en el mapa</SectionTitle>
     {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar el mapa.</Notice> : null}
-    <FleetMap routeId={route.id} reports={reports} />
+    <FleetMap routeId={route.id} reports={reports} showSegregationHouses={false} />
     <AppButton title="Ver mapa en pantalla completa" icon="⛶"
       onPress={() => router.push('/collector-live-map')} />
 

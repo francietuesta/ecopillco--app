@@ -56,10 +56,9 @@ function registrationError(error: { code?: string; status?: number; message?: st
   }
 }
 
-const accessRoles: { id: 'ciudadano' | 'conductor' | 'cuadrilla'; title: string; icon: string }[] = [
+const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string }[] = [
   { id: 'ciudadano', title: 'Ciudadano', icon: '👤' },
   { id: 'conductor', title: 'Conductor', icon: '🚛' },
-  { id: 'cuadrilla', title: 'Cuadrilla', icon: '👷' },
 ];
 /** Public self-registration only creates citizen accounts. */
 const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadano');
@@ -87,7 +86,7 @@ export default function LoginScreen() {
   const [district, setDistrict] = useState<string>(DEFAULT_LOCATION.distrito);
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | 'cuadrilla' | null>(null);
+  const [pendingRole, setPendingRole] = useState<'ciudadano' | 'conductor' | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const registering = !isDesktop && mode === 'register';
@@ -122,7 +121,7 @@ export default function LoginScreen() {
     try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
     finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
   };
-  const submit = async (selectedRole: 'ciudadano' | 'conductor' | 'cuadrilla' = 'ciudadano') => {
+  const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
     setError(''); setSuccess('');
 
@@ -177,8 +176,7 @@ export default function LoginScreen() {
     let accountCreated = false;
     try {
       if (!registering) {
-        const authRole = selectedRole === 'cuadrilla' ? 'conductor' : selectedRole;
-        const result = await signIn(email, password, authRole);
+        const result = await signIn(email, password, selectedRole);
         if (result.status === 'code_sent') {
           setStep('code'); setCode('');
           setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para completar el acceso.`);
@@ -382,7 +380,7 @@ export default function LoginScreen() {
                 {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
                   title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.title}`}
                   icon={option.icon}
-                  variant={option.id === 'conductor' || option.id === 'cuadrilla' ? 'secondary' : 'primary'}
+                  variant={option.id === 'conductor' ? 'secondary' : 'primary'}
                   disabled={loading}
                   loading={loading && pendingRole === option.id}
                   onPress={() => void submit(option.id)} />)}
@@ -395,7 +393,7 @@ export default function LoginScreen() {
               {isDesktop
                 ? 'Acceso exclusivo del panel administrativo. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
                 : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la administración debe crear tu cuenta desde el panel administrativo.' :
-                  'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo.'}
+                  'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>
             </>}
           </View>

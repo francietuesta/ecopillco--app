@@ -3,7 +3,6 @@ import { Image, Platform, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { ThemedText as Text } from '@/components/themed-text';
-import { CollectionMap } from '@/components/collection-map';
 import { AppButton, Card, Chips, Field, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
@@ -35,8 +34,8 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
   const [success, setSuccess] = useState('');
   const autoLocated = useRef(false);
 
-  // Captura automática al abrir el flujo. Si el permiso se niega, el vecino
-  // puede marcar el punto en el mapa.
+  // Captura automática al abrir el flujo: el reporte usa las coordenadas del
+  // GPS del celular. Si el permiso se niega, queda el botón para reintentar.
   useEffect(() => {
     if (autoLocated.current) return;
     autoLocated.current = true;
@@ -46,7 +45,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         setLocating(true);
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.status !== 'granted') {
-          if (active) setError('No diste permiso de ubicación. Puedes marcar el punto en el mapa.');
+          if (active) setError('No diste permiso de ubicación. Actívalo y pulsa «Actualizar ubicación».');
           return;
         }
         const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -54,7 +53,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         setCoordinate({ latitude: current.coords.latitude, longitude: current.coords.longitude });
         setError('');
       } catch {
-        if (active) setError('No pudimos obtener tu ubicación. Marca el punto en el mapa.');
+        if (active) setError('No pudimos obtener tu ubicación. Activa el GPS y pulsa «Actualizar ubicación».');
       } finally {
         if (active) setLocating(false);
       }
@@ -68,7 +67,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
-        throw new Error('Permite el acceso a tu ubicación o marca el punto en el mapa.');
+        throw new Error('Permite el acceso a tu ubicación para registrar el punto de la alerta.');
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setCoordinate({ latitude: current.coords.latitude, longitude: current.coords.longitude });
@@ -113,7 +112,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
     setError(''); setSuccess('');
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
     if (!coordinate || !isCoordinate(coordinate)) {
-      setError('Marca el punto en el mapa o usa tu ubicación actual.');
+      setError('Necesitamos tu ubicación actual para registrar el punto de la alerta.');
       return;
     }
     if (description.trim().length < 10) {
@@ -153,7 +152,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
     <View style={{ gap: 4 }}>
       <Text type="subtitle">Nueva alerta ciudadana</Text>
       <Text type="small" themeColor="textSecondary">
-        Ubicamos el punto automáticamente. Si la ubicación no es exacta, tócalo en el mapa.
+        Tomamos las coordenadas de tu ubicación automáticamente. Si no son exactas, pulsa «Actualizar ubicación» estando en el punto.
       </Text>
     </View>
 
@@ -163,28 +162,20 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
     <View style={styles.locationBox}>
       <Text style={styles.locationIcon}>📍</Text>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text type="smallBold">{coordinate ? 'Punto seleccionado' : 'Ubicación pendiente'}</Text>
+        <Text type="smallBold">{coordinate ? 'Tu ubicación registrada' : 'Ubicación pendiente'}</Text>
         <Text type="small" themeColor="textSecondary">
-          {coordinate
-            ? `${coordinate.latitude.toFixed(5)}, ${coordinate.longitude.toFixed(5)}`
-            : 'Toca el mapa o usa tu ubicación actual.'}
+          {locating
+            ? 'Obteniendo tus coordenadas…'
+            : coordinate
+              ? `${coordinate.latitude.toFixed(5)}, ${coordinate.longitude.toFixed(5)}`
+              : 'Activa el GPS y usa tu ubicación actual.'}
         </Text>
       </View>
     </View>
 
-    <CollectionMap
-      height={220}
-      selected={coordinate}
-      onSelect={(next) => { setCoordinate(next); setError(''); }}
-      markers={coordinate ? [{ id: 'alerta-nueva', title: 'Punto de la alerta', kind: 'report', coordinate }] : []}
-      viewportKey="alerta-nueva"
-    />
-
     <View style={styles.locationActions}>
-      <AppButton compact variant="secondary" icon="📍" title={locating ? 'Ubicando…' : 'Usar mi ubicación'}
+      <AppButton compact variant="secondary" icon="📍" title={locating ? 'Ubicando…' : 'Actualizar ubicación'}
         loading={locating} disabled={submitting} onPress={() => void locate()} />
-      {coordinate ? <AppButton compact variant="outline" title="Quitar punto"
-        disabled={submitting} onPress={() => setCoordinate(null)} /> : null}
     </View>
 
     <Chips values={WASTE_TYPES.map((item) => item.label)} value={WASTE_TYPES.find((item) => item.id === wasteType)?.label ?? ''}

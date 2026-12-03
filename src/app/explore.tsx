@@ -10,9 +10,10 @@ const services: { icon: string; title: string; desc: string; href: Href }[] = [
   { icon: '📚', title: 'Tutoriales', desc: 'Hábitos para cuidar tu barrio', href: '/tutorials' },
   { icon: '🗺️', title: 'Mapa en vivo', desc: 'Sigue el camión en calles o satélite', href: '/citizen-live-map' },
   { icon: '🗓️', title: 'Cronograma distrital', desc: 'Días y horas de paso por tu zona', href: '/schedule' },
-  { icon: '🔔', title: 'Avisos del distrito', desc: 'Horarios, alertas y campañas', href: '/notifications' },
+  { icon: '🔔', title: 'Avisos del servicio', desc: 'Horarios, alertas y campañas', href: '/notifications' },
+  { icon: '⚠️', title: 'Incidentes de recolección', desc: 'Reportes del equipo de limpieza', href: '/incidents' as Href },
   { icon: '💡', title: 'Centro de ayuda', desc: 'Guías paso a paso para usar la app', href: '/help-tutorials' },
-  { icon: '📍', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/citizen-map' },
+  { icon: '📍', title: 'Reportar un problema', desc: 'Ayúdanos a mantener limpio el distrito', href: '/alert-residuos' },
   { icon: '🏗️', title: 'Obras del distrito', desc: 'Conoce los proyectos de Pillcomarca', href: '/works' },
   { icon: '⭐', title: 'Calificar el servicio', desc: 'Cuéntanos cómo podemos mejorar', href: '/rating' },
 ];

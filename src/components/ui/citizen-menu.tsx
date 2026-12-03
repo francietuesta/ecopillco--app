@@ -16,7 +16,8 @@ export type CitizenMenuOption = { label: string; icon: string; href: Href };
 export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Inicio', icon: '🏠', href: '/' },
   { label: 'Novedades', icon: '📰', href: '/news' },
-  { label: 'Avisos', icon: '🔔', href: '/notifications' },
+  { label: 'Avisos sobre el servicio de recolección', icon: '🔔', href: '/notifications' },
+  { label: 'Incidentes de recolección', icon: '⚠️', href: '/incidents' as Href },
   { label: 'Beneficios', icon: '🎁', href: '/promotions' },
   { label: 'Alerta Ciudadana', icon: '🚨', href: '/alert-residuos' },
   { label: 'Mi domicilio', icon: '🏠', href: '/citizen-map' },

@@ -12,27 +12,79 @@ import { formatKg, formatRecordDate, uploadEvidence } from '@/lib/field-records'
  * the same offline-first contract as `registros_campo`.
  */
 
-export type MaterialType = 'plastico' | 'papel' | 'carton' | 'vidrio' | 'metales' | 'otros';
+export type MaterialType =
+  | 'carton_a'
+  | 'carton_b'
+  | 'plastico_duro'
+  | 'botella_vidrio'
+  | 'plastico_pet'
+  | 'lata_entera'
+  | 'plastico_pvc'
+  | 'latas_entera'
+  | 'papel_mixto'
+  | 'botella_plastico'
+  | 'recipiente_aluminio'
+  | 'latillas_chicas'
+  | 'tetrapack'
+  | 'lechosos'
+  | 'chatarra'
+  | 'papel_blanco'
+  | 'fil_blanco'
+  | 'ollas'
+  | 'fil_color'
+  | 'jebe_manguera'
+  | 'cobre'
+  | 'fierro_alambres'
+  | 'otros';
+
 export type MaterialState = 'limpio_seco' | 'mezclado' | 'contaminado';
-/** Recolección general or source-separation (segregación) with a QR code. */
+
+export type MaterialGroup = 'carton_papel' | 'aluminio_tetrapack' | 'fierro_cobre' | 'otros';
+
+export const MATERIAL_GROUPS: {
+  id: MaterialGroup; label: string; detail: string; tint: string;
+}[] = [
+  { id: 'carton_papel', label: 'Cartón, plásticos y papel', detail: 'Bloque amarillo del manifiesto', tint: '#FEF9C3' },
+  { id: 'aluminio_tetrapack', label: 'Aluminio, tetrapack y chatarra', detail: 'Bloque celeste del manifiesto', tint: '#DBEAFE' },
+  { id: 'fierro_cobre', label: 'Fierro, cobre y otros metales', detail: 'Bloque rosado del manifiesto', tint: '#FCE7F3' },
+  { id: 'otros', label: 'Otros aprovechables', detail: 'Categoría adicional para casos no listados', tint: '#F1F5F9' },
+];
+/** Camión recolector or source-separation (segregación) with a QR code. */
 export type WasteTypingKind = 'recoleccion' | 'segregacion';
 
 export const WASTE_TYPING_KINDS: {
   id: WasteTypingKind; label: string; detail: string; icon: string;
 }[] = [
-  { id: 'recoleccion', label: 'Recolección general', detail: 'Residuos recogidos en la parada.', icon: '🚛' },
+  { id: 'recoleccion', label: 'Camión recolector', detail: 'Residuos recogidos en la parada.', icon: '🚛' },
   { id: 'segregacion', label: 'Segregación', detail: 'Material separado en origen; escanea el QR del vecino.', icon: '♻️' },
 ];
 
 export const MATERIAL_TYPES: {
-  id: MaterialType; label: string; detail: string; icon: string; color: string;
+  id: MaterialType; label: string; detail: string; icon: string; color: string; group: MaterialGroup;
 }[] = [
-  { id: 'plastico', label: 'Plástico', detail: 'PET / Duro', icon: '♳', color: '#0F62D6' },
-  { id: 'papel', label: 'Papel', detail: 'Hojas y cuadernos', icon: '▤', color: '#4F9CFF' },
-  { id: 'carton', label: 'Cartón', detail: 'Cajas y empaques', icon: '▥', color: '#F28A1E' },
-  { id: 'vidrio', label: 'Vidrio', detail: 'Botellas y frascos', icon: '◇', color: '#0E7490' },
-  { id: 'metales', label: 'Metales', detail: 'Latas / Chatarra', icon: '⚙', color: '#64748B' },
-  { id: 'otros', label: 'Otros', detail: 'Aprovechables', icon: '♻', color: '#F28A1E' },
+  { id: 'carton_a', label: 'Cartón A', detail: 'Corrugado', icon: '▥', color: '#B45309', group: 'carton_papel' },
+  { id: 'carton_b', label: 'Cartón B', detail: 'Empaques', icon: '▤', color: '#D97706', group: 'carton_papel' },
+  { id: 'plastico_duro', label: 'Plástico duro', detail: 'Duro', icon: '♳', color: '#0F62D6', group: 'carton_papel' },
+  { id: 'botella_vidrio', label: 'Botella vidrio', detail: 'Botellas', icon: '◇', color: '#0E7490', group: 'carton_papel' },
+  { id: 'plastico_pet', label: 'Plástico PET', detail: 'PET', icon: '♳', color: '#2563EB', group: 'carton_papel' },
+  { id: 'lata_entera', label: 'Lata entera', detail: 'Entera', icon: '◉', color: '#64748B', group: 'carton_papel' },
+  { id: 'plastico_pvc', label: 'Plástico PVC', detail: 'PVC', icon: '▣', color: '#1D4ED8', group: 'carton_papel' },
+  { id: 'latas_entera', label: 'Latas entera', detail: 'Enteras', icon: '◎', color: '#475569', group: 'carton_papel' },
+  { id: 'papel_mixto', label: 'Papel mixto', detail: 'Mixto', icon: '▤', color: '#0284C7', group: 'carton_papel' },
+  { id: 'botella_plastico', label: 'Botella plástico', detail: 'Botellas', icon: '♳', color: '#0EA5E9', group: 'aluminio_tetrapack' },
+  { id: 'recipiente_aluminio', label: 'Recipiente aluminio', detail: 'Aluminio', icon: '◈', color: '#94A3B8', group: 'aluminio_tetrapack' },
+  { id: 'latillas_chicas', label: 'Latillas chicas', detail: 'Latillas', icon: '▭', color: '#6B7280', group: 'aluminio_tetrapack' },
+  { id: 'tetrapack', label: 'Tetrapack', detail: 'Tetra Pak', icon: '▧', color: '#F59E0B', group: 'aluminio_tetrapack' },
+  { id: 'lechosos', label: 'Lechosos', detail: 'Envases', icon: '▢', color: '#94A3B8', group: 'aluminio_tetrapack' },
+  { id: 'chatarra', label: 'Chatarra', detail: 'Metal', icon: '⚙', color: '#4B5563', group: 'aluminio_tetrapack' },
+  { id: 'papel_blanco', label: 'Papel blanco', detail: 'Blanco', icon: '▤', color: '#64748B', group: 'aluminio_tetrapack' },
+  { id: 'fil_blanco', label: 'FIL blanco', detail: 'FIL', icon: '⌁', color: '#9CA3AF', group: 'fierro_cobre' },
+  { id: 'ollas', label: 'Ollas', detail: 'Metal', icon: '◍', color: '#B45309', group: 'fierro_cobre' },
+  { id: 'fil_color', label: 'FIL color', detail: 'FIL', icon: '⌁', color: '#DC2626', group: 'fierro_cobre' },
+  { id: 'jebe_manguera', label: 'Jebe y manguera', detail: 'Jebe', icon: '〰', color: '#111827', group: 'fierro_cobre' },
+  { id: 'cobre', label: 'Cobre', detail: 'Metal', icon: '◉', color: '#C2410C', group: 'fierro_cobre' },
+  { id: 'fierro_alambres', label: 'Fierro y alambres', detail: 'Fierro', icon: '⛓', color: '#374151', group: 'fierro_cobre' },
+  { id: 'otros', label: 'Otros', detail: 'Aprovechables', icon: '♻', color: '#F28A1E', group: 'otros' },
 ];
 
 export const MATERIAL_STATES: {
@@ -103,7 +155,7 @@ export function stateTone(id: MaterialState): 'green' | 'amber' | 'gray' {
 }
 
 export function typingKindLabel(id: WasteTypingKind): string {
-  return WASTE_TYPING_KINDS.find((kind) => kind.id === id)?.label || 'Recolección general';
+  return WASTE_TYPING_KINDS.find((kind) => kind.id === id)?.label || 'Camión recolector';
 }
 
 export { formatKg, formatRecordDate };
@@ -112,8 +164,21 @@ function normalizeKind(value: unknown): WasteTypingKind {
   return value === 'segregacion' ? 'segregacion' : 'recoleccion';
 }
 
-function normalizeMaterial(value: unknown): MaterialType {
-  return MATERIAL_TYPES.some((type) => type.id === value) ? value as MaterialType : 'otros';
+/** Categorías antiguas que se guardaron antes del catálogo del manifiesto. */
+const LEGACY_MATERIALS: Record<string, MaterialType> = {
+  plastico: 'plastico_pet',
+  papel: 'papel_mixto',
+  carton: 'carton_a',
+  vidrio: 'botella_vidrio',
+  metales: 'chatarra',
+};
+
+export function normalizeMaterial(value: unknown): MaterialType {
+  if (typeof value === 'string') {
+    if (MATERIAL_TYPES.some((type) => type.id === value)) return value as MaterialType;
+    return LEGACY_MATERIALS[value] ?? 'otros';
+  }
+  return 'otros';
 }
 
 function normalizeState(value: unknown): MaterialState {

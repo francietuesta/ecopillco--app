@@ -66,7 +66,7 @@ const CITIZEN_GUIDES: Guide[] = [
     icon: '⚠️',
     color: '#EF4444',
     steps: [
-      'Entra a Alerta Residuos y ubica el punto en el mapa.',
+      'Entra a Alerta Residuos: la app toma tus coordenadas automáticamente.',
       'Describe lo que observas y agrega una foto si es posible.',
       'Selecciona el volumen: pequeño, mediano o grande.',
       'Envía el reporte; el equipo de limpieza lo revisará.',
@@ -103,14 +103,14 @@ const OPERATIVE_GUIDES: Guide[] = [
   },
   {
     id: 'segregacion',
-    title: 'Registrar una segregación con QR',
-    description: 'Asocia el material separado en origen al código del vecino y adjunta una foto.',
+    title: 'Registrar una segregación con el DNI',
+    description: 'Asocia el material separado en origen al DNI del vecino y adjunta una foto.',
     icon: '📷',
     color: '#0F62D6',
     steps: [
-      'En Tipificación solo se registra segregación: escanea el QR de la tarjeta del vecino o escribe el código ECO-SEG-0000.',
-      'El formulario se desbloquea solo cuando el sistema reconoce al vecino y muestra su código, titular y sector.',
-      'Selecciona materiales, pesos y la foto de evidencia; guarda la entrega asociada a ese vecino.',
+      'En Tipificación solo se registra segregación: escanea el QR del DNI del vecino o escribe sus 8 dígitos.',
+      'El formulario se desbloquea solo cuando el DNI figura en el padrón y muestra su titular, dirección y ruta.',
+      'Selecciona materiales, pesos y la foto de evidencia; guarda la entrega asociada a ese DNI.',
     ],
   },
   {
@@ -274,30 +274,39 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       ? ' La foto no se pudo subir al panel; quedó guardada en tu dispositivo.'
       : '';
     setFeedback((result.synced
-      ? 'Solicitud enviada. El equipo de limpieza la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
-      : 'Solicitud guardada en este dispositivo. El equipo de limpieza la verá en el panel cuando se sincronice la conexión.') + photoWarning);
+      ? role === 'conductor'
+        ? 'Reporte de incidente enviado. La municipalidad y los vecinos podrán verlo en la app.'
+        : 'Solicitud enviada. El equipo de limpieza la verá en el Centro de ayuda del panel y te responderá por el contacto que dejaste.'
+      : role === 'conductor'
+        ? 'Reporte guardado en este dispositivo. Se enviará a la municipalidad cuando recuperes la conexión.'
+        : 'Solicitud guardada en este dispositivo. El equipo de limpieza la verá en el panel cuando se sincronice la conexión.') + photoWarning);
     setVersion((value) => value + 1);
   };
 
-  return <AppScreen title="Centro de Ayuda" subtitle="Pillcomarca · EcoPillco">
+  return <AppScreen title={role === 'conductor' ? 'Reportes de incidentes' : 'Centro de Ayuda'}
+    subtitle={role === 'conductor' ? 'Pillcomarca · Equipo de recolección' : 'Pillcomarca · EcoPillco'}>
     <View style={styles.topRow}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text type="subtitle">¿Qué necesitas?</Text>
+        <Text type="subtitle">{role === 'conductor' ? 'Reporta un incidente de tu jornada' : '¿Qué necesitas?'}</Text>
         <Text type="small" themeColor="textSecondary">
-          Escríbenos tu consulta o problema. El equipo de limpieza la lee en el Centro de ayuda del panel administrativo.
+          {role === 'conductor'
+            ? 'Registra obstáculos, rechazos de material o problemas operativos. El reporte será visible en el panel administrativo y en la app del ciudadano.'
+            : 'Escríbenos tu consulta o problema. El equipo de limpieza la lee en el Centro de ayuda del panel administrativo.'}
         </Text>
       </View>
-      <Badge tone="green" dot>{profile?.name || 'Vecino'}</Badge>
+      <Badge tone="green" dot>{profile?.name || (role === 'conductor' ? 'Conductor' : 'Vecino')}</Badge>
     </View>
 
     {feedback ? <Notice success>{feedback}</Notice> : null}
     {error ? <Notice error>{error}</Notice> : null}
 
-    <SectionTitle>Escribe tu solicitud</SectionTitle>
+    <SectionTitle>{role === 'conductor' ? 'Nuevo reporte de incidente' : 'Escribe tu solicitud'}</SectionTitle>
 
     <Card style={styles.formCard}>
       <View style={styles.formGroup}>
-        <Text type="smallBold" style={styles.formLabel}>¿Sobre qué necesitas ayuda?</Text>
+        <Text type="smallBold" style={styles.formLabel}>
+          {role === 'conductor' ? 'Tipo de incidente' : '¿Sobre qué necesitas ayuda?'}
+        </Text>
         <Chips values={SUPPORT_CATEGORIES.map((item) => item.label)}
           value={supportCategory(categoria).label}
           onChange={(label) => {
@@ -306,8 +315,10 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
           }} />
       </View>
 
-      <Field label="¿Qué necesitas?" multiline value={mensaje} onChangeText={setMensaje}
-        placeholder="Ej. En mi calle no pasó el camión esta semana y hay bolsas acumuladas…"
+      <Field label={role === 'conductor' ? 'Describe el incidente' : '¿Qué necesitas?'} multiline value={mensaje} onChangeText={setMensaje}
+        placeholder={role === 'conductor'
+          ? 'Ej. La vía está bloqueada por escombros y no pudimos completar la ruta…'
+          : 'Ej. En mi calle no pasó el camión esta semana y hay bolsas acumuladas…'}
         maxLength={2000} hint={`${mensaje.trim().length}/2000 caracteres`} />
 
       <Field label="Teléfono o correo para responderte (opcional)" icon="📞" value={contacto}
@@ -359,15 +370,19 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
         </View>
       </View>
 
-      <AppButton title={sending ? 'Enviando…' : 'Enviar al equipo de limpieza'} icon="📨"
+      <AppButton title={sending ? 'Enviando…' : role === 'conductor' ? 'Enviar reporte de incidente' : 'Enviar al equipo de limpieza'} icon="📨"
         loading={sending} disabled={sending || picking || mensaje.trim().length < 10} onPress={() => void send()} />
     </Card>
 
-    <SectionTitle action={<Badge tone="gray">{mine.length}</Badge>}>Mis solicitudes</SectionTitle>
+    <SectionTitle action={<Badge tone="gray">{mine.length}</Badge>}>
+      {role === 'conductor' ? 'Mis reportes de incidentes' : 'Mis solicitudes'}
+    </SectionTitle>
     {loadingMine ? <ActivityIndicator color={UI.primary} />
       : mine.length ? mine.map((request) => <RequestSummary key={request.id} request={request} />)
-        : <EmptyState icon="📭" title="Aún no enviaste solicitudes"
-          description="Cuando escribas lo que necesitas, verás aquí el estado de tu pedido." />}
+        : <EmptyState icon="📭" title={role === 'conductor' ? 'Aún no enviaste reportes de incidentes' : 'Aún no enviaste solicitudes'}
+          description={role === 'conductor'
+            ? 'Cuando reportes una incidencia de tu jornada, verás aquí su estado y la respuesta municipal.'
+            : 'Cuando escribas lo que necesitas, verás aquí el estado de tu pedido.'} />}
 
     <SectionTitle action={<Badge tone="gray">{role === 'conductor' ? OPERATIVE_GUIDES.length + CITIZEN_GUIDES.length : CITIZEN_GUIDES.length} guías</Badge>}>
       Guías paso a paso

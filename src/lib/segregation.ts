@@ -1,115 +1,233 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PADRON_GENERAL_2026, type PadronEntry } from '@/constants/padron-general';
+import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
+import { normalizeRouteId, realRouteById } from '@/lib/route-catalog';
 import { supabase } from '@/lib/supabase';
+import {
+  DNI_PATTERN, isScannableSegregationEntry, normalizeDni, normalizeSegregationCode,
+  SEGREGATION_CODE_PREFIX,
+} from '@/lib/segregation-code';
+
+export * from '@/lib/segregation-code';
 
 /**
  * Módulo de segregación en origen.
  *
- * Cada vecino empadronado recibe un código impreso en su tarjeta o bolsa
- * (por ejemplo `ECO-SEG-0001`). El conductor escanea ese QR durante la
- * tipificación de segregación y el código queda asociado a la parada.
+ * La identidad del vecino es su **DNI**: el padrón general 2026 se carga con la
+ * app y el conductor escanea el QR del DNI (o escribe los 8 dígitos) durante la
+ * tipificación. Solo los vecinos presentes y activos en el padrón pueden
+ * registrarse. Los códigos `ECO-SEG-0000` de versiones anteriores siguen siendo
+ * válidos para no perder entregas ya registradas.
  *
- * Supabase es la fuente principal (`codigos_segregacion`), con una copia local
- * para trabajar sin conexión y un catálogo de demostración para los primeros
- * despliegues. Solo se aceptan códigos con el formato determinado y, cuando el
- * catálogo está disponible, que además estén registrados y activos.
+ * El padrón oficial viaja incluido en la app (`PADRON_GENERAL_2026`). Encima se
+ * aplican los cambios del administrador (altas, bajas, reubicaciones) guardados
+ * en este dispositivo, y —cuando Supabase está disponible— la tabla
+ * `codigos_segregacion`.
  */
 
 export type SegregationCode = {
+  /** DNI de 8 dígitos o, en registros antiguos, un código ECO-SEG-0000. */
   codigo: string;
+  /** DNI de 8 dígitos cuando se conoce. */
+  dni?: string;
   sector: string;
   titular: string;
+  direccion?: string;
+  codigoVivienda?: string;
+  zona?: string;
   activo: boolean;
+  /** Ruta de segregación que recoge en la casa; si falta se deduce del punto. */
+  routeId?: string;
+  latitude?: number;
+  longitude?: number;
+  /** Procedencia del registro para distinguir el padrón de las altas manuales. */
+  origen?: 'padron' | 'manual' | 'demo';
 };
 
 export type SegregationCatalog = {
   codes: SegregationCode[];
-  source: 'supabase' | 'local' | 'demo';
+  source: EnSegregationSource;
 };
 
-export const SEGREGATION_CODE_PREFIX = 'ECO-SEG-';
-export const SEGREGATION_CODE_PATTERN = /^ECO-SEG-\d{4}$/;
+export type EnSegregationSource = 'supabase' | 'local' | 'padron';
 
 const TABLE = 'codigos_segregacion';
-const CACHE_KEY = 'ecopillco:codigos-segregacion:v1';
+const OVERLAY_KEY = 'ecopillco:padron-segregacion:overlay:v2';
 
-/** Códigos de arranque para poder probar el flujo antes de cargar el padrón. */
+/** Códigos de demostración de versiones anteriores (compatibilidad). */
 export const DEMO_SEGREGATION_CODES: SegregationCode[] = [
-  { codigo: 'ECO-SEG-0001', sector: 'Cayhuayna · eje Universitaria', titular: 'Familia Quispe', activo: true },
-  { codigo: 'ECO-SEG-0002', sector: 'Cayhuayna · eje Universitaria', titular: 'Familia Rojas', activo: true },
-  { codigo: 'ECO-SEG-0003', sector: 'Cayhuayna · eje Universitaria', titular: 'Familia Ramos', activo: true },
-  { codigo: 'ECO-SEG-0004', sector: 'Cayhuayna · eje Universitaria', titular: 'Familia Vega', activo: true },
-  { codigo: 'ECO-SEG-0005', sector: 'Cayhuayna · eje Juan Velasco', titular: 'Familia Flores', activo: true },
-  { codigo: 'ECO-SEG-0006', sector: 'Cayhuayna · eje Juan Velasco', titular: 'Familia Chávez', activo: true },
-  { codigo: 'ECO-SEG-0007', sector: 'Cayhuayna · eje Juan Velasco', titular: 'Familia Torres', activo: true },
-  { codigo: 'ECO-SEG-0008', sector: 'Cayhuayna · eje Juan Velasco', titular: 'Familia Mendoza', activo: true },
-  { codigo: 'ECO-SEG-0009', sector: 'Pillcomarca · eje Túpac Amaru', titular: 'Familia Salazar', activo: true },
-  { codigo: 'ECO-SEG-0010', sector: 'Pillcomarca · eje Túpac Amaru', titular: 'Familia Huamán', activo: true },
-  { codigo: 'ECO-SEG-0011', sector: 'Pillcomarca · eje Túpac Amaru', titular: 'Familia Espinoza', activo: true },
-  { codigo: 'ECO-SEG-0012', sector: 'Pillcomarca · eje Túpac Amaru', titular: 'Familia Paredes', activo: true },
+  { codigo: 'ECO-SEG-0001', sector: 'Calle San Andrés · Av. Juan Velasco Alvarado', titular: 'Familia Quispe', activo: true, routeId: 'ruta-1', latitude: -9.95935, longitude: -76.2474, origen: 'demo' },
+  { codigo: 'ECO-SEG-0002', sector: 'Calle San Andrés · Av. Juan Velasco Alvarado', titular: 'Familia Rojas', activo: true, routeId: 'ruta-1', latitude: -9.9633, longitude: -76.2461, origen: 'demo' },
+  { codigo: 'ECO-SEG-0003', sector: 'Jr. Guardia Civil · Av. Malecón Walker Soberón', titular: 'Familia Ramos', activo: true, routeId: 'ruta-2', latitude: -9.96062, longitude: -76.2472, origen: 'demo' },
+  { codigo: 'ECO-SEG-0004', sector: 'Jr. Guardia Civil · Av. Malecón Walker Soberón', titular: 'Familia Vega', activo: true, routeId: 'ruta-2', latitude: -9.96004, longitude: -76.24375, origen: 'demo' },
+  { codigo: 'ECO-SEG-0005', sector: 'Psj. Pillco Mozo · Av. Juan Velasco Alvarado', titular: 'Familia Flores', activo: true, routeId: 'ruta-3', latitude: -9.96059, longitude: -76.24203, origen: 'demo' },
+  { codigo: 'ECO-SEG-0006', sector: 'Psj. Pillco Mozo · Av. Juan Velasco Alvarado', titular: 'Familia Chávez', activo: true, routeId: 'ruta-3', latitude: -9.96358, longitude: -76.24061, origen: 'demo' },
+  { codigo: 'ECO-SEG-0007', sector: 'Calle Juan Velasco Alvarado · Av. Universitaria', titular: 'Familia Torres', activo: true, routeId: 'ruta-4', latitude: -9.9594, longitude: -76.2466, origen: 'demo' },
+  { codigo: 'ECO-SEG-0008', sector: 'Calle Juan Velasco Alvarado · Av. Universitaria', titular: 'Familia Mendoza', activo: true, routeId: 'ruta-4', latitude: -9.9633, longitude: -76.24489, origen: 'demo' },
+  { codigo: 'ECO-SEG-0009', sector: 'Av. Juan Velasco Alvarado · Calle Puente Piedra', titular: 'Familia Salazar', activo: true, routeId: 'ruta-5', latitude: -9.96142, longitude: -76.2472, origen: 'demo' },
+  { codigo: 'ECO-SEG-0010', sector: 'Av. Juan Velasco Alvarado · Calle Puente Piedra', titular: 'Familia Huamán', activo: true, routeId: 'ruta-5', latitude: -9.96084, longitude: -76.24375, origen: 'demo' },
+  { codigo: 'ECO-SEG-0011', sector: 'Jr. Villa Hermosa · Av. Campo Verde', titular: 'Familia Espinoza', activo: true, routeId: 'ruta-6', latitude: -9.95979, longitude: -76.24203, origen: 'demo' },
+  { codigo: 'ECO-SEG-0012', sector: 'Jr. Villa Hermosa · Av. Campo Verde', titular: 'Familia Paredes', activo: true, routeId: 'ruta-6', latitude: -9.96278, longitude: -76.24061, origen: 'demo' },
 ];
 
-/**
- * Accepts plain codes (`ECO-SEG-0001`), four digits (`0001`) or a URL whose
- * payload contains the code, which is how printed QR cards are usually encoded.
- */
-export function normalizeSegregationCode(value: string): string {
-  const text = value.trim();
-  if (!text) return '';
-  const embedded = /ECO[\s_-]*SEG[\s_-]*(\d{4})(?!\d)/i.exec(text);
-  if (embedded) return `${SEGREGATION_CODE_PREFIX}${embedded[1]}`;
-  const digits = /^\d{1,4}$/.exec(text);
-  if (digits) return `${SEGREGATION_CODE_PREFIX}${digits[0].padStart(4, '0')}`;
-  return text.toUpperCase();
-}
-
-export function isValidSegregationCodeFormat(code: string): boolean {
-  return SEGREGATION_CODE_PATTERN.test(code);
-}
-
-export function findSegregationCode(code: string, catalog: SegregationCode[]): SegregationCode | null {
-  const normalized = normalizeSegregationCode(code);
-  return catalog.find((item) => item.codigo === normalized && item.activo) ?? null;
-}
-
-function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
-  const codigo = normalizeSegregationCode(String(row.codigo ?? row.code ?? ''));
-  if (!isValidSegregationCodeFormat(codigo)) return null;
+function entryFromPadron(entry: PadronEntry): SegregationCode {
+  const route = realRouteById(entry.routeId);
   return {
-    codigo,
-    sector: String(row.sector || 'Pillcomarca'),
-    titular: String(row.titular || row.nombre || ''),
-    activo: row.activo === undefined ? true : Boolean(row.activo),
+    codigo: entry.dni || entry.codigoVivienda,
+    ...(entry.dni ? { dni: entry.dni } : {}),
+    titular: entry.nombre,
+    sector: entry.direccion || route?.sector || 'Pillcomarca',
+    direccion: entry.direccion,
+    codigoVivienda: entry.codigoVivienda,
+    zona: entry.zona,
+    activo: true,
+    routeId: entry.routeId,
+    origen: 'padron',
   };
 }
 
-async function readCache(): Promise<SegregationCode[] | null> {
+/** Padrón general 2026 completo, listo para el panel administrativo. */
+export const PADRON_SEGREGATION_CODES: SegregationCode[] = PADRON_GENERAL_2026.map(entryFromPadron);
+
+/** Claves con las que se identifica un vecino (DNI o código antiguo). */
+function entryKeys(entry: SegregationCode): string[] {
+  const keys = [entry.codigo];
+  if (entry.dni && entry.dni !== entry.codigo) keys.push(entry.dni);
+  return keys;
+}
+
+function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
+  const rawDni = normalizeDni(String(row.dni ?? row.DNI ?? ''));
+  const rawCode = String(row.codigo ?? row.code ?? '').trim();
+  const codigo = rawDni || normalizeSegregationCode(rawCode);
+  if (!codigo) return null;
+  const rawLatitude = row.latitud ?? row.latitude;
+  const rawLongitude = row.longitud ?? row.longitude;
+  const coordinate = { latitude: Number(rawLatitude), longitude: Number(rawLongitude) };
+  const hasCoordinate = rawLatitude != null && rawLatitude !== '' && rawLongitude != null && rawLongitude !== ''
+    && isCoordinate(coordinate);
+  const rawRouteId = String(row.ruta_id ?? row.routeId ?? '').trim();
+  const codigoVivienda = String(row.codigo_vivienda ?? row.codigoVivienda ?? '').trim();
+  const direccion = String(row.direccion ?? row.sector ?? '').trim();
+  return {
+    codigo,
+    ...(rawDni ? { dni: rawDni } : {}),
+    sector: direccion || 'Pillcomarca',
+    titular: String(row.titular || row.nombre || ''),
+    activo: row.activo === undefined ? true : Boolean(row.activo),
+    ...(direccion ? { direccion } : {}),
+    ...(codigoVivienda ? { codigoVivienda } : {}),
+    ...(row.zona != null && String(row.zona).trim() ? { zona: String(row.zona).trim() } : {}),
+    ...(hasCoordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
+    ...(rawRouteId ? { routeId: normalizeRouteId(rawRouteId) } : {}),
+    origen: 'manual' as const,
+  };
+}
+
+/** Punto de la casa empadronada, si el padrón ya la ubicó en el mapa. */
+export function segregationCodeCoordinate(code: SegregationCode): Coordinate | null {
+  const coordinate = { latitude: Number(code.latitude), longitude: Number(code.longitude) };
+  return code.latitude != null && code.longitude != null && isCoordinate(coordinate) ? coordinate : null;
+}
+
+/** Ruta que recoge en la casa: la asignada al empadronarla o la más cercana a su punto. */
+export function segregationCodeRoute(code: SegregationCode): string | null {
+  const explicit = code.routeId ? normalizeRouteId(code.routeId) : '';
+  if (explicit) return explicit;
+  const coordinate = segregationCodeCoordinate(code);
+  return coordinate ? nearestRouteForCoordinate(coordinate).id : null;
+}
+
+/* ------------------------- Cambios locales (overlay) ------------------------ */
+
+/**
+ * Los cambios del administrador se guardan como una capa sobre el padrón
+ * oficial. Así una actualización de la app nunca borra las altas manuales.
+ */
+type SegregationOverlay = {
+  added: SegregationCode[];
+  updated: SegregationCode[];
+  removed: string[];
+};
+
+const EMPTY_OVERLAY: SegregationOverlay = { added: [], updated: [], removed: [] };
+
+function normalizeOverlayEntry(value: unknown): SegregationCode | null {
+  if (!value || typeof value !== 'object') return null;
+  return normalizeEntry(value as Record<string, unknown>);
+}
+
+async function readOverlay(): Promise<SegregationOverlay> {
   try {
-    const raw = await AsyncStorage.getItem(CACHE_KEY);
-    if (raw === null) return null;
+    const raw = await AsyncStorage.getItem(OVERLAY_KEY);
+    if (!raw) return { ...EMPTY_OVERLAY };
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return parsed
-      .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-      .map(normalizeEntry)
-      .filter((item): item is SegregationCode => !!item)
-      .slice(0, 500);
+    if (!parsed || typeof parsed !== 'object') return { ...EMPTY_OVERLAY };
+    const record = parsed as Record<string, unknown>;
+    const list = (value: unknown): SegregationCode[] => Array.isArray(value)
+      ? value.map(normalizeOverlayEntry).filter((item): item is SegregationCode => !!item)
+      : [];
+    return {
+      added: list(record.added),
+      updated: list(record.updated),
+      removed: Array.isArray(record.removed)
+        ? record.removed.filter((item): item is string => typeof item === 'string')
+        : [],
+    };
   } catch {
-    return null;
+    return { ...EMPTY_OVERLAY };
   }
 }
 
-async function writeCache(codes: SegregationCode[]): Promise<void> {
-  await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(codes.slice(0, 500)));
+async function writeOverlay(overlay: SegregationOverlay): Promise<void> {
+  await AsyncStorage.setItem(OVERLAY_KEY, JSON.stringify(overlay));
 }
 
-async function fetchRemoteCodes(): Promise<SegregationCode[] | null> {
+function keyOf(entry: SegregationCode): string {
+  return entry.dni || entry.codigo;
+}
+
+function sortCodes(codes: SegregationCode[]): SegregationCode[] {
+  return [...codes].sort((a, b) => {
+    const route = (a.routeId || 'z').localeCompare(b.routeId || 'z');
+    if (route !== 0) return route;
+    return (a.titular || '').localeCompare(b.titular || '', 'es');
+  });
+}
+
+function mergeEntries(base: SegregationCode[], extra: SegregationCode[]): SegregationCode[] {
+  const map = new Map<string, SegregationCode>();
+  for (const entry of base) map.set(keyOf(entry), entry);
+  for (const entry of extra) {
+    const key = keyOf(entry);
+    const previous = map.get(key);
+    map.set(key, previous ? { ...previous, ...entry } : entry);
+  }
+  return Array.from(map.values());
+}
+
+function applyOverlay(base: SegregationCode[], overlay: SegregationOverlay): SegregationCode[] {
+  const map = new Map<string, SegregationCode>();
+  for (const entry of base) map.set(keyOf(entry), entry);
+  for (const entry of overlay.updated) {
+    const key = keyOf(entry);
+    const previous = map.get(key);
+    map.set(key, previous ? { ...previous, ...entry } : entry);
+  }
+  for (const entry of overlay.added) map.set(keyOf(entry), entry);
+  for (const removed of overlay.removed) map.delete(removed);
+  return Array.from(map.values());
+}
+
+/* ------------------------------ Supabase ---------------------------------- */
+
+async function fetchRemoteRegistry(): Promise<SegregationCode[] | null> {
   try {
     const { data, error } = await supabase
       .from(TABLE)
-      .select('codigo, sector, titular, activo')
-      .eq('activo', true)
+      .select('*')
       .order('codigo', { ascending: true })
-      .limit(500);
+      .limit(5000);
     if (error || !data) return null;
     return data
       .map((row) => normalizeEntry(row as Record<string, unknown>))
@@ -119,29 +237,69 @@ async function fetchRemoteCodes(): Promise<SegregationCode[] | null> {
   }
 }
 
+/** Completa las coordenadas de los códigos antiguos con el punto de demostración. */
+function withDemoLocation(code: SegregationCode): SegregationCode {
+  if (segregationCodeCoordinate(code)) return code;
+  const demo = DEMO_SEGREGATION_CODES.find((item) => item.codigo === code.codigo);
+  const coordinate = demo ? segregationCodeCoordinate(demo) : null;
+  if (!demo || !coordinate) return code;
+  return {
+    ...code,
+    latitude: coordinate.latitude,
+    longitude: coordinate.longitude,
+    routeId: code.routeId ?? demo.routeId,
+  };
+}
+
+/* ------------------------------- Lectura ---------------------------------- */
+
 /**
- * Loads the valid codes: Supabase first, then the offline copy and finally the
- * demonstration catalog. An empty remote catalog is respected (no codes issued).
+ * Padrón completo para el panel: el oficial, más los registros de Supabase y
+ * los cambios guardados en este dispositivo.
+ */
+export async function loadSegregationRegistry(): Promise<SegregationRegistry> {
+  const [remote, overlay] = await Promise.all([fetchRemoteRegistry(), readOverlay()]);
+  const merged = applyOverlay(mergeEntries(PADRON_SEGREGATION_CODES, remote ?? []), overlay)
+    .map(withDemoLocation);
+  const source: EnSegregationSource = remote
+    ? 'supabase'
+    : overlay.added.length || overlay.updated.length || overlay.removed.length
+      ? 'local'
+      : 'padron';
+  return { codes: sortCodes(merged), source };
+}
+
+/**
+ * Catálogo válido para el conductor: solo los vecinos activos. Mantiene el
+ * mismo contrato que antes (`source` indica Supabase, cambios locales o padrón).
  */
 export async function loadSegregationCodes(): Promise<SegregationCatalog> {
-  const [remote, cached] = await Promise.all([fetchRemoteCodes(), readCache()]);
-  if (remote) {
-    await writeCache(remote).catch(() => undefined);
-    return { codes: remote, source: 'supabase' };
-  }
-  if (cached !== null) return { codes: cached, source: 'local' };
-  return { codes: DEMO_SEGREGATION_CODES, source: 'demo' };
+  const registry = await loadSegregationRegistry();
+  return {
+    codes: registry.codes.filter((item) => item.activo && isScannableSegregationEntry(item)),
+    source: registry.source,
+  };
+}
+
+/** Casas empadronadas que ya tienen un punto en el mapa, para dibujarlas sobre la ruta. */
+export const DEMO_SEGREGATION_HOUSES: SegregationCode[] = DEMO_SEGREGATION_CODES
+  .filter((code) => !!segregationCodeCoordinate(code));
+
+/** Carga el padrón activo y devuelve solo las casas ubicadas en el mapa. */
+export async function loadSegregationHouses(): Promise<SegregationCode[]> {
+  const catalog = await loadSegregationCodes();
+  return catalog.codes.filter((code) => !!segregationCodeCoordinate(code));
 }
 
 /* ------------------------- Padrón (administración) ------------------------- */
 
 /**
  * Registro de vecinos empadronados para segregación en origen. Incluye los
- * códigos inactivos para que el administrador pueda reactivarlos o quitarlos.
+ * inactivos para que el administrador pueda reactivarlos o quitarlos.
  */
 export type SegregationRegistry = {
   codes: SegregationCode[];
-  source: 'supabase' | 'local' | 'demo';
+  source: EnSegregationSource;
 };
 
 export type SegregationMutationResult = {
@@ -151,51 +309,7 @@ export type SegregationMutationResult = {
 
 export type SegregationAddResult = SegregationMutationResult & { entry: SegregationCode };
 
-const REGISTRY_KEY = 'ecopillco:codigos-segregacion:registro:v1';
-
-function sortCodes(codes: SegregationCode[]): SegregationCode[] {
-  return [...codes].sort((a, b) => a.codigo.localeCompare(b.codigo)).slice(0, 1000);
-}
-
-async function readRegistryCache(): Promise<SegregationCode[] | null> {
-  try {
-    const raw = await AsyncStorage.getItem(REGISTRY_KEY);
-    if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return sortCodes(parsed
-      .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-      .map(normalizeEntry)
-      .filter((item): item is SegregationCode => !!item));
-  } catch {
-    return null;
-  }
-}
-
-/** Guarda el padrón en el dispositivo y sincroniza los códigos activos del conductor. */
-async function writeRegistryCache(codes: SegregationCode[]): Promise<void> {
-  const list = sortCodes(codes);
-  await AsyncStorage.setItem(REGISTRY_KEY, JSON.stringify(list));
-  await writeCache(list.filter((item) => item.activo)).catch(() => undefined);
-}
-
-async function fetchRemoteRegistry(): Promise<SegregationCode[] | null> {
-  try {
-    const { data, error } = await supabase
-      .from(TABLE)
-      .select('codigo, sector, titular, activo')
-      .order('codigo', { ascending: true })
-      .limit(1000);
-    if (error || !data) return null;
-    return sortCodes(data
-      .map((row) => normalizeEntry(row as Record<string, unknown>))
-      .filter((item): item is SegregationCode => !!item));
-  } catch {
-    return null;
-  }
-}
-
-/** Siguiente código libre del padrón (ECO-SEG-0001, 0002, …). */
+/** Siguiente código libre de la numeración antigua (ECO-SEG-0001, 0002, …). */
 export function nextSegregationCode(codes: SegregationCode[]): string {
   const max = codes.reduce((acc, item) => {
     const match = /^ECO-SEG-(\d{4})$/.exec(item.codigo);
@@ -204,56 +318,126 @@ export function nextSegregationCode(codes: SegregationCode[]): string {
   return `${SEGREGATION_CODE_PREFIX}${String(max + 1).padStart(4, '0')}`;
 }
 
-export async function loadSegregationRegistry(): Promise<SegregationRegistry> {
-  const [remote, cached] = await Promise.all([fetchRemoteRegistry(), readRegistryCache()]);
-  if (remote) {
-    await writeRegistryCache(remote).catch(() => undefined);
-    return { codes: remote, source: 'supabase' };
-  }
-  if (cached) return { codes: cached, source: 'local' };
-  return { codes: sortCodes(DEMO_SEGREGATION_CODES), source: 'demo' };
-}
-
 export type SegregationEntryInput = {
-  codigo?: string;
+  dni: string;
   titular: string;
   sector: string;
+  /** Punto de la casa elegido en el mapa; opcional, pero necesario para verla en el mapa. */
+  coordinate?: Coordinate | null;
 };
 
+function remoteRow(entry: SegregationCode): Record<string, unknown> {
+  const coordinate = segregationCodeCoordinate(entry);
+  const row: Record<string, unknown> = {
+    codigo: entry.codigo,
+    dni: entry.dni ?? (DNI_PATTERN.test(entry.codigo) ? entry.codigo : null),
+    titular: entry.titular,
+    sector: entry.sector,
+    direccion: entry.direccion ?? entry.sector,
+    codigo_vivienda: entry.codigoVivienda ?? null,
+    zona: entry.zona ?? null,
+    activo: entry.activo,
+  };
+  if (entry.routeId) row.ruta_id = entry.routeId;
+  if (coordinate) {
+    row.latitud = coordinate.latitude;
+    row.longitud = coordinate.longitude;
+  }
+  return row;
+}
+
+async function pushRemote(entry: SegregationCode, remove = false): Promise<boolean> {
+  try {
+    if (remove) {
+      const keys = entryKeys(entry);
+      for (const key of keys) {
+        const { error } = await supabase.from(TABLE).delete().eq('codigo', key);
+        if (error) return false;
+      }
+      return true;
+    }
+    const { error } = await supabase.from(TABLE).upsert(remoteRow(entry), { onConflict: 'codigo' });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Empadrona un vecino. El código es opcional: si se deja vacío se usa el
- * siguiente número libre. Si Supabase no está disponible, la fila se guarda en
- * el dispositivo para no perder el trabajo del administrador.
+ * Empadrona a un vecino por DNI. El DNI es obligatorio y único: es el dato que
+ * el conductor escanea o escribe para reconocerlo.
  */
 export async function addSegregationEntry(
   input: SegregationEntryInput,
   current: SegregationCode[],
 ): Promise<SegregationAddResult> {
-  const rawCode = input.codigo?.trim() ? input.codigo : nextSegregationCode(current);
-  const codigo = normalizeSegregationCode(rawCode);
-  if (!isValidSegregationCodeFormat(codigo)) {
-    throw new Error('El código debe tener el formato ECO-SEG-0001 (cuatro dígitos).');
+  const dni = normalizeDni(input.dni);
+  if (!DNI_PATTERN.test(dni)) {
+    throw new Error('El DNI debe tener 8 dígitos. Ejemplo: 04054948.');
   }
-  if (current.some((item) => item.codigo === codigo)) {
-    throw new Error(`El código ${codigo} ya pertenece a otro vecino del padrón.`);
+  if (current.some((item) => (item.dni || item.codigo) === dni)) {
+    throw new Error(`El DNI ${dni} ya pertenece a un vecino del padrón.`);
   }
   const titular = input.titular.trim();
   if (!titular) throw new Error('Escribe el nombre del vecino o de la familia.');
   if (titular.length > 120) throw new Error('El nombre no puede superar los 120 caracteres.');
   const sector = input.sector.trim();
-  if (sector.length < 3) throw new Error('Indica el sector o la calle donde vive el vecino.');
-  if (sector.length > 120) throw new Error('El sector no puede superar los 120 caracteres.');
-
-  const entry: SegregationCode = { codigo, titular, sector, activo: true };
-  const codes = sortCodes([...current, entry]);
-  try {
-    const { error } = await supabase.from(TABLE).insert(entry);
-    if (!error) return { codes, mode: 'supabase', entry };
-  } catch {
-    // Sin conexión o sin tabla: se guarda la copia local.
+  if (sector.length < 3) throw new Error('Indica la dirección o el sector donde vive el vecino.');
+  if (sector.length > 120) throw new Error('La dirección no puede superar los 120 caracteres.');
+  if (input.coordinate != null && !isCoordinate(input.coordinate)) {
+    throw new Error('El punto de la casa no es válido. Vuelve a marcarlo en el mapa.');
   }
-  await writeRegistryCache(codes);
-  return { codes, mode: 'local', entry };
+
+  const coordinate = input.coordinate && isCoordinate(input.coordinate) ? input.coordinate : null;
+  const entry: SegregationCode = {
+    codigo: dni,
+    dni,
+    titular,
+    sector,
+    direccion: sector,
+    activo: true,
+    origen: 'manual',
+    ...(coordinate
+      ? { latitude: coordinate.latitude, longitude: coordinate.longitude, routeId: nearestRouteForCoordinate(coordinate).id }
+      : {}),
+  };
+  const codes = sortCodes([...current, entry]);
+  const synced = await pushRemote(entry);
+  const overlay = await readOverlay();
+  const added = [...overlay.added.filter((item) => keyOf(item) !== dni), entry];
+  await writeOverlay({
+    ...overlay,
+    added,
+    removed: overlay.removed.filter((key) => key !== dni),
+  });
+  return { codes, mode: synced ? 'supabase' : 'local', entry };
+}
+
+/** Ubica (o corrige) la casa de un vecino ya empadronado sobre el mapa. */
+export async function setSegregationLocation(
+  codigo: string,
+  coordinate: Coordinate,
+  current: SegregationCode[],
+): Promise<SegregationMutationResult> {
+  if (!isCoordinate(coordinate)) throw new Error('Marca una ubicación válida en el mapa.');
+  const routeId = nearestRouteForCoordinate(coordinate).id;
+  const target = current.find((item) => entryKeys(item).includes(codigo));
+  const codes = sortCodes(current.map((item) => entryKeys(item).includes(codigo)
+    ? { ...item, latitude: coordinate.latitude, longitude: coordinate.longitude, routeId }
+    : item));
+  const updated = target
+    ? { ...target, latitude: coordinate.latitude, longitude: coordinate.longitude, routeId }
+    : null;
+  const synced = updated ? await pushRemote(updated) : false;
+  if (updated) {
+    const overlay = await readOverlay();
+    const key = keyOf(updated);
+    await writeOverlay({
+      ...overlay,
+      updated: [...overlay.updated.filter((item) => keyOf(item) !== key), updated],
+    });
+  }
+  return { codes, mode: synced ? 'supabase' : 'local' };
 }
 
 /** Da de baja o reactiva un vecino sin borrar su historial de entregas. */
@@ -262,30 +446,36 @@ export async function setSegregationActive(
   activo: boolean,
   current: SegregationCode[],
 ): Promise<SegregationMutationResult> {
-  const codes = sortCodes(current.map((item) => item.codigo === codigo ? { ...item, activo } : item));
-  try {
-    const { error } = await supabase.from(TABLE).update({ activo }).eq('codigo', codigo);
-    if (!error) return { codes, mode: 'supabase' };
-  } catch {
-    // Copia local.
+  const target = current.find((item) => entryKeys(item).includes(codigo));
+  const codes = sortCodes(current.map((item) => entryKeys(item).includes(codigo) ? { ...item, activo } : item));
+  const updated = target ? { ...target, activo } : null;
+  const synced = updated ? await pushRemote(updated) : false;
+  if (updated) {
+    const overlay = await readOverlay();
+    const key = keyOf(updated);
+    await writeOverlay({
+      ...overlay,
+      updated: [...overlay.updated.filter((item) => keyOf(item) !== key), updated],
+      removed: activo ? overlay.removed.filter((item) => item !== key) : overlay.removed,
+    });
   }
-  await writeRegistryCache(codes);
-  return { codes, mode: 'local' };
+  return { codes, mode: synced ? 'supabase' : 'local' };
 }
 
-/** Quita definitivamente al vecino del padrón. */
+/** Quita al vecino del padrón: deja de poder registrar entregas. */
 export async function removeSegregationEntry(
   codigo: string,
   current: SegregationCode[],
 ): Promise<SegregationMutationResult> {
-  const codes = current.filter((item) => item.codigo !== codigo);
-  try {
-    const { error } = await supabase.from(TABLE).delete().eq('codigo', codigo);
-    if (!error) return { codes, mode: 'supabase' };
-  } catch {
-    // Copia local.
-  }
-  await writeRegistryCache(codes);
-  return { codes, mode: 'local' };
+  const target = current.find((item) => entryKeys(item).includes(codigo));
+  const codes = current.filter((item) => !entryKeys(item).includes(codigo));
+  const keys = target ? entryKeys(target) : [codigo];
+  const synced = target ? await pushRemote(target, true) : false;
+  const overlay = await readOverlay();
+  await writeOverlay({
+    added: overlay.added.filter((item) => !keys.includes(keyOf(item))),
+    updated: overlay.updated.filter((item) => !keys.includes(keyOf(item))),
+    removed: Array.from(new Set([...overlay.removed, ...keys])),
+  });
+  return { codes, mode: synced ? 'supabase' : 'local' };
 }
-

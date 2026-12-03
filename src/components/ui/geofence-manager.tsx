@@ -151,6 +151,7 @@ export function GeofenceManager() {
 
         <View style={styles.preview}>
           <CollectionMap routes={[{ ...route, geofence: previewPolygon }]} height={190}
+            showGeofence
             viewportKey={`geocerca-${geofence.routeId}-${geofence.updatedAt}`} />
         </View>
 

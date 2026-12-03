@@ -7,6 +7,7 @@ import { FieldRecordForm } from '@/components/field-record-form';
 import { WeighingControl } from '@/components/weighing-control';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { AssignedTaskCard } from '@/components/ui/assigned-task-card';
+import { DriverMonthSummaryCard } from '@/components/ui/driver-month-summary';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
 import { ConductorMenu } from '@/components/ui/conductor-menu';
@@ -83,27 +84,29 @@ export default function CollectorRouteScreen() {
 
   const mergedFieldRecords = [...pending, ...fieldRecords.filter((record) => !pending.some((queued) => queued.id === record.id))];
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
+  const citizenCount = new Set(mergedFieldRecords.map((record) => record.ciudadano_dni).filter(Boolean)).size;
 
   return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<ConductorMenu active="Ruta asignada" />}>
     {profile ? <CampaignPopup userId={profile.id} role="conductor" /> : null}
+    <DriverMonthSummaryCard />
     <AssignedTaskCard />
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>
         <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🔔</Text></View>
         <View style={{ flex: 1, gap: 3 }}>
           <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>Módulo 7</Badge>
-          <Text type="subtitle">Avisos y ayuda</Text>
+          <Text type="subtitle">Avisos y reportes de incidentes</Text>
         </View>
         {unreadCount ? <Badge tone="amber" dot>{`${unreadCount} nuevo(s)`}</Badge> : null}
       </View>
       <Text type="small" themeColor="textSecondary">
         {notifications[0]?.titulo
           ? `Último aviso: ${notifications[0].titulo}.`
-          : 'Revisa los mensajes del equipo administrativo y las guías de tu jornada.'}
+          : 'Revisa los mensajes del equipo administrativo y reporta incidentes de tu jornada.'}
       </Text>
       <View style={styles.moduleActions}>
         <AppButton icon="🔔" title="Avisos operativos" onPress={() => router.push('/notifications')} />
-        <AppButton variant="secondary" icon="💡" title="Centro de ayuda" onPress={() => router.push('/help-tutorials')} />
+        <AppButton variant="secondary" icon="⚠️" title="Reportes de incidentes" onPress={() => router.push('/help-tutorials')} />
       </View>
     </Card>
     <Card style={styles.routeCard}>
@@ -125,7 +128,7 @@ export default function CollectorRouteScreen() {
     </Card>
 
     <SectionTitle>Ruta en el mapa</SectionTitle>
-    <FleetMap routeId={route.id} reports={reports} />
+    <FleetMap routeId={route.id} reports={reports} showSegregationHouses={false} />
     <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
       onPress={() => router.push('/collector-live-map')} />
 
@@ -210,11 +213,11 @@ export default function CollectorRouteScreen() {
           <Text type="subtitle">Registro Operativo en Campo</Text>
         </View>
       </View>
-      <Text type="small" themeColor="textSecondary">Tipificación del material, pesaje en kg, incidencias y evidencia fotográfica de tu jornada.</Text>
+      <Text type="small" themeColor="textSecondary">Ciudadano identificado por DNI, tipificación del material y pesaje en kg de tu jornada.</Text>
       <View style={styles.stats}>
         <Stat value={formatKg(fieldSummary.totalKg)} label="kg registrados" />
         <Stat value={fieldSummary.count} label="registros" />
-        <Stat value={fieldSummary.incidents} label="incidencias" />
+        <Stat value={citizenCount} label="ciudadanos" />
       </View>
       {fieldLoading ? <ActivityIndicator color={UI.primary} /> : null}
       {fieldError ? <Notice error>No pudimos leer los registros remotos. Los nuevos se guardarán en este dispositivo hasta aplicar la migración del Módulo 2.</Notice> : null}
@@ -230,7 +233,7 @@ export default function CollectorRouteScreen() {
           <Text type="subtitle">Tipificación de Residuos</Text>
         </View>
       </View>
-      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación primero escanea el QR del vecino: el formulario se habilita al validar su código y luego puedes adjuntar una foto de evidencia.</Text>
+      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación primero escanea el QR del DNI del vecino: el formulario se habilita al validar que figura en el padrón y luego puedes adjuntar una foto de evidencia.</Text>
       <View style={styles.materialPreview}>
         {MATERIAL_TYPES.map((type) => <View key={type.id} style={[styles.materialChip, { backgroundColor: `${type.color}14` }]} accessibilityLabel={type.label}>
           <Text style={{ color: type.color, fontSize: 21, lineHeight: 26 }}>{type.icon}</Text>

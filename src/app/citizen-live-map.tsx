@@ -8,6 +8,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Field, Notice } from '@/components/ui/app-ui';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { LiveFleetMap } from '@/components/fleet-map';
+import { LocationPicker } from '@/components/location-picker';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
@@ -56,6 +57,7 @@ export default function CitizenLiveMapScreen() {
   const [focusSignal, setFocusSignal] = useState(0);
   const [recenterSignal, setRecenterSignal] = useState(0);
   const [destOpen, setDestOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [destLabel, setDestLabel] = useState('');
   const [destPoint, setDestPoint] = useState<Coordinate | null>(null);
   const [destBusy, setDestBusy] = useState(false);
@@ -294,7 +296,7 @@ export default function CitizenLiveMapScreen() {
             </View>
 
             <View style={styles.legend}>
-              {['🚛 Camión', '🔴 Punto crítico', '♻️ Segregación', '📍 Mi punto', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '🔴 Punto crítico', '🏠 Casa de segregación', '♻️ Punto de acopio', '📍 Mi punto', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>
@@ -302,7 +304,7 @@ export default function CitizenLiveMapScreen() {
             <AppButton icon="⌖" title="Centrar el mapa" variant="secondary"
               onPress={() => { setInfoOpen(false); setRecenterSignal((n) => n + 1); }} />
             <AppButton icon="📍" title="Reportar un punto crítico"
-              onPress={() => { setInfoOpen(false); router.push('/citizen-map'); }} />
+              onPress={() => { setInfoOpen(false); router.push('/alert-residuos'); }} />
             <AppButton title="Cerrar" variant="outline" onPress={() => setInfoOpen(false)} />
           </ScrollView>
         </View>
@@ -326,22 +328,26 @@ export default function CitizenLiveMapScreen() {
             <Field label="Dirección o referencia" icon="📍" placeholder="Ej. Jr. Los Álamos 145, Cayhuayna"
               value={destLabel} onChangeText={setDestLabel} editable={!destBusy} maxLength={120} />
 
-            <View style={styles.destPointBox}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Marcar mi punto en el mapa"
+              accessibilityHint="Abre el mapa para elegir el punto exacto con el chinche"
+              onPress={() => { setDestError(''); setDestOpen(false); setPickerOpen(true); }}
+              style={({ pressed }) => [styles.destPointBox, pressed && styles.pressed]}>
               <Text style={styles.destPointIcon}>📌</Text>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text type="smallBold">{destPoint && isCoordinate(destPoint) ? 'Punto marcado' : 'Aún no marcas tu punto'}</Text>
                 <Text type="small" themeColor="textSecondary">
                   {destPoint && isCoordinate(destPoint)
                     ? `${destPoint.latitude.toFixed(5)}, ${destPoint.longitude.toFixed(5)}`
-                    : 'Usa tu ubicación actual o elige el punto en el mapa.'}
+                    : 'Toca aquí para marcar el punto exacto, aunque no estés ahí.'}
                 </Text>
               </View>
-            </View>
+              <Text style={styles.destPointAction}>{destPoint && isCoordinate(destPoint) ? 'Cambiar' : 'Marcar'}</Text>
+            </Pressable>
 
             <AppButton icon="📍" title={destLocating ? 'Obteniendo ubicación…' : 'Usar mi ubicación actual'}
               variant="secondary" loading={destLocating} disabled={destBusy} onPress={() => void locateDestination()} />
             <AppButton icon="🗺️" title="Elegir el punto en el mapa" variant="outline" disabled={destBusy}
-              onPress={() => { setDestOpen(false); router.push('/citizen-map'); }} />
+              onPress={() => { setDestError(''); setDestOpen(false); setPickerOpen(true); }} />
 
             {destError ? <Notice error>{destError}</Notice> : null}
             <AppButton icon="✓" title="Guardar mi ubicación" loading={destBusy} disabled={destLocating}
@@ -350,6 +356,11 @@ export default function CitizenLiveMapScreen() {
         </View>
       </KeyboardAvoidingView>
     </Modal>
+
+    <LocationPicker key={pickerOpen ? 'abierto' : 'cerrado'} visible={pickerOpen} value={destPoint}
+      home={home ? homeCoordinate(home) : null}
+      onClose={() => { setPickerOpen(false); setDestOpen(true); }}
+      onConfirm={(coordinate) => { setDestPoint(coordinate); setPickerOpen(false); setDestOpen(true); }} />
   </View>;
 }
 
@@ -400,6 +411,7 @@ const styles = StyleSheet.create({
   destinationAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
   destPointBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
   destPointIcon: { fontSize: 18, lineHeight: 24 },
+  destPointAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
 
   stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   stat: { flex: 1, alignItems: 'center', gap: 1 },

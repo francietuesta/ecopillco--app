@@ -112,8 +112,8 @@ export default function WasteTypingScreen() {
       <Text type="small" themeColor="textSecondary">{stop.conductor_nombre || 'Cuadrilla'}</Text>
       {stop.tipo_registro === 'segregacion' ? <View style={styles.segBox}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text type="smallBold">Código de segregación</Text>
-          <Text type="small" themeColor="textSecondary">{stop.codigo_segregacion || 'Sin código'}</Text>
+          <Text type="smallBold">DNI del vecino</Text>
+          <Text type="small" themeColor="textSecondary">{stop.codigo_segregacion || 'Sin DNI'}</Text>
         </View>
         {stop.evidencia_url
           ? <Image source={{ uri: stop.evidencia_url }} style={styles.evidence} accessibilityLabel="Evidencia de segregación" />

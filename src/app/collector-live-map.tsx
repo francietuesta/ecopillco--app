@@ -70,6 +70,7 @@ export default function CollectorLiveMapScreen() {
   return <View style={styles.screen}>
     <StatusBar style="dark" />
     <LiveFleetMap routeId={route.id} reports={reports} mapType={mapType} showRoutes={showRoutes}
+      showSegregationHouses={false}
       viewportKey={`conductor-vivo:${route.id}`}
       chromeBottomInset={cardHeight + Math.max(insets.bottom, 12) + 14}
       recenterSignal={recenterSignal} />
@@ -210,7 +211,7 @@ export default function CollectorLiveMapScreen() {
             {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar.</Notice> : null}
 
             <View style={styles.legend}>
-              {['🚛 Camión', '❗ Punto crítico', '♻️ Segregación', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '❗ Punto crítico', '♻️ Punto de acopio', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>
