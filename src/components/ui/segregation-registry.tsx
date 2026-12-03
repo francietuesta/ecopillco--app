@@ -5,7 +5,9 @@ import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, SectionTitle, Stat,
 } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
+import { CitizenBalanceCard } from '@/components/citizen-balance-card';
 import { UI } from '@/constants/theme';
+import { SEGREGATION_PREVIEW_EMAIL } from '@/lib/preview-citizen';
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
 import {
@@ -198,6 +200,13 @@ export function SegregationRegistry() {
     {withoutDni ? <Notice>
       {withoutDni} registro(s) del padrón no tienen DNI válido y no pueden validarse en la tipificación hasta que la administración los complete.
     </Notice> : null}
+
+    <SectionTitle action={<Badge tone="green">Solo lectura</Badge>}>Vista previa del saldo ciudadano</SectionTitle>
+    <Notice>
+      Así verá el saldo un vecino que ya está dentro del padrón de segregación. Las cifras son de
+      demostración y no modifican cuentas reales.
+    </Notice>
+    <CitizenBalanceCard userEmail={SEGREGATION_PREVIEW_EMAIL} readOnly />
 
     <SectionTitle action={<Badge tone="blue">DNI</Badge>}>Agregar vecino al padrón</SectionTitle>
     <Card style={styles.form}>
