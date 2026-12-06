@@ -8,7 +8,7 @@ import {
   serviceIcon, serviceShort, shiftLabel, timeRange, todayDay,
   type RouteAssignment,
 } from '@/lib/route-assignments';
-import { applyRouteGeometry } from '@/lib/georeferencing';
+import { applyRouteGeometry, isDetailedRoute } from '@/lib/georeferencing';
 import { useSession } from '@/lib/session';
 import { useSimulation } from '@/lib/simulation';
 
@@ -30,8 +30,10 @@ export function AssignedTaskCard() {
         if (!active) return;
         const next = resolveDriverAssignment(result.assignments, profile?.id || '', profile?.name);
         setAssignment(next);
-        // El trazo diseñado en el panel reemplaza la ruta de referencia del mapa.
-        if (next && next.geometry.length > 1 && applyRouteGeometry(next.routeId, next.geometry)) {
+        // El trazo diseñado en el panel reemplaza la ruta de referencia del mapa
+        // solo si tiene detalle suficiente; si es el tramo recto antiguo, se
+        // conserva el recorrido real.
+        if (next && isDetailedRoute(next.geometry) && applyRouteGeometry(next.routeId, next.geometry)) {
           refreshRoutes();
         }
       })

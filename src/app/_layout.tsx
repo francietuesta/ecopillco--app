@@ -70,6 +70,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="citizen-tour" />
       <Stack.Screen name="tutorials" />
       <Stack.Screen name="alert-residuos" />
+      <Stack.Screen name="balance" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
       <Stack.Screen name="help-tutorials" />

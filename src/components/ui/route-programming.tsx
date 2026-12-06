@@ -391,6 +391,7 @@ export function RouteProgramming() {
 
       {loading ? <ActivityIndicator color={UI.primary} /> : visible.length ? visible.map((item) => {
         const meta = routeMeta(item.routeId);
+        const mapRoute = assignmentRoute(item);
         return <Card key={item.id} style={[styles.assignmentCard, { borderLeftColor: meta.color }, !item.active && styles.inactiveCard]}>
           <View style={styles.assignmentHead}>
             <View style={[styles.routeIcon, { backgroundColor: `${meta.color}16` }]}>
@@ -449,10 +450,10 @@ export function RouteProgramming() {
 
           {item.notes ? <Text type="small" themeColor="textSecondary">{item.notes}</Text> : null}
 
-          {item.geometry.length > 1 ? <View style={styles.traceRow}>
-            <Badge tone="blue" dot>Trazo diseñado</Badge>
+          {mapRoute ? <View style={styles.traceRow}>
+            <Badge tone="blue" dot>Recorrido de la ruta</Badge>
             <Text type="small" themeColor="textSecondary" numberOfLines={2} style={{ flex: 1 }}>
-              {formatDistance(item.distanceMeters ?? routeLength(item.geometry))}
+              {formatDistance(routeLength(mapRoute.points))}
               {item.routeSummary ? ` · ${item.routeSummary}` : ''}
             </Text>
           </View> : null}

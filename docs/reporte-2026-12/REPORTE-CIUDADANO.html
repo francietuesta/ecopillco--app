@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoPillco · Reporte del portal ciudadano</title>
+<link rel="stylesheet" href="estilo.css" />
+<style>
+  .cover.citizen {
+    background:
+      radial-gradient(circle at 86% 10%, rgba(134, 239, 172, .32), transparent 36%),
+      radial-gradient(circle at 6% 92%, rgba(56, 189, 248, .35), transparent 40%),
+      linear-gradient(150deg, #06281f 0%, #0b4f4a 48%, #0f8a6a 100%);
+  }
+</style>
+</head>
+<body>
+
+<section class="cover citizen">
+  <div class="cover-top">
+    <div class="cover-logo"><img src="../../assets/images/icon.png" alt="EcoPillco" /></div>
+    <div class="cover-brand">Eco<span>Pillco</span><small>PORTAL CIUDADANO · PILLCO MARCA</small></div>
+  </div>
+  <div class="cover-badge">● REPORTE DEL PORTAL CIUDADANO</div>
+  <h1>Tu ciudad,<br />en tu <em>bolsillo</em>.</h1>
+  <div class="cover-sub">
+    Guía visual de la experiencia del vecino: acceso, mapa del camión, cronograma,
+    reportes, saldo ecológico, beneficios y todos los servicios de la app.
+  </div>
+  <div class="cover-period">Corte: 4 de diciembre de 2026 · Pillcomarca, Huánuco</div>
+  <div class="cover-stats">
+    <div class="cover-stat"><b>24</b><span>capturas</span></div>
+    <div class="cover-stat"><b>10</b><span>secciones</span></div>
+    <div class="cover-stat"><b>6</b><span>rutas</span></div>
+    <div class="cover-stat"><b>601</b><span>vecinos en padrón</span></div>
+  </div>
+  <div class="cover-foot">
+    <div><strong>EcoPillco</strong> · Aplicación independiente<br />Versión 1.0.1</div>
+    <div>Documento preparado el 04/12/2026<br />Datos de demostración</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">Contenido</div>
+  <h2>Qué encontrarás en este reporte</h2>
+  <p class="lead">
+    Este documento reúne las pantallas que usa el vecino de Pillcomarca, en el orden en que
+    las recorre: desde el registro hasta el reporte de un punto crítico y la consulta de sus
+    eco-puntos.
+  </p>
+
+  <div class="toc">
+    <div class="toc-row"><span class="n">01</span><span class="t">Resumen de la experiencia</span><span class="d">Qué puede hacer el ciudadano</span></div>
+    <div class="toc-row"><span class="n">02</span><span class="t">Acceso y registro</span><span class="d">Cuenta, DNI y ubicación</span></div>
+    <div class="toc-row"><span class="n">03</span><span class="t">Inicio y mapa</span><span class="d">Camión, ruta y estado</span></div>
+    <div class="toc-row"><span class="n">04</span><span class="t">Domicilio y cronograma</span><span class="d">Punto de recojo y horarios</span></div>
+    <div class="toc-row"><span class="n">05</span><span class="t">Reportes y ayuda</span><span class="d">Puntos críticos y solicitudes</span></div>
+    <div class="toc-row"><span class="n">06</span><span class="t">Beneficios y perfil</span><span class="d">Eco-puntos y datos personales</span></div>
+    <div class="toc-row"><span class="n">07</span><span class="t">Avisos y servicios</span><span class="d">Guía, novedades, obras, calificación y tutoriales</span></div>
+    <div class="toc-row"><span class="n">08</span><span class="t">Privacidad y cuenta</span><span class="d">Política y eliminación de datos</span></div>
+    <div class="toc-row"><span class="n">09</span><span class="t">Checklist para el vecino</span><span class="d">Buenas prácticas de uso</span></div>
+  </div>
+
+  <div class="box info" style="margin-top:9mm">
+    <h4>Nota sobre las capturas</h4>
+    <p>
+      Las 24 capturas se tomaron de la compilación web local el 4 de diciembre de 2026, con
+      viewport móvil de 390 × 844 px. Se usó la cuenta de demostración «Vecino Demo» y los datos
+      de ejemplo de la app; no se exponen datos personales reales.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">01 · Resumen</div>
+  <h2><span class="num">1</span>Una app para el día a día</h2>
+  <p class="lead">
+    EcoPillco conecta al vecino con el servicio de recolección de Pillcomarca. En una sola
+    aplicación puede ver dónde está el camión, saber cuándo pasa por su zona, reportar un
+    problema y consultar los eco-puntos que acumuló por separar sus residuos.
+  </p>
+
+  <div class="grid-2">
+    <div class="box ok">
+      <h4>Lo que el vecino puede hacer</h4>
+      <ul class="checklist">
+        <li>Crear su cuenta con DNI y ubicación.</li>
+        <li>Seguir el camión y su llegada estimada.</li>
+        <li>Consultar el cronograma por zona.</li>
+        <li>Marcar su domicilio en el mapa.</li>
+        <li>Reportar puntos críticos con foto.</li>
+        <li>Ver kilos y eco-puntos acumulados.</li>
+        <li>Revisar avisos, novedades y beneficios.</li>
+        <li>Gestionar su perfil y su privacidad.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Cómo se organiza la app</h4>
+      <p>
+        La barra inferior agrupa <b>Inicio</b>, <b>Novedades</b>, <b>Avisos</b>,
+        <b>Beneficios</b> y <b>Servicios</b>. El botón ☰ del encabezado abre el menú completo:
+        perfil, mapa en vivo, cronograma, guía, tutoriales y política de privacidad.
+      </p>
+      <p class="small muted">
+        Las pantallas marcadas como «simulación local» o «datos de ejemplo» son demostraciones
+        del servicio; los reportes y registros reales se guardan cuando existe conexión con
+        Supabase.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-top:4mm">
+    <div class="kpi"><b>6</b><span>rutas de recolección</span></div>
+    <div class="kpi"><b>10</b><span>pasos de la guía inicial</span></div>
+    <div class="kpi"><b>22</b><span>materiales del manifiesto</span></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">02 · Acceso y registro</div>
+  <h2><span class="num">2</span>Entrar y crear la cuenta</h2>
+  <p>
+    El vecino puede ingresar con su correo y contraseña o crear una cuenta nueva. El registro
+    público solo crea cuentas de <b>ciudadano</b>; los datos personales se validan antes de
+    enviarlos a Supabase.
+  </p>
+
+  <div class="shots mobile three">
+    <figure>
+      <img src="capturas/27-login-movil.png" alt="Acceso móvil por rol" />
+      <figcaption><b>Iniciar sesión.</b> Entrada como ciudadano o conductor; cada tarjeta valida el rol real.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/28-registro-ciudadano.png" alt="Registro de datos personales" />
+      <figcaption><b>Crear cuenta.</b> Nombre, DNI, fecha de nacimiento y celular.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/28b-registro-ubicacion.png" alt="Registro de ubicación" />
+      <figcaption><b>¿Dónde vives?</b> Ubigeo INEI encadenado, correo y contraseña.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Validaciones del alta</h4>
+    <ul>
+      <li>DNI y celular con la longitud exacta.</li>
+      <li>Fecha de nacimiento válida.</li>
+      <li>Ubigeo dependiente: departamento → provincia → distrito.</li>
+      <li>Contraseña de al menos 8 caracteres.</li>
+      <li>Si el correo debe confirmarse, la app muestra los pasos.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">03 · Inicio y mapa</div>
+  <h2><span class="num">3</span>El estado del servicio, de un vistazo</h2>
+  <p>
+    El inicio muestra el saludo, los eco-puntos, la ruta activa, el estado del camión y el mapa
+    con los puntos críticos, las casas de segregación y los puntos de acopio. El vecino puede
+    alternar entre <b>segregación</b> y <b>camión recolector</b>.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/11-ciudadano-inicio.png" alt="Inicio del ciudadano" />
+      <figcaption><b>Inicio.</b> Ruta en línea, minutos estimados, mapa y accesos a todos los servicios.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/31-campana-institucional.png" alt="Campaña institucional" />
+      <figcaption><b>Campañas y pop-ups.</b> Mensajes institucionales con vigencia, frecuencia y público objetivo.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/11c-ciudadano-inicio-saldo.png" alt="Saldo ecológico" />
+      <figcaption><b>Saldo ecológico.</b> Kilos acumulados, eco-puntos y desglose por material (datos de ejemplo).</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/11d-ciudadano-inicio-accesos.png" alt="Vinculación y camión" />
+      <figcaption><b>Vincular DNI.</b> El vecino asocia su DNI o código ECO-SEG y ve el estado del camión y su horario.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box info">
+    <h4>Cómo se forma el saldo</h4>
+    <p>
+      El vecino vincula su DNI o su tarjeta ECO-SEG. La app lee sus entregas de segregación,
+      suma los kilos por material y los convierte en eco-puntos. Si no hay vínculo, muestra un
+      ejemplo claramente marcado para que la sección sea comprensible.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">03 · Inicio y mapa</div>
+  <h2>Mapa en vivo y ubicación</h2>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/33-ciudadano-mapa-vivo.png" alt="Mapa en vivo del ciudadano" />
+      <figcaption><b>Mapa en vivo.</b> Camión, ruta, velocidad y última posición; permite definir el punto de recolección.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/12-ciudadano-mi-domicilio.png" alt="Mi domicilio" />
+      <figcaption><b>Mi domicilio.</b> Dirección de referencia, GPS o marcación manual para fijar el punto exacto.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Qué pasa al marcar la casa</h4>
+    <ol>
+      <li>La app toma la coordenada del GPS o del punto tocado en el mapa.</li>
+      <li>Asigna la ruta de segregación más cercana.</li>
+      <li>Calcula la distancia y el tiempo estimado hasta ese punto.</li>
+      <li>Guarda la ubicación para mostrarla en las próximas visitas.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">04 · Domicilio y cronograma</div>
+  <h2><span class="num">4</span>Saber cuándo pasa el camión</h2>
+  <p>
+    El cronograma distrital permite filtrar por zona, día de la semana y tipo de servicio.
+    Cada ruta muestra su horario, la cuadrilla asignada, las calles del recorrido y un acceso
+    para abrir el trazo en el mapa.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/13-ciudadano-cronograma.png" alt="Cronograma distrital" />
+      <figcaption><b>Cronograma.</b> Filtros por zona, día y servicio; muestra las seis rutas disponibles.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/13b-ciudadano-cronograma-rutas.png" alt="Detalle de la ruta" />
+      <figcaption><b>Detalle de ruta.</b> Horario, cuadrilla, días y calles del recorrido de la RUTA I.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Qué muestra cada ruta</h4>
+    <ul>
+      <li>Días de atención y turno (mañana o tarde).</li>
+      <li>Horario de inicio y fin del recorrido.</li>
+      <li>Zona, sector y calles principales.</li>
+      <li>Cuadrilla y vehículo asignado, cuando están definidos.</li>
+      <li>Botón para ver el trazo completo en el mapa.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">05 · Reportes y ayuda</div>
+  <h2><span class="num">5</span>Reportar también es cuidar</h2>
+  <p>
+    La Alerta Ciudadana permite reportar un punto crítico nuevo o completar uno existente con
+    coordenadas. El Centro de Ayuda canaliza consultas, reclamos y solicitudes al equipo
+    municipal.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/14-ciudadano-reportar.png" alt="Alerta Ciudadana" />
+      <figcaption><b>Alerta Ciudadana.</b> Ubicación automática, tipo de residuo, volumen estimado y foto opcional.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/38-ciudadano-centro-ayuda.png" alt="Centro de ayuda" />
+      <figcaption><b>Centro de Ayuda.</b> Formulario de consulta con categoría, descripción, contacto y foto de referencia.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Flujo de un reporte</h4>
+    <ol>
+      <li>El vecino elige el tipo de residuo y el volumen.</li>
+      <li>La app adjunta las coordenadas y, si quiere, una foto.</li>
+      <li>El reporte aparece en la bandeja del panel administrativo.</li>
+      <li>El equipo lo despacha y actualiza su estado.</li>
+      <li>El vecino puede consultar el historial y completar la alerta.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">06 · Beneficios y perfil</div>
+  <h2><span class="num">6</span>Recompensas y datos personales</h2>
+  <p>
+    Beneficios reúne comercios e iniciativas que premian el reciclaje. El perfil concentra los
+    datos de la cuenta, el rol, el estado, el último acceso y las opciones de privacidad.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/15-ciudadano-beneficios.png" alt="Beneficios" />
+      <figcaption><b>Beneficios.</b> Eco-puntos, buscador y catálogo por distrito; el canje se habilitará con la tarifa oficial.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/16-ciudadano-perfil.png" alt="Mi perfil" />
+      <figcaption><b>Mi perfil.</b> Nombre, correo, rol, estado, DNI, teléfono y ubicación registrada.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Acciones desde el perfil</h4>
+    <ul>
+      <li>Cambiar o volver a definir la ubicación del domicilio.</li>
+      <li>Reportar un punto crítico sin salir del perfil.</li>
+      <li>Consultar la política de privacidad.</li>
+      <li>Solicitar la eliminación de la cuenta.</li>
+      <li>Cerrar sesión de forma segura.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">07 · Avisos y servicios</div>
+  <h2><span class="num">7</span>Acompañamiento y vida del distrito</h2>
+  <p>
+    La guía inicial explica la app en 10 pasos y se puede repetir. Los avisos informan cambios
+    de horario o alertas del servicio, y el hub de Servicios ordena todos los accesos.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/17-ciudadano-guia.png" alt="Guía de bienvenida" />
+      <figcaption><b>Guía de bienvenida.</b> Recorrido de 10 pasos con ejemplos de cada sección; se muestra una sola vez.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/18-ciudadano-avisos.png" alt="Avisos de recolección" />
+      <figcaption><b>Avisos.</b> Mensajes del servicio con tipo, público, fecha y estado de lectura.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/19-ciudadano-servicios.png" alt="Servicios" />
+      <figcaption><b>Servicios.</b> Guía, tutoriales, mapa en vivo, cronograma, avisos y centro de ayuda.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/34-ciudadano-novedades.png" alt="Novedades" />
+      <figcaption><b>Novedades.</b> Noticias, campañas y avisos del distrito con filtros por categoría.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">07 · Avisos y servicios</div>
+  <h2>Obras, calificación y tutoriales</h2>
+
+  <div class="shots mobile three">
+    <figure>
+      <img src="capturas/36-ciudadano-obras.png" alt="Obras del distrito" />
+      <figcaption><b>Obras.</b> Avances y proyectos de la zona.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/37-ciudadano-calificar.png" alt="Calificación del servicio" />
+      <figcaption><b>Calificar.</b> Evaluación y comentarios del servicio.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/35-ciudadano-tutoriales.png" alt="Tutoriales" />
+      <figcaption><b>Tutoriales.</b> Guías de reciclaje y convivencia.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Contenido de apoyo</h4>
+    <p>
+      La app combina información operativa (rutas y avisos) con contenido educativo
+      (tutoriales y guía). Las novedades y las obras mantienen informado al vecino sobre lo
+      que ocurre en el distrito, y la calificación cierra el ciclo de retroalimentación.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">08 · Privacidad y cuenta</div>
+  <h2><span class="num">8</span>Control sobre los datos</h2>
+  <p>
+    La política de privacidad describe qué datos se usan y para qué. El vecino puede eliminar
+    datos concretos o toda su cuenta desde el perfil, o solicitarlo por correo sin iniciar
+    sesión.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/29-politica-privacidad.png" alt="Política de privacidad" />
+      <figcaption><b>Política de privacidad.</b> Responsable, base legal, datos tratados, derechos y contacto (Ley 29733).</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/30-eliminar-cuenta.png" alt="Eliminar cuenta o datos" />
+      <figcaption><b>Eliminar mi cuenta o mis datos.</b> Página pública con opciones para borrar datos concretos o la cuenta completa.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box warn">
+    <h4>Datos que se conservan</h4>
+    <p>
+      Los registros operativos del distrito se conservan sin asociarse al nombre del vecino,
+      salvo que la ley obligue a mantenerlos identificados. La solicitud de eliminación se
+      atiende en un plazo máximo de 15 días hábiles.
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">09 · Checklist</div>
+  <h2><span class="num">9</span>Buenas prácticas para el vecino</h2>
+
+  <div class="grid-2">
+    <div class="box ok">
+      <h4>Para sacar más provecho</h4>
+      <ul class="checklist">
+        <li>Completar el perfil y marcar el domicilio.</li>
+        <li>Revisar el cronograma de su zona cada semana.</li>
+        <li>Activar la ubicación solo al reportar o marcar la casa.</li>
+        <li>Vincular el DNI o la tarjeta ECO-SEG.</li>
+        <li>Separar los materiales y mantenerlos limpios y secos.</li>
+        <li>Revisar los avisos antes de sacar los residuos.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Si algo no funciona</h4>
+      <ul>
+        <li>Verificar la conexión a internet para el mapa y los reportes.</li>
+        <li>Actualizar la ubicación si el GPS no es exacto.</li>
+        <li>Usar «Centro de Ayuda» para consultas o reclamos.</li>
+        <li>Confirmar el correo si el registro lo solicita.</li>
+        <li>Revisar la política de privacidad antes de eliminar la cuenta.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box info" style="margin-top:6mm">
+    <h4>Estado del portal</h4>
+    <p>
+      Las diez secciones del portal ciudadano están implementadas y navegables. Las cifras de
+      saldo y los avisos que aparecen en las capturas son datos de demostración; al conectar una
+      cuenta real con Supabase, la app muestra la información del vecino.
+    </p>
+  </div>
+
+  <div class="footer-note">
+    <b>EcoPillco · Reporte del portal ciudadano.</b> Documento preparado el 04/12/2026 a partir de
+    la compilación web y las capturas de la app. No contiene datos personales reales.
+  </div>
+</section>
+
+</body>
+</html>

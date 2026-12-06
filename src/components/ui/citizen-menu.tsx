@@ -17,6 +17,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Inicio', icon: '🏠', href: '/' },
   { label: 'Novedades', icon: '📰', href: '/news' },
   { label: 'Avisos sobre el servicio de recolección', icon: '🔔', href: '/notifications' },
+  { label: 'Mi saldo ecológico', icon: '♻️', href: '/balance' as Href },
   { label: 'Beneficios', icon: '🎁', href: '/promotions' },
   { label: 'Alerta Ciudadana', icon: '🚨', href: '/alert-residuos' },
   { label: 'Mi domicilio', icon: '🏠', href: '/citizen-map' },

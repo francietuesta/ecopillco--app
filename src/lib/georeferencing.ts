@@ -1,4 +1,5 @@
 import { REAL_ROUTES } from './route-catalog.ts';
+import { ROUTE_PATHS } from './route-paths.ts';
 
 /** All routes and service points here are approximate TEST data, not official routes. */
 export type Coordinate = { latitude: number; longitude: number };
@@ -58,8 +59,8 @@ const DAY_LABELS: Record<string, string> = {
   vie: 'Viernes', sab: 'Sábado', dom: 'Domingo',
 };
 
-/** Trazados aproximados de las seis rutas numeradas (RUTA I–VI). */
-const ROUTE_GEOMETRY: Coordinate[][] = [
+/** Trazados aproximados de respaldo (solo si falta el recorrido real). */
+const ROUTE_FALLBACK_GEOMETRY: Coordinate[][] = [
   [point(-9.9561, -76.2489), point(-9.9581, -76.2480), point(-9.9603, -76.2471), point(-9.9624, -76.2462), point(-9.9644, -76.2453), point(-9.9661, -76.2446)],
   [point(-9.9618, -76.2502), point(-9.9613, -76.2484), point(-9.9608, -76.2466), point(-9.9602, -76.2448), point(-9.9596, -76.2430), point(-9.9590, -76.2412)],
   [point(-9.9582, -76.2430), point(-9.9600, -76.2422), point(-9.9618, -76.2414), point(-9.9637, -76.2406), point(-9.9656, -76.2398)],
@@ -67,6 +68,16 @@ const ROUTE_GEOMETRY: Coordinate[][] = [
   [point(-9.9626, -76.2502), point(-9.9621, -76.2484), point(-9.9616, -76.2466), point(-9.9610, -76.2448), point(-9.9604, -76.2430), point(-9.9598, -76.2412)],
   [point(-9.9574, -76.2430), point(-9.9592, -76.2422), point(-9.9610, -76.2414), point(-9.9629, -76.2406), point(-9.9648, -76.2398)],
 ];
+
+/** Trazados generados desde OpenStreetMap (ver scripts/generate-route-paths.mjs). */
+const ROUTE_GEOMETRY: Coordinate[][] = REAL_ROUTES.map((route, index) => {
+  const generated = ROUTE_PATHS[route.id];
+  if (generated?.points?.length > 1) {
+    return generated.points.map(([latitude, longitude]) => point(latitude, longitude));
+  }
+  // Respaldo: aproximación anterior si faltara el trazado generado.
+  return ROUTE_FALLBACK_GEOMETRY[index] ?? ROUTE_FALLBACK_GEOMETRY[0];
+});
 
 function geofenceAround(points: Coordinate[]): Coordinate[] {
   const padding = 0.0015;
@@ -178,13 +189,21 @@ export function assignedDemoRoute(userId: string): DemoRoute {
 }
 
 /**
+ * Un trazo guardado con muy pocos puntos corresponde al tramo recto de las
+ * versiones anteriores; en ese caso conviene conservar el recorrido real.
+ */
+export function isDetailedRoute(points: Coordinate[]): boolean {
+  return points.length >= 8;
+}
+
+/**
  * Sustituye el trazado de una ruta de referencia por el que el administrador
  * dibujó en el panel. La simulación y los mapas leen `DEMO_ROUTES`, así que el
  * cambio se refleja en cuanto la pantalla se vuelve a renderizar.
  */
 export function applyRouteGeometry(routeId: string, points: Coordinate[]): boolean {
   const route = DEMO_ROUTES.find((item) => item.id === routeId);
-  if (!route || points.length < 2) return false;
+  if (!route || !isDetailedRoute(points)) return false;
   route.points = points.map((point) => ({ latitude: point.latitude, longitude: point.longitude }));
   route.referenceStop = route.points[Math.floor(route.points.length / 2)];
   const padding = 0.0015;

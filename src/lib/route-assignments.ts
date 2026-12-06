@@ -270,6 +270,10 @@ export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
   // que al crear una cuadrilla nueva.
   const helpers = cleanHelpers(assignment.helpers || []);
   while (helpers.length < 3) helpers.push('');
+  // Si la asignación conserva el tramo recto antiguo, el editor abre con el
+  // recorrido real de la ruta para que el administrador pueda ajustarlo.
+  const canonical = DEMO_ROUTES.find((route) => route.id === assignment.routeId);
+  const geometry = assignment.geometry.length >= 8 ? assignment.geometry : canonical?.points ?? assignment.geometry;
   return {
     id: assignment.id,
     routeId: assignment.routeId,
@@ -288,7 +292,7 @@ export function draftFrom(assignment: RouteAssignment): AssignmentDraft {
     helpers,
     notes: assignment.notes,
     active: assignment.active,
-    geometry: assignment.geometry.map((point) => ({ ...point })),
+    geometry: geometry.map((point) => ({ ...point })),
     routeSummary: assignment.routeSummary,
     distanceMeters: assignment.distanceMeters,
   };
@@ -544,11 +548,15 @@ export function knownDrivers(list: RouteAssignment[]): string[] {
 }
 
 /**
- * Ruta visual del trazo guardado. Devuelve `null` si la asignación aún no tiene
- * geometría, para que las pantallas puedan seguir usando la ruta de referencia.
+ * Ruta visual del trazo guardado. Si la asignación aún no tiene geometría o
+ * conserva el tramo recto de versiones anteriores (muy pocos puntos), se usa el
+ * recorrido real de la ruta del catálogo para que el mapa nunca muestre una
+ * línea recta.
  */
 export function assignmentRoute(assignment: RouteAssignment): DemoRoute | null {
-  const points = assignment.geometry;
+  const canonical = DEMO_ROUTES.find((route) => route.id === assignment.routeId);
+  const stored = assignment.geometry;
+  const points = stored.length >= 8 ? stored : canonical?.points ?? stored;
   if (points.length < 2) return null;
   const meta = routeMeta(assignment.routeId);
   return {

@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoPillco · Reporte de avances 2026</title>
+<style>
+  :root {
+    --navy: #0b1f3a;
+    --blue: #0f62d6;
+    --blue-dark: #0a4aa8;
+    --green: #16a34a;
+    --ink: #172033;
+    --muted: #5b6b82;
+    --line: #e3e9f2;
+    --soft: #f4f7fb;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    font-size: 10.6pt;
+    line-height: 1.55;
+    background: #fff;
+  }
+  a { color: var(--blue); text-decoration: none; }
+
+  /* ---------- Portada ---------- */
+  .cover {
+    position: relative;
+    min-height: 257mm;
+    padding: 24mm 18mm 16mm;
+    color: #fff;
+    background:
+      radial-gradient(circle at 88% 8%, rgba(56, 189, 248, .38), transparent 34%),
+      radial-gradient(circle at 8% 92%, rgba(34, 197, 94, .28), transparent 38%),
+      linear-gradient(150deg, #071a33 0%, #0c2d5c 52%, #0f62d6 100%);
+    overflow: hidden;
+    page-break-after: always;
+  }
+  .cover::after {
+    content: "";
+    position: absolute;
+    right: -55mm;
+    top: 95mm;
+    width: 170mm;
+    height: 170mm;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 50%;
+    box-shadow: 0 0 0 18mm rgba(255,255,255,.035), 0 0 0 38mm rgba(255,255,255,.02);
+  }
+  .cover-top { display: flex; align-items: center; gap: 5mm; position: relative; z-index: 2; }
+  .cover-logo {
+    width: 21mm; height: 21mm; border-radius: 5mm;
+    background: #fff; padding: 2.5mm;
+    box-shadow: 0 6px 20px rgba(0,0,0,.22);
+  }
+  .cover-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .cover-brand { font-size: 22pt; font-weight: 800; letter-spacing: -.4pt; line-height: 1; }
+  .cover-brand span { color: #7dd3fc; }
+  .cover-brand small { display: block; font-size: 8.5pt; font-weight: 600; letter-spacing: 2.2pt; color: rgba(255,255,255,.72); margin-top: 2mm; }
+  .cover-badge {
+    display: inline-flex; align-items: center; gap: 2mm;
+    margin-top: 34mm; padding: 2mm 4mm;
+    border: 1px solid rgba(255,255,255,.28);
+    border-radius: 999px;
+    font-size: 8pt; font-weight: 700; letter-spacing: 2pt;
+    color: #bae6fd; background: rgba(255,255,255,.07);
+  }
+  .cover h1 {
+    position: relative; z-index: 2;
+    font-size: 43pt; line-height: 1.02; letter-spacing: -1.4pt;
+    margin: 7mm 0 5mm; font-weight: 800;
+  }
+  .cover h1 em { font-style: normal; color: #86efac; }
+  .cover-sub {
+    position: relative; z-index: 2;
+    max-width: 132mm; font-size: 13pt; line-height: 1.42;
+    color: rgba(255,255,255,.86);
+  }
+  .cover-period {
+    position: relative; z-index: 2;
+    margin-top: 10mm; font-size: 10pt; font-weight: 600;
+    color: #c7e4ff;
+  }
+  .cover-stats {
+    position: relative; z-index: 2;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 3mm; margin-top: 17mm;
+  }
+  .cover-stat {
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 3.5mm; padding: 4mm;
+    background: rgba(255,255,255,.07);
+  }
+  .cover-stat b { display: block; font-size: 22pt; line-height: 1; letter-spacing: -1pt; }
+  .cover-stat span { display: block; margin-top: 1.5mm; font-size: 7.6pt; color: rgba(255,255,255,.7); text-transform: uppercase; letter-spacing: .8pt; }
+  .cover-foot {
+    position: absolute; left: 18mm; right: 18mm; bottom: 13mm;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    font-size: 8pt; color: rgba(255,255,255,.58);
+    border-top: 1px solid rgba(255,255,255,.14); padding-top: 4mm;
+    z-index: 2;
+  }
+  .cover-foot strong { color: #fff; font-weight: 700; }
+
+  /* ---------- Estructura ---------- */
+  .page { padding: 0; }
+  .section { page-break-before: always; }
+  .section.flow { page-break-before: auto; margin-top: 7mm; }
+  .no-break { page-break-inside: avoid; }
+  h2 {
+    font-size: 19pt; line-height: 1.14; letter-spacing: -.4pt;
+    margin: 0 0 3mm; color: var(--navy);
+  }
+  h2 .num {
+    display: inline-grid; place-items: center;
+    width: 9mm; height: 9mm; margin-right: 3mm;
+    border-radius: 2.5mm; background: var(--blue); color: #fff;
+    font-size: 11pt; vertical-align: 2mm;
+  }
+  h3 { font-size: 12.4pt; margin: 7mm 0 2mm; color: var(--navy); letter-spacing: -.1pt; }
+  h4 { font-size: 10.6pt; margin: 5mm 0 1.5mm; color: var(--navy); }
+  p { margin: 0 0 2.6mm; }
+  .lead { font-size: 11.4pt; color: #334155; }
+  .kicker {
+    font-size: 7.6pt; font-weight: 800; letter-spacing: 1.8pt;
+    color: var(--blue); text-transform: uppercase; margin-bottom: 2mm;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 9pt; }
+  .tiny { font-size: 8pt; }
+
+  .box {
+    background: var(--soft); border: 1px solid var(--line);
+    border-radius: 3mm; padding: 4mm 4.5mm; margin: 3mm 0;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .box.info { background: #eff6ff; border-color: #bfdbfe; }
+  .box.warn { background: #fff7ed; border-color: #fed7aa; }
+  .box.ok { background: #f0fdf4; border-color: #bbf7d0; }
+  .box h4 { margin-top: 0; }
+  .box p:last-child { margin-bottom: 0; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .kpi {
+    border: 1px solid var(--line); border-radius: 3mm; padding: 3.5mm 4mm;
+    background: #fff;
+  }
+  .kpi b { display: block; font-size: 17pt; line-height: 1.1; color: var(--blue-dark); letter-spacing: -.5pt; }
+  .kpi span { display: block; font-size: 8.2pt; color: var(--muted); margin-top: .8mm; }
+
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.8pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.9mm 2.4mm; border-bottom: 1px solid var(--line); }
+  th { background: #f1f5f9; color: #334155; font-size: 7.8pt; text-transform: uppercase; letter-spacing: .6pt; }
+  tr { page-break-inside: avoid; }
+  td strong { color: var(--navy); }
+
+  ul, ol { margin: 1mm 0 3mm 4.5mm; padding: 0; }
+  li { margin: 0 0 1.3mm; }
+  .checklist { list-style: none; margin-left: 0; }
+  .checklist li { position: relative; padding-left: 6mm; }
+  .checklist li::before {
+    content: "✓"; position: absolute; left: 0; top: -.1mm;
+    color: var(--green); font-weight: 800;
+  }
+  .tag {
+    display: inline-block; padding: .3mm 2mm; border-radius: 999px;
+    font-size: 7.6pt; font-weight: 700; letter-spacing: .3pt;
+    background: #e0ecff; color: #1d4ed8;
+  }
+  .tag.green { background: #dcfce7; color: #15803d; }
+  .tag.amber { background: #fef3c7; color: #b45309; }
+  .tag.gray { background: #e2e8f0; color: #475569; }
+
+  /* ---------- Capturas ---------- */
+  .shots { display: grid; gap: 4mm; margin: 3mm 0 5mm; }
+  .shots.two { grid-template-columns: 1fr 1fr; align-items: start; }
+  .shots.three { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  .shots.mobile.two figure { max-width: 73mm; margin: 0 auto; }
+  .shots.mobile.three figure { max-width: 55mm; margin: 0 auto; }
+  .shots.compact figure { max-width: 62mm; margin: 0 auto; }
+  figure { margin: 0; page-break-inside: avoid; }
+  figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid #d7e0ec; border-radius: 2.5mm;
+    box-shadow: 0 2mm 6mm rgba(15, 40, 80, .10);
+    background: #fff;
+  }
+  figcaption {
+    margin-top: 1.6mm; font-size: 8pt; line-height: 1.35; color: var(--muted);
+  }
+  figcaption b { color: #334155; font-weight: 700; }
+  .desktop-shot img { border-radius: 2mm; }
+
+  .divider { height: 1px; background: var(--line); margin: 6mm 0; }
+  .note { font-size: 8.2pt; color: var(--muted); }
+  .footer-note { margin-top: 8mm; padding-top: 3mm; border-top: 1px solid var(--line); font-size: 8pt; color: var(--muted); }
+
+  .toc { margin: 5mm 0 0; }
+  .toc-row { display: flex; align-items: baseline; gap: 2mm; padding: 1.4mm 0; border-bottom: 1px dotted #d8e0eb; }
+  .toc-row .n { width: 9mm; color: var(--blue); font-weight: 800; font-size: 9pt; }
+  .toc-row .t { flex: 1; font-weight: 600; color: #24324a; }
+  .toc-row .d { color: var(--muted); font-size: 8.2pt; }
+
+  .migration-list { columns: 2; column-gap: 8mm; font-size: 7.5pt; color: #475569; line-height: 1.5; }
+  .migration-list div { break-inside: avoid; }
+  .pill-list { display: flex; flex-wrap: wrap; gap: 1.5mm; }
+  .pill-list span { border: 1px solid var(--line); background: #f8fafc; border-radius: 999px; padding: .5mm 2.2mm; font-size: 8pt; color: #334155; }
+  @media print {
+    @page { size: A4; margin: 12mm 13mm 14mm; }
+    .cover { min-height: 269mm; }
+    .section { break-before: page; }
+    figure img { box-shadow: none; }
+    .shots { break-inside: avoid; }
+    .shots.two { display: flex; justify-content: center; }
+    .shots.two figure { flex: 1 1 0; max-width: 68mm; }
+    .shots.compact.two figure { max-width: 59mm; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= PORTADA ================= -->
+<section class="cover">
+  <div class="cover-top">
+    <div class="cover-logo"><img src="../../assets/images/icon.png" alt="EcoPillco" /></div>
+    <div class="cover-brand">Eco<span>Pillco</span><small>PILLCO MARCA · HUÁNUCO · PERÚ</small></div>
+  </div>
+
+  <div class="cover-badge">● REPORTE DE AVANCES</div>
+  <h1>Todo lo construido,<br />en <em>un solo lugar</em>.</h1>
+  <div class="cover-sub">
+    Estado del desarrollo de la plataforma ciudadana, operativa y administrativa para la
+    gestión y el seguimiento del servicio de residuos del distrito de Pillcomarca.
+  </div>
+  <div class="cover-period">Periodo de trabajo: 13 de noviembre – 3 de diciembre de 2026 · Corte al 4 de diciembre de 2026</div>
+
+  <div class="cover-stats">
+    <div class="cover-stat"><b>105</b><span>commits</span></div>
+    <div class="cover-stat"><b>26</b><span>pantallas</span></div>
+    <div class="cover-stat"><b>46</b><span>migraciones SQL</span></div>
+    <div class="cover-stat"><b>10</b><span>módulos del panel</span></div>
+  </div>
+
+  <div class="cover-foot">
+    <div><strong>EcoPillco</strong> · Aplicación independiente<br />Versión 1.0.1 · Android versionCode 3</div>
+    <div>Documento preparado el 04/12/2026<br />Repositorio: Noelespinoza/ecopillco-app</div>
+  </div>
+</section>
+
+<!-- ================= ÍNDICE ================= -->
+<section class="section">
+  <div class="kicker">Contenido</div>
+  <h2>Índice del reporte</h2>
+  <p class="lead">Este documento reconstruye el trabajo realizado a partir del historial de Git, el código fuente, la base de datos versionada y la compilación web de la aplicación.</p>
+
+  <div class="toc">
+    <div class="toc-row"><span class="n">01</span><span class="t">Resumen ejecutivo</span><span class="d">Qué se construyó y para quién</span></div>
+    <div class="toc-row"><span class="n">02</span><span class="t">Ficha técnica del proyecto</span><span class="d">Stack, versiones y estructura</span></div>
+    <div class="toc-row"><span class="n">03</span><span class="t">Línea de tiempo del desarrollo</span><span class="d">Del 13/11 al 03/12/2026</span></div>
+    <div class="toc-row"><span class="n">04</span><span class="t">Acceso, cuentas y seguridad</span><span class="d">Roles, 2FA y registro</span></div>
+    <div class="toc-row"><span class="n">05</span><span class="t">Portal ciudadano</span><span class="d">Mapa, cronograma, reportes y saldo</span></div>
+    <div class="toc-row"><span class="n">06</span><span class="t">App del conductor y cuadrilla</span><span class="d">Ruta, pesajes y tipificación</span></div>
+    <div class="toc-row"><span class="n">07</span><span class="t">Panel administrativo municipal</span><span class="d">Los 10 módulos de gestión</span></div>
+    <div class="toc-row"><span class="n">08</span><span class="t">Módulos transversales</span><span class="d">Mapas, segregación, avisos y Excel</span></div>
+    <div class="toc-row"><span class="n">09</span><span class="t">Base de datos y arquitectura</span><span class="d">Tablas, RLS y migraciones</span></div>
+    <div class="toc-row"><span class="n">10</span><span class="t">Verificación técnica</span><span class="d">Typecheck, lint, tests y build</span></div>
+    <div class="toc-row"><span class="n">11</span><span class="t">Estado actual y pendientes</span><span class="d">Ruta crítica para publicar</span></div>
+    <div class="toc-row"><span class="n">12</span><span class="t">Anexos</span><span class="d">Rutas, migraciones e índice de capturas</span></div>
+  </div>
+
+  <div class="box info" style="margin-top:9mm">
+    <h4>Nota metodológica sobre las capturas</h4>
+    <p>
+      Las 39 capturas se obtuvieron el 4 de diciembre de 2026 desde la compilación web local
+      (<code>dist/</code>) servida en <code>localhost:3000</code>, con viewport móvil de
+      390 × 844 px y escritorio de 1440 × 900 px. El panel administrativo se abrió en su
+      <b>«Sesión demo»</b> local; las pantallas ciudadanas y del conductor usan los datos de
+      ejemplo que la propia aplicación incluye. No se usaron datos reales de vecinos ni de
+      producción. En la pantalla de acceso de escritorio se difuminó intencionalmente la
+      credencial de demostración.
+    </p>
+  </div>
+
+  <div class="footer-note">
+    Las cifras de commits y archivos corresponden al repositorio local en la fecha de corte.
+    Las capturas son evidencia visual del estado de la interfaz, no certifican por sí solas
+    que las migraciones estén aplicadas en el servidor de producción.
+  </div>
+</section>
+
+<!-- ================= 1. RESUMEN ================= -->
+<section class="section">
+  <div class="kicker">01 · Resumen ejecutivo</div>
+  <h2><span class="num">1</span>Qué se construyó</h2>
+
+  <p class="lead">
+    EcoPillco es una plataforma multiplataforma (Android, iOS y web) que conecta a los vecinos
+    de Pillcomarca con el servicio de recolección de residuos: muestra dónde está el camión,
+    el cronograma de cada zona, permite reportar puntos críticos y acumular eco-puntos por
+    segregar en casa. Al mismo tiempo, entrega al conductor y a la municipalidad herramientas
+    para planificar rutas, registrar pesajes, validar entregas con DNI/QR y gestionar campañas,
+    avisos y reportes.
+  </p>
+
+  <p>
+    El trabajo se organizó en módulos funcionales que hoy conviven en una sola aplicación:
+    un <b>portal ciudadano</b> móvil, una <b>app operativa</b> para conductores y cuadrillas, y
+    un <b>panel administrativo de escritorio</b> con diez secciones. La aplicación usa
+    <b>Expo SDK 58 / React Native 0.88</b>, <b>Expo Router</b> y <b>Supabase</b> para autenticación,
+    base de datos y almacenamiento; los mapas se dibujan con <b>Leaflet 1.9.4</b> sobre teselas de
+    Google (Map Tiles API) con respaldo en OpenStreetMap.
+  </p>
+
+  <div class="grid-2" style="margin-top:5mm">
+    <div class="box ok">
+      <h4>Lo que ya funciona en la app</h4>
+      <ul class="checklist">
+        <li>Inicio de sesión y registro con roles validados.</li>
+        <li>Mapa del camión en vivo y cronograma por zona.</li>
+        <li>Reportes ciudadanos con foto y coordenadas.</li>
+        <li>Saldo ecológico por DNI o código ECO-SEG.</li>
+        <li>Ruta, GPS, pesajes y tipificación del conductor.</li>
+        <li>Validación de vecinos contra un padrón de 601 DNIs.</li>
+        <li>Diez módulos de administración y exportación a Excel.</li>
+      </ul>
+    </div>
+    <div class="box warn">
+      <h4>Lo que falta para producción</h4>
+      <ul class="checklist" style="list-style:none">
+        <li style="padding-left:6mm">Aplicar las 46 migraciones en Supabase y cargar datos reales.</li>
+        <li style="padding-left:6mm">Crear las cuentas administrativas y configurar el SMTP del 2FA.</li>
+        <li style="padding-left:6mm">Generar un APK/AAB instalable con EAS (el archivo actual es un marcador).</li>
+        <li style="padding-left:6mm">Corregir el test de georreferenciación y una advertencia de lint.</li>
+        <li style="padding-left:6mm">Cerrar la apelación de Google Play y publicar la ficha definitiva.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Indicadores del corte</h3>
+  <div class="grid-3">
+    <div class="kpi"><b>135</b><span>archivos TypeScript / TSX</span></div>
+    <div class="kpi"><b>25.700</b><span>líneas de código en <code>src/</code></span></div>
+    <div class="kpi"><b>52</b><span>componentes reutilizables</span></div>
+    <div class="kpi"><b>18</b><span>tablas creadas o ampliadas</span></div>
+    <div class="kpi"><b>14</b><span>secciones exportables a Excel</span></div>
+    <div class="kpi"><b>39</b><span>capturas en este reporte</span></div>
+  </div>
+
+  <p class="tiny muted" style="margin-top:3mm">
+    105 commits entre el 13/11 y el 3/12 · repositorio limpio en <code>435446b</code> · build web del 3/12.
+  </p>
+</section>
+<!-- ================= 2. FICHA ================= -->
+<section class="section">
+  <div class="kicker">02 · Ficha técnica</div>
+  <h2><span class="num">2</span>El proyecto en detalle</h2>
+
+  <table>
+    <tr><th style="width:34%">Elemento</th><th>Implementación</th></tr>
+    <tr><td><strong>Aplicación</strong></td><td>EcoPillco · <code>com.ecopillco.app</code> · versión 1.0.1 · Android versionCode 3</td></tr>
+    <tr><td><strong>Framework</strong></td><td>Expo SDK 58 · React Native 0.88.1 · React 19.3.0 · TypeScript 6.0.3</td></tr>
+    <tr><td><strong>Navegación</strong></td><td>Expo Router 58 con rutas tipadas y <code>Stack.Protected</code> por rol</td></tr>
+    <tr><td><strong>Backend</strong></td><td>Supabase self-hosted (<code>supabase.ecopillco.com</code>): Auth, Postgres, Storage y RLS</td></tr>
+    <tr><td><strong>Mapas</strong></td><td>Leaflet 1.9.4 en iframe web / WebView nativo · Google Map Tiles API con respaldo OpenStreetMap</td></tr>
+    <tr><td><strong>Funciones nativas</strong></td><td>Cámara y QR (<code>expo-camera</code>), ubicación, imágenes, notificaciones push, audio, updates</td></tr>
+    <tr><td><strong>Reportes</strong></td><td>Exportación Excel con <code>xlsx</code> · 14 secciones y hojas de resumen</td></tr>
+    <tr><td><strong>Web</strong></td><td>Exportación estática de Expo · servidor Express (<code>server.js</code>) · Nixpacks/Dokploy · Vercel configurado</td></tr>
+    <tr><td><strong>Móvil</strong></td><td>EAS Build y Submit (perfiles development, preview y production) · APK de referencia en <code>public/</code></td></tr>
+    <tr><td><strong>Base de datos</strong></td><td>46 migraciones SQL versionadas · 18 tablas · funciones y políticas RLS</td></tr>
+    <tr><td><strong>Calidad</strong></td><td>ESLint (Expo) · TypeScript estricto · prueba de georreferenciación con Node Test</td></tr>
+    <tr><td><strong>Diseño</strong></td><td>Fondo <code>#F4F6F8</code>, superficies blancas y acento azul/esmeralda; contenedor web de 480 px, navegación inferior ciudadana y menú lateral del panel; formularios desplazables y etiquetas de accesibilidad</td></tr>
+  </table>
+
+  <h3>Estructura del repositorio</h3>
+  <table>
+    <tr><th style="width:30%">Carpeta / archivo</th><th>Contenido</th></tr>
+    <tr><td><code>src/app/</code></td><td>26 pantallas de Expo Router (ciudadano, conductor, administración y públicas).</td></tr>
+    <tr><td><code>src/components/</code></td><td>52 componentes; incluye <code>ui/</code> con el sistema visual compartido.</td></tr>
+    <tr><td><code>src/lib/</code></td><td>Lógica de sesión, georreferenciación, Supabase, rutas, segregación, reportes y exportaciones.</td></tr>
+    <tr><td><code>src/constants/</code></td><td>Tema visual, ubigeo INEI, padrón 2026 y fuentes oficiales.</td></tr>
+    <tr><td><code>supabase/migrations/</code></td><td>46 migraciones incrementales y scripts de aplicación masiva.</td></tr>
+    <tr><td><code>docs/</code></td><td>Guías de geocercas, notificaciones y Play Store; plantillas de autorización.</td></tr>
+    <tr><td><code>tests/</code></td><td>Prueba de rutas, geocercas y simulación de flota.</td></tr>
+    <tr><td><code>assets/</code>, <code>public/</code></td><td>Iconos, splash, sonido de aviso, Leaflet local y recursos web.</td></tr>
+  </table>
+</section>
+
+<!-- ================= 3. TIMELINE ================= -->
+<section class="section">
+  <div class="kicker">03 · Línea de tiempo</div>
+  <h2><span class="num">3</span>Cómo evolucionó el proyecto</h2>
+  <p class="lead">El desarrollo avanzó por bloques: primero la base técnica y el módulo ciudadano; después los módulos operativos; finalmente segregación, administración y publicación.</p>
+
+  <table>
+    <tr><th style="width:16%">Fechas</th><th style="width:20%">Hito</th><th>Trabajo realizado</th></tr>
+    <tr>
+      <td><strong>13 – 16 nov</strong></td>
+      <td>Base y primera app</td>
+      <td>Proyecto Expo, conexión a Supabase, módulo ciudadano inicial con mapa, despliegue web, EAS Update, APK y configuración de Nixpacks/Dokploy.</td>
+    </tr>
+    <tr>
+      <td><strong>17 – 19 nov</strong></td>
+      <td>Módulos 1 y 2</td>
+      <td>Georreferenciación de rutas y geocercas, registros de campo, tipificación de residuos, panel administrativo estable, datos de demostración y centro de ayuda.</td>
+    </tr>
+    <tr>
+      <td><strong>20 – 23 nov</strong></td>
+      <td>Cuentas y experiencia móvil</td>
+      <td>Login móvil por rol, verificación en dos pasos por correo, menú desplegable con perfil, «Mi casa» en el mapa, identificadores de Play/App Store, menú del conductor y política de privacidad.</td>
+    </tr>
+    <tr>
+      <td><strong>24 – 26 nov</strong></td>
+      <td>Operación y trazado</td>
+      <td>Campañas y pop-ups, notificaciones, solicitudes de ayuda, QR de segregación, saldo ecológico, rutas reales RUTA I–VI, trazado interactivo de recorridos, equipo operativo, reporte ciudadano completo y mapa del ciudadano al inicio.</td>
+    </tr>
+    <tr>
+      <td><strong>27 – 30 nov</strong></td>
+      <td>Marca y cumplimiento</td>
+      <td>Marca independiente, enlaces a fuentes oficiales, política de privacidad actualizada, perfil del ciudadano con eliminación de cuenta, datos personales en el alta y despacho para supervisores.</td>
+    </tr>
+    <tr>
+      <td><strong>1 – 3 dic</strong></td>
+      <td>Cierre funcional</td>
+      <td>Ajustes de ficha y privacidad, fusión de reportes y ayuda, padrón 2026 de 601 DNIs, manifiesto de 22 materiales, ubicación de viviendas en el mapa, novedades del conductor y refinamiento de la interfaz.</td>
+    </tr>
+  </table>
+
+  <h3>Ritmo de trabajo</h3>
+  <div class="grid-3">
+    <div class="kpi"><b>43</b><span>commits entre el 16 y el 19 de noviembre</span></div>
+    <div class="kpi"><b>16</b><span>commits el 26 de noviembre</span></div>
+    <div class="kpi"><b>17</b><span>commits el 16 de noviembre</span></div>
+  </div>
+
+  <div class="box" style="margin-top:4mm">
+    <h4>Cómo leer el historial</h4>
+    <p>
+      Además de los hitos anteriores, el repositorio conserva correcciones puntuales de
+      arranque (splash), compatibilidad web de mapas y almacenamiento, anchos del panel,
+      rutas estáticas del servidor y errores de lint. Los mensajes «Actualización del app»
+      agrupan ajustes de interfaz y despliegue que se verifican en las capturas de este reporte.
+    </p>
+  </div>
+</section>
+
+<!-- ================= 4. ACCESO ================= -->
+<section class="section">
+  <div class="kicker">04 · Acceso y seguridad</div>
+  <h2><span class="num">4</span>Una entrada distinta para cada rol</h2>
+
+  <p>
+    El acceso se apoya en <b>Supabase Auth</b>. El registro público solo crea cuentas de
+    <b>ciudadano</b>; las cuentas de conductor, cuadrilla, supervisor y administrativo se crean
+    desde el panel o por un operador de confianza. Los roles internos y los conductores
+    confirman el ingreso con un <b>código de 6 dígitos enviado al correo</b>. El panel de
+    escritorio solo admite cuentas administrativas o supervisoras.
+  </p>
+
+  <div class="grid-2">
+    <div class="box">
+      <h4>Reglas implementadas</h4>
+      <ul>
+        <li>Correo y contraseña con mensajes de error claros (correo no confirmado, cuenta suspendida, límite de intentos).</li>
+        <li>Verificación en dos pasos por correo para conductores, cuadrillas y administradores.</li>
+        <li>Roles normalizados: <code>ciudadano</code>, <code>conductor</code>, <code>cuadrilla</code>, <code>supervisor</code>, <code>administrativo</code>.</li>
+        <li>Permisos por sección para supervisores; el administrador conserva acceso total.</li>
+        <li>Recuperación automática del perfil y creación de respaldo si falta la fila en <code>usuarios</code>.</li>
+        <li>Protecciones de navegación por rol y RLS en la base de datos.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Registro ciudadano</h4>
+      <p>
+        Pide nombre completo, DNI de 8 dígitos, fecha de nacimiento, celular de 9 dígitos y
+        departamento, provincia y distrito. Las listas usan el ubigeo INEI incluido en la app.
+        Los datos viajan como metadatos de <code>auth.signUp</code> y el trigger de alta los
+        guarda en <code>usuarios</code>.
+      </p>
+      <p class="small muted">
+        El registro muestra instrucciones si Supabase exige confirmar el correo y evita crear
+        cuentas internas desde el formulario público.
+      </p>
+    </div>
+  </div>
+
+  <div class="box">
+    <h4>Roles y alcance</h4>
+    <ul>
+      <li><b>Ciudadano:</b> consulta rutas, reporta, acumula eco-puntos y gestiona su perfil.</li>
+      <li><b>Conductor / cuadrilla:</b> recibe una ruta, registra pesajes y tipifica residuos.</li>
+      <li><b>Supervisor:</b> monitorea, programa, despacha reportes y supervisa equipo, sin campañas.</li>
+      <li><b>Administrativo:</b> acceso completo a los diez módulos y a la gestión de cuentas.</li>
+    </ul>
+  </div>
+
+  <div class="shots two desktop-shot">
+    <figure>
+      <img src="capturas/26-login-escritorio.png" alt="Acceso administrador en escritorio" />
+      <figcaption><b>Acceso de escritorio.</b> Único punto de entrada al panel municipal. La credencial de demostración aparece difuminada por privacidad.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/27-login-movil.png" alt="Acceso móvil por rol" />
+      <figcaption><b>Acceso móvil.</b> El vecino elige entrar como ciudadano o como conductor; cada tarjeta valida el rol real de la cuenta.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Cómo se protege el acceso</h4>
+    <ul>
+      <li>La contraseña se valida en Supabase Auth; el rol se lee de <code>usuarios</code> y se normaliza antes de abrir una pantalla.</li>
+      <li>Si el rol no coincide con la tarjeta elegida, la sesión se cierra y se explica el motivo.</li>
+      <li>El código de 6 dígitos vence y tiene límite de intentos; un código incorrecto no abre la sesión.</li>
+      <li>El panel de escritorio rechaza cuentas que no sean administrativas o supervisoras.</li>
+    </ul>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/28-registro-ciudadano.png" alt="Registro ciudadano, datos personales" />
+      <figcaption><b>Crear cuenta.</b> Datos personales, DNI y fecha de nacimiento con validación.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/28b-registro-ubicacion.png" alt="Registro ciudadano, ubicación" />
+      <figcaption><b>Ubicación de residencia.</b> Departamentos, provincias y distritos dependientes del ubigeo INEI.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Validaciones del registro</h4>
+    <ul>
+      <li>DNI de 8 dígitos y celular de 9 dígitos; la fecha se valida antes de enviar.</li>
+      <li>Las listas de departamento, provincia y distrito se encadenan con el ubigeo INEI.</li>
+      <li>El alta pública solo puede crear cuentas de ciudadano; los roles internos se asignan desde el panel.</li>
+      <li>Si Supabase exige confirmar el correo, la app muestra las instrucciones y evita dejar la sesión a medias.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 5. CIUDADANO ================= -->
+<section class="section">
+  <div class="kicker">05 · Portal ciudadano</div>
+  <h2><span class="num">5</span>El vecino tiene todo a la vista</h2>
+
+  <p>
+    El inicio ciudadano reúne el estado del servicio, el mapa del camión y los accesos
+    principales. La aplicación permite alternar entre <b>segregación</b> y <b>camión recolector</b>,
+    elegir una de las seis rutas y consultar la llegada estimada. Si el vecino marca su casa,
+    la app calcula la distancia y el tiempo hasta ese punto.
+  </p>
+
+  <div class="grid-2">
+    <div class="box">
+      <h4>Qué puede hacer el ciudadano</h4>
+      <ul>
+        <li>Ver el camión en el mapa y su hora estimada de llegada.</li>
+        <li>Consultar el cronograma por zona, día y tipo de servicio.</li>
+        <li>Guardar su domicilio con GPS o marcándolo en el mapa.</li>
+        <li>Reportar puntos críticos y completar alertas existentes.</li>
+        <li>Vincular su DNI o tarjeta ECO-SEG y ver kilos y eco-puntos.</li>
+        <li>Revisar avisos, campañas, beneficios, tutoriales y su perfil.</li>
+        <li>Solicitar la eliminación de su cuenta o de datos concretos.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Datos y transparencia</h4>
+      <p>
+        Cuando la cuenta no está vinculada al padrón, el saldo se muestra como <b>ejemplo</b> y
+        la app lo indica. Las rutas, camiones y horarios identificados como simulación se
+        etiquetan como tales; los reportes sí se guardan en Supabase cuando hay conexión.
+      </p>
+      <p class="small muted">
+        El saldo se calcula a partir de las entregas de segregación registradas por el camión.
+        Los descuentos de Beneficios siguen siendo un catálogo de referencia, sin canje automático.
+      </p>
+    </div>
+  </div>
+
+  <div class="box">
+    <h4>Dos servicios, una sola pantalla</h4>
+    <p>
+      El selector superior alterna entre <b>segregación</b> (recolección diferenciada) y
+      <b>camión recolector</b> (servicio general). Al cambiar, se actualizan la ruta, el camión,
+      el horario y la llegada estimada. El resumen del camión puede contraerse para dejar el mapa
+      a la vista, y el botón inferior abre el mapa en pantalla completa.
+    </p>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/11-ciudadano-inicio.png" alt="Inicio del ciudadano" />
+      <figcaption><b>Inicio.</b> Saludo, eco-puntos, estado de la ruta, mapa con camión, puntos críticos y de acopio.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/31-campana-institucional.png" alt="Campaña institucional" />
+      <figcaption><b>Campañas y pop-ups.</b> Mensajes institucionales con vigencia, frecuencia y público objetivo.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Qué muestra el inicio</h4>
+    <ul>
+      <li>El estado del servicio: ruta, hora, en línea y minutos estimados.</li>
+      <li>El mapa con el camión, los puntos críticos, las casas de segregación y los puntos de acopio.</li>
+      <li>El saldo ecológico y, si corresponde, el aviso de cuenta no vinculada.</li>
+      <li>Los accesos rápidos a cronograma, avisos, ayuda, reportes, obras y calificación.</li>
+      <li>La campaña o el aviso vigente, con opción de cerrar y volver al inicio.</li>
+    </ul>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/11c-ciudadano-inicio-saldo.png" alt="Saldo ecológico del ciudadano" />
+      <figcaption><b>Saldo ecológico.</b> Kilos acumulados, eco-puntos y desglose por material (datos de ejemplo).</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/11d-ciudadano-inicio-accesos.png" alt="Vinculación de DNI y estado del camión" />
+      <figcaption><b>Vinculación y camión.</b> El vecino puede asociar su DNI o código ECO-SEG y seguir el estado del recorrido.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Cómo se forma el saldo</h4>
+    <ol>
+      <li>El vecino vincula su DNI o el código de su tarjeta ECO-SEG.</li>
+      <li>La app lee sus entregas de <code>registros_residuos</code> y suma los kilos por material.</li>
+      <li>Los kilos se convierten en eco-puntos con la regla provisional de <code>citizen-balance.ts</code>.</li>
+      <li>Si no hay vínculo, se muestra un ejemplo claramente marcado; nunca se simula un saldo real.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">05 · Portal ciudadano</div>
+  <h2>Mapa, cronograma y reportes</h2>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/12-ciudadano-mi-domicilio.png" alt="Mi domicilio" />
+      <figcaption><b>Mi domicilio.</b> Dirección de referencia, GPS y mapa para marcar el punto exacto de recolección.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/13-ciudadano-cronograma.png" alt="Cronograma distrital" />
+      <figcaption><b>Cronograma.</b> Filtros por zona, día y servicio; cada ruta muestra su trazo y horario.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Del domicilio al cronograma</h4>
+    <p>
+      Al guardar el domicilio, la app asigna la ruta más cercana y usa ese punto para calcular la
+      llegada. El cronograma permite filtrar por zona, día y tipo de servicio, y abrir el recorrido
+      completo en el mapa. Si el vecino no marca su casa, la estimación se hace contra una parada
+      de referencia de la ruta.
+    </p>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/13b-ciudadano-cronograma-rutas.png" alt="Detalle de ruta y calles" />
+      <figcaption><b>Detalle de ruta.</b> Cuadrilla, horario y calles del recorrido de la RUTA I.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/14-ciudadano-reportar.png" alt="Alerta ciudadana" />
+      <figcaption><b>Alerta Ciudadana.</b> Nueva alerta con coordenadas automáticas, tipo de residuo y volumen; también permite completar un reporte existente.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Reportar también es participar</h4>
+    <ul>
+      <li>La alerta toma las coordenadas del dispositivo y permite actualizarlas antes de enviar.</li>
+      <li>El vecino elige el tipo de residuo y el volumen estimado; puede adjuntar una foto.</li>
+      <li>Si ya existe un reporte, «Completar alerta» añade el punto crítico y las coordenadas.</li>
+      <li>El centro de ayuda canaliza consultas, reclamos y solicitudes al panel municipal.</li>
+    </ul>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/15-ciudadano-beneficios.png" alt="Beneficios" />
+      <figcaption><b>Beneficios.</b> Catálogo de comercios por distrito, eco-puntos y buscador.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/16-ciudadano-perfil.png" alt="Mi perfil" />
+      <figcaption><b>Mi perfil.</b> Datos de la cuenta, rol, estado, actividad y accesos a privacidad y eliminación.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Beneficios y control de la cuenta</h4>
+    <p>
+      Beneficios muestra los eco-puntos acumulados y un catálogo de comercios e iniciativas por
+      distrito. El canje todavía es de referencia y se habilitará con la tarifa oficial del
+      servicio. En «Mi perfil» el vecino revisa sus datos, su rol, su último acceso y puede
+      cambiar su ubicación, reportar un punto o solicitar la eliminación de la cuenta.
+    </p>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">05 · Portal ciudadano</div>
+  <h2>Acompañamiento y servicios</h2>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/17-ciudadano-guia.png" alt="Guía rápida de bienvenida" />
+      <figcaption><b>Guía de bienvenida.</b> Recorrido de 10 pasos que se muestra la primera vez y puede repetirse desde el menú.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/18-ciudadano-avisos.png" alt="Avisos de recolección" />
+      <figcaption><b>Avisos.</b> Mensajes del servicio con tipo, público, fecha y estado de lectura.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Acompañar sin saturar</h4>
+    <p>
+      La guía se muestra una sola vez por cuenta y se puede repetir desde «Cómo funciona la app».
+      Los avisos se leen desde el menú y desde el inicio; cada uno indica si es horario, alerta o
+      información, a quién se dirige y si ya fue leído. Las campañas y los avisos respetan la
+      frecuencia y el público configurados en el panel.
+    </p>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/19-ciudadano-servicios.png" alt="Servicios" />
+      <figcaption><b>Servicios.</b> Accesos ordenados a guía, tutoriales, mapa en vivo, cronograma, avisos y ayuda.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/29-politica-privacidad.png" alt="Política de privacidad" />
+      <figcaption><b>Política de privacidad.</b> Responsable, base legal, datos tratados y canales de contacto (Ley 29733).</figcaption>
+    </figure>
+  </div>
+
+  <div class="box info">
+    <h4>Menú del ciudadano</h4>
+    <p>
+      El botón ☰ abre el perfil y las opciones Inicio, Novedades, Avisos, Beneficios, Alerta
+      Ciudadana, Mi domicilio, Mapa en vivo, Cronograma, Cómo funciona la app, Tutoriales,
+      Mi perfil y Política de privacidad. También incluye «Cerrar sesión» y la referencia
+      «EcoPillco · Pillco Marca».
+    </p>
+  </div>
+</section>
+
+<!-- ================= 6. CONDUCTOR ================= -->
+<section class="section">
+  <div class="kicker">06 · App del conductor y cuadrilla</div>
+  <h2><span class="num">6</span>La operación en la calle</h2>
+
+  <p>
+    El conductor recibe su ruta asignada, inicia o finaliza el recorrido, publica su posición y
+    recibe alertas cuando sale de la geocerca. Desde la misma app registra pesajes, incidencias,
+    la tipificación de residuos y el resumen mensual de su actividad. La cuadrilla reutiliza la
+    misma interfaz y se distingue con su propio rol.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/20-conductor-mi-recorrido.png" alt="Mi recorrido del conductor" />
+      <figcaption><b>Mi recorrido.</b> Resumen del mes, ruta, camión, avance, avisos y accesos al registro operativo y a la tipificación.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/23-conductor-mapa-vivo.png" alt="Mapa en vivo del conductor" />
+      <figcaption><b>Mapa en vivo.</b> Camión, geocerca, velocidad, última posición y estado de conexión.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Control de la unidad</h4>
+    <p>
+      El conductor ve su ruta asignada, el camión y el porcentaje de avance. Puede iniciar o
+      finalizar el recorrido y publicar su posición. Si la unidad sale de la geocerca, la app
+      muestra una alerta y registra la novedad; al volver a la ruta, la alerta desaparece. La
+      última posición también alimenta los avisos de proximidad del camión.
+    </p>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">06 · App del conductor y cuadrilla</div>
+  <h2>Registro operativo y tipificación</h2>
+
+  <p>
+    El <b>Módulo 2</b> registra la recolección por vecino: DNI validado contra el padrón, material,
+    peso, incidencias y evidencia. El <b>Módulo 8</b> añade la tipificación de segregación con el
+    catálogo del Manifiesto de Entrega de Residuos Inorgánicos: 22 materiales agrupados y una
+    fila por material con peso y estado. Hasta que el DNI no se valida, el formulario permanece
+    bloqueado.
+  </p>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/21-conductor-tipificacion-dni.png" alt="Tipificación bloqueada hasta validar DNI" />
+      <figcaption><b>Paso 1 obligatorio.</b> QR del DNI o digitación manual. El padrón 2026 carga 601 vecinos activos.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/21b-conductor-tipificacion-vecino.png" alt="Vecino validado" />
+      <figcaption><b>Vecino validado.</b> Se muestran nombre, sector y DNI; recién entonces se habilitan materiales y evidencias.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots two mobile">
+    <figure>
+      <img src="capturas/21c-conductor-tipificacion-materiales.png" alt="Selección de materiales del manifiesto" />
+      <figcaption><b>Materiales.</b> Bloques del manifiesto: cartón, plásticos y papel; aluminio, tetrapack y chatarra; vidrio y otros.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/21d-conductor-tipificacion-pesos.png" alt="Pesos y estado por material" />
+      <figcaption><b>Peso y estado.</b> Cada material registra kilos y estado (limpio/seco, mezclado o contaminado), con foto opcional.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>El manifiesto, en la práctica</h4>
+    <ul>
+      <li>22 materiales agrupados en bloques, con el mismo nombre del manifiesto municipal.</li>
+      <li>Una parada puede declarar varios materiales; cada uno genera su propia fila en <code>registros_residuos</code>.</li>
+      <li>El total estimado, el número de categorías y el desglose se revisan antes de confirmar.</li>
+      <li>La evidencia fotográfica queda asociada al DNI y se reintenta si no hay conexión.</li>
+    </ul>
+  </div>
+
+  <div class="shots mobile three">
+    <figure>
+      <img src="capturas/22-conductor-registro-operativo.png" alt="Registro operativo en campo" />
+      <figcaption><b>Registro operativo.</b> Validación del ciudadano, material y peso; los borradores se guardan localmente.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/24-conductor-control-mes.png" alt="Control del mes" />
+      <figcaption><b>Control del mes.</b> Kilos, registros, incidencias y usuarios atendidos, con el origen de cada cifra.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/25-conductor-perfil.png" alt="Perfil del conductor" />
+      <figcaption><b>Mi perfil.</b> Datos de la cuenta, ruta asignada y actividad del conductor.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Del campo al reporte mensual</h4>
+    <p>
+      Cada registro operativo, tipificación y pesaje alimenta el <b>Control del mes</b>. El
+      conductor ve cuántos kilos controló, cuántos registros hizo, cuántas incidencias reportó y
+      cuántos usuarios atendió. Las cifras distinguen su origen para que el resumen sea auditable,
+      y si un módulo no responde se muestran los datos guardados en el dispositivo.
+    </p>
+  </div>
+</section>
+
+<!-- ================= 7. ADMIN ================= -->
+<section class="section">
+  <div class="kicker">07 · Panel administrativo</div>
+  <h2><span class="num">7</span>Diez módulos para gestionar el distrito</h2>
+
+  <p>
+    El panel se abre solo en escritorio y reúne la operación completa: indicadores, mapa,
+    programación de cuadrillas, cuentas, reportes, registros, segregación, campañas, equipo y
+    exportaciones. La barra lateral añade <b>Avisos masivos</b> y la política de privacidad.
+    Las capturas siguientes recorren cada sección.
+  </p>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/01-panel-dashboard.png" alt="Dashboard del panel" />
+      <figcaption><b>Dashboard.</b> KPIs del distrito: toneladas valorizadas, registros, incidencias, reportes, cobertura y eficiencia por periodo.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box">
+    <h4>Cómo se organiza el panel</h4>
+    <p>
+      La barra lateral agrupa <b>Monitoreo</b>, <b>Programación</b>, <b>Usuarios y Roles</b>,
+      <b>Reportes y Ayuda</b>, <b>Registros</b>, <b>Segregación</b>, <b>Campañas y Pop-ups</b>,
+      <b>Equipo</b> y <b>Exportaciones</b>. El tablero resume el periodo (7, 30 o 90 días) y el
+      módulo 7 añade <b>Avisos masivos</b>. Cada sección respeta los permisos del rol y muestra
+      datos de demostración cuando no hay una sesión real de Supabase.
+    </p>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/02-panel-monitoreo.png" alt="Monitoreo y alertas de geocerca" />
+      <figcaption><b>Monitoreo.</b> Mapa con las seis rutas, camiones, puntos críticos, casas de segregación y puntos de acopio, más alertas de geocerca.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">07 · Panel administrativo</div>
+  <h2>Programación, usuarios y reportes</h2>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/03-panel-programacion.png" alt="Programación de cuadrillas" />
+      <figcaption><b>Programación.</b> Cuadrillas por día, turno y zona; mapa de rutas con trazos y asignación de camiones.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/04-panel-usuarios.png" alt="Usuarios y roles" />
+      <figcaption><b>Usuarios y Roles.</b> Cuentas del distrito, rol, permisos, estado y datos del registro ciudadano; con Supabase permite crear y suspender cuentas.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/05-panel-reportes.png" alt="Reportes y centro de ayuda" />
+      <figcaption><b>Reportes y Ayuda.</b> Una sola bandeja para alertas ciudadanas, incidencias de conductores y solicitudes de ayuda, con buscador, fechas y estados.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">07 · Panel administrativo</div>
+  <h2>Registros, segregación y campañas</h2>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/06-panel-registros.png" alt="Registros y pesajes" />
+      <figcaption><b>Registros.</b> Resumen de pesajes, tipificaciones e incidencias de la jornada, con filtros y detalle.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/07-panel-segregacion.png" alt="Segregación y padrón" />
+      <figcaption><b>Segregación.</b> Toneladas acumuladas, materiales, vecinos con entregas y padrón editable por DNI.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/08-panel-campanas.png" alt="Campañas y pop-ups" />
+      <figcaption><b>Campañas y Pop-ups.</b> Creación, programación y pausa de mensajes institucionales, educativos o comerciales por público y frecuencia.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/09-panel-equipo.png" alt="Equipo operativo" />
+      <figcaption><b>Equipo.</b> Titulares y auxiliares con celular y vehículo; no exige cuenta en la app. Las cuentas de acceso se gestionan aparte.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">07 · Panel administrativo</div>
+  <h2>Exportaciones y avisos masivos</h2>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/10-panel-exportaciones.png" alt="Exportaciones Excel" />
+      <figcaption><b>Exportaciones.</b> 14 secciones disponibles; cada libro incluye datos filtrados y una hoja de resumen, además de «Descargar todo».</figcaption>
+    </figure>
+  </div>
+
+  <div class="shots desktop-shot">
+    <figure>
+      <img src="capturas/32-panel-avisos-masivos.png" alt="Avisos masivos" />
+      <figcaption><b>Avisos masivos (Módulo 7).</b> Redacción de un aviso, título, contenido, imagen opcional y elección de destinatarios.</figcaption>
+    </figure>
+  </div>
+
+  <div class="box info">
+    <h4>Programación de rutas con trazado interactivo</h4>
+    <p>
+      El administrador dibuja el recorrido sobre el mapa compartido de tres formas:
+      <b>clic a clic</b> para marcar inicio y vértices, <b>mano alzada</b> para trazar sobre las
+      calles y <b>edición de vértices</b> para arrastrar puntos. Al terminar obtiene el listado de
+      waypoints, el GeoJSON, la distancia estimada (haversine + Douglas–Peucker) y un resumen de
+      calles principales con geocodificación inversa de OpenStreetMap. El trazo se guarda por
+      asignación y el conductor lo ve reflejado en su recorrido.
+    </p>
+  </div>
+</section>
+
+<!-- ================= 8. TRANSVERSALES ================= -->
+<section class="section">
+  <div class="kicker">08 · Módulos transversales</div>
+  <h2><span class="num">8</span>Lo que conecta toda la plataforma</h2>
+
+  <h3>Segregación en origen</h3>
+  <p>
+    Es el flujo más completo del sistema. El padrón general 2026 viaja dentro de la app
+    (601 DNIs) y también puede leerse desde <code>codigos_segregacion</code>. El conductor
+    escanea el QR del DNI o escribe los ocho dígitos; si el vecino no está activo, el formulario
+    queda bloqueado. Al validarlo se muestran DNI, nombre, dirección y ruta, y se habilitan los
+    22 materiales del manifiesto, los pesos, las observaciones y la foto de evidencia.
+  </p>
+
+  <div class="grid-2">
+    <div class="box">
+      <h4>Saldo ecológico</h4>
+      <p>
+        El ciudadano vincula su cuenta con su DNI o con el código ECO-SEG de su tarjeta. Sus
+        entregas se leen de <code>registros_residuos</code> y se convierten en kilos y
+        eco-puntos. Cada vecino solo puede leer sus propias entregas por RLS.
+      </p>
+    </div>
+    <div class="box">
+      <h4>Casas en el mapa</h4>
+      <p>
+        El padrón guarda ruta, latitud y longitud de cada vivienda. Los mapas dibujan las casas
+        empadronadas junto a los puntos de acopio; «Ubicar en mapa» asigna la ruta más cercana.
+        Mientras no se aplique la migración, la app conserva las coordenadas de demostración.
+      </p>
+    </div>
+  </div>
+
+  <h3>Mapas y geolocalización</h3>
+  <p>
+    El renderizador HTML compartido usa <b>Leaflet 1.9.4</b>. En web se monta en un iframe aislado
+    y los archivos de Leaflet se sirven localmente desde <code>public/leaflet</code> (se precargan
+    desde <code>+html.tsx</code>), por lo que el mapa no depende de un CDN externo. En Android/iOS
+    se usa <code>react-native-webview</code>. La cartografía base se resuelve en
+    <code>georeferencing.ts → mapTiles()</code> y viaja dentro de la escena del mapa. Google se usa
+    con la <b>Map Tiles API</b> oficial y OpenStreetMap queda como respaldo si la sesión o las
+    teselas fallan, de modo que el mapa nunca queda en blanco. Centro del distrito:
+    <b>-9.9615, -76.2442</b>.
+  </p>
+
+  <h3>Notificaciones, avisos y campañas</h3>
+  <ul>
+    <li>Tokens push y avisos de proximidad del camión («camión a 5 minutos»).</li>
+    <li>Alertas de geocerca en tiempo real y feed de incidencias del conductor.</li>
+    <li>Avisos del servicio con imagen, público objetivo y estado de lectura.</li>
+    <li>Pop-ups institucionales, educativos y comerciales con vigencia y frecuencia configurables.</li>
+    <li>Centro de ayuda con solicitudes de vecinos y respuestas desde el panel.</li>
+  </ul>
+
+  <h3>Exportaciones a Excel</h3>
+  <p>
+    El módulo de exportaciones genera un archivo por sección con una hoja de datos y otra de
+    resumen: reportes, registros, pesajes, tipificación, recolección por familia, usuarios, rutas,
+    campañas, ayuda, avisos, segregación y equipo. También permite descargar todo en un solo libro.
+  </p>
+
+  </div>
+</section>
+
+<section class="section flow">
+  <div class="kicker">08 · Módulos transversales</div>
+  <h2>Privacidad y control del ciudadano</h2>
+
+  <div class="shots two mobile compact">
+    <figure>
+      <img src="capturas/29-politica-privacidad.png" alt="Política de privacidad" />
+      <figcaption><b>Política de privacidad.</b> Responsable del tratamiento, finalidad, base legal, derechos y contacto.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/30-eliminar-cuenta.png" alt="Eliminar cuenta o datos" />
+      <figcaption><b>Eliminar mi cuenta o mis datos.</b> Página pública con opciones para borrar datos concretos o la cuenta completa.</figcaption>
+    </figure>
+  </div>
+
+  <h3>Cumplimiento para tiendas</h3>
+  <ul>
+    <li>Identificadores definitivos: <code>com.ecopillco.app</code> en Android y iOS.</li>
+    <li>Declaración <code>ITSAppUsesNonExemptEncryption: false</code> para iOS.</li>
+    <li>Descripciones de permisos de cámara, fotos y ubicación en <code>app.json</code>.</li>
+    <li>Política de privacidad y eliminación de cuenta accesibles sin sesión.</li>
+    <li>Documento de apelación para Google Play por la política de afirmaciones engañosas, con la ruta de «app independiente» y enlaces oficiales.</li>
+  </ul>
+
+  <div class="box warn">
+    <h4>Punto de atención</h4>
+    <p>
+      El archivo <code>public/ecopillco.apk</code> del repositorio es un <b>marcador de 155 bytes</b>,
+      no un APK instalable. Para distribución hay que generar el binario con EAS
+      (<code>eas build --profile production</code>) o un development build local. Lo mismo aplica a
+      cualquier APK previo: los módulos de cámara, WebView y notificaciones exigen recompilar.
+    </p>
+  </div>
+</section>
+
+<!-- ================= 9. BASE DE DATOS ================= -->
+<section class="section">
+  <div class="kicker">09 · Base de datos y arquitectura</div>
+  <h2><span class="num">9</span>El respaldo del sistema</h2>
+
+  <p>
+    La base de datos está versionada como <b>46 migraciones incrementales</b>. Cada una crea o
+    amplía tablas, funciones, triggers, índices y políticas RLS. El repositorio incluye además
+    scripts de aplicación masiva para el SQL Editor de Supabase.
+  </p>
+
+  <h3>Tablas principales</h3>
+  <div class="pill-list">
+    <span>usuarios</span><span>reportes</span><span>registros_residuos</span>
+    <span>registros_campo</span><span>registros_pesaje</span><span>asignaciones_rutas</span>
+    <span>codigos_segregacion</span><span>equipo_operativo</span><span>notificaciones</span>
+    <span>campanas_popup</span><span>solicitudes_ayuda</span><span>posiciones_flota</span>
+    <span>geocercas_rutas</span><span>alertas_geocerca</span><span>alertas_camion</span>
+    <span>puntos_recoleccion</span><span>push_tokens</span><span>ubicaciones_hogar</span>
+  </div>
+
+  <h3>Controles de seguridad</h3>
+  <table>
+    <tr><th style="width:30%">Control</th><th>Qué resuelve</th></tr>
+    <tr><td><strong>RLS activo</strong></td><td>Cada ciudadano lee su perfil y sus entregas; el personal autorizado accede según su rol.</td></tr>
+    <tr><td><strong>Trigger de alta</strong></td><td>Crea el perfil en <code>usuarios</code> al registrarse en Auth, con valores por defecto seguros.</td></tr>
+    <tr><td><strong>RPC de reparación</strong></td><td>Recupera el perfil de una cuenta autenticada que no tenga fila pública.</td></tr>
+    <tr><td><strong>Roles normalizados</strong></td><td>Acepta mayúsculas/minúsculas y grafías heredadas sin romper las políticas.</td></tr>
+    <tr><td><strong>Funciones de operador</strong></td><td><code>ecopillco_is_field_operator()</code> y helpers de rutas para validar permisos.</td></tr>
+    <tr><td><strong>Almacenamiento</strong></td><td>Bucket de evidencias y fotos de solicitudes de ayuda.</td></tr>
+  </table>
+
+  <div class="box info">
+    <h4>Importante para el despliegue</h4>
+    <p>
+      Las migraciones <b>no se aplican automáticamente</b> al compilar ni fueron ejecutadas por el
+      agente en el servidor. Deben ejecutarse en orden en el SQL Editor de Supabase
+      (<code>supabase/migrations/</code>). Mientras no se apliquen, varias secciones del panel
+      muestran datos de ejemplo y las escrituras quedan en el dispositivo. El repositorio también
+      incluye <code>aplicar_todo_en_supabase.sql</code> y variantes por módulo para facilitar la
+      carga.
+    </p>
+  </div>
+
+  <h3>Flujo de datos resumido</h3>
+  <ol>
+    <li>El vecino se registra en Supabase Auth y el trigger crea su perfil en <code>usuarios</code>.</li>
+    <li>El ciudadano marca su casa o reporta un punto; se guardan coordenadas y evidencia.</li>
+    <li>El conductor valida el DNI contra el padrón y registra materiales, pesos y estado.</li>
+    <li>El panel lee esos registros, calcula toneladas y KPIs, y permite despachar reportes.</li>
+    <li>Las campañas, avisos y notificaciones llegan al público definido por el administrador.</li>
+    <li>Todo se puede descargar en Excel para actas, rendición de cuentas o análisis externo.</li>
+  </ol>
+</section>
+
+<!-- ================= 10. VERIFICACIÓN ================= -->
+<section class="section">
+  <div class="kicker">10 · Verificación técnica</div>
+  <h2><span class="num">10</span>Qué se comprobó al cierre</h2>
+
+  <p>Estas son las verificaciones ejecutadas sobre el repositorio en la fecha de corte.</p>
+
+  <table>
+    <tr><th style="width:26%">Comprobación</th><th style="width:14%">Resultado</th><th>Detalle</th></tr>
+    <tr>
+      <td><strong>TypeScript</strong><br /><code>npx tsc --noEmit</code></td>
+      <td><span class="tag green">Correcto</span></td>
+      <td>Sin errores de tipos en todo el proyecto.</td>
+    </tr>
+    <tr>
+      <td><strong>ESLint</strong><br /><code>npm run lint</code></td>
+      <td><span class="tag amber">1 aviso</span></td>
+      <td>0 errores. Aviso: <code>statusColor</code> asignado y no usado en <code>src/components/ui/kpi-card.tsx</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>Prueba de georreferenciación</strong><br /><code>npm run test:geo</code></td>
+      <td><span class="tag amber">Falla</span></td>
+      <td>El cargador de Node no resuelve el export <code>DEMO_POINTS</code> al importar el archivo <code>.ts</code> desde un paquete CommonJS. Hay que actualizar el test o el formato de módulo.</td>
+    </tr>
+    <tr>
+      <td><strong>Build web</strong><br /><code>npx expo export --platform web</code></td>
+      <td><span class="tag green">Generado</span></td>
+      <td><code>dist/</code> existe con las 26 rutas y Leaflet local; la copia usada para las capturas es del 03/12/2026.</td>
+    </tr>
+    <tr>
+      <td><strong>Repositorio</strong><br /><code>git status</code></td>
+      <td><span class="tag green">Limpio</span></td>
+      <td>Sin cambios pendientes; <code>main</code> sincronizado con <code>origin/main</code> en <code>435446b</code>.</td>
+    </tr>
+    <tr>
+      <td><strong>Compilación nativa / EAS</strong></td>
+      <td><span class="tag gray">No ejecutada</span></td>
+      <td>Los perfiles están configurados, pero no se generó ni firmó un binario en este corte.</td>
+    </tr>
+  </table>
+
+  <div class="box warn">
+    <h4>Sobre la prueba que falla</h4>
+    <p>
+      La prueba <code>tests/georeferencing.test.mjs</code> importa <code>DEMO_POINTS</code> desde
+      <code>src/lib/georeferencing.ts</code>. El símbolo sí existe en el código, pero Node 26 con
+      <code>--experimental-strip-types</code> y el paquete declarado como <code>commonjs</code> no
+      resuelve el módulo como ESM. No es un fallo de la lógica de rutas: es un problema de
+      configuración del entorno de pruebas. Se recomienda migrar la prueba a <code>tsx</code>,
+      <code>vitest</code> o renombrar el paquete a ESM con el servidor adaptado.
+    </p>
+  </div>
+
+  <div class="box ok">
+    <h4>Lo que sí está validado funcionalmente</h4>
+    <ul class="checklist">
+      <li>Navegación por roles y redirecciones de Expo Router.</li>
+      <li>Render de las 26 pantallas en la compilación web.</li>
+      <li>Mapas Leaflet con teselas y marcadores en web.</li>
+      <li>Carga del padrón 2026 y validación de DNI en el formulario.</li>
+      <li>Formularios, campañas, avisos y paneles del administrador.</li>
+      <li>Exportación Excel y descarga de secciones.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 11. PENDIENTES ================= -->
+<section class="section">
+  <div class="kicker">11 · Estado actual y pendientes</div>
+  <h2><span class="num">11</span>Qué sigue para salir a producción</h2>
+
+  <table>
+    <tr><th style="width:6%">#</th><th style="width:34%">Pendiente</th><th>Acción concreta</th><th style="width:14%">Prioridad</th></tr>
+    <tr>
+      <td>1</td>
+      <td><strong>Aplicar migraciones</strong></td>
+      <td>Ejecutar en orden las 46 migraciones en Supabase y verificar tablas, funciones y RLS. Cargar el padrón y las rutas reales.</td>
+      <td><span class="tag amber">Alta</span></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><strong>Cuentas y correo</strong></td>
+      <td>Crear la cuenta administrativa real, asignar roles/permisos y configurar SMTP, <code>SITE_URL</code> y URLs de redirección para el código 2FA.</td>
+      <td><span class="tag amber">Alta</span></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>APK/AAB</strong></td>
+      <td>Generar el binario con EAS o development build. El APK actual de <code>public/</code> es un marcador de 155 bytes.</td>
+      <td><span class="tag amber">Alta</span></td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><strong>Prueba de georreferenciación</strong></td>
+      <td>Corregir el entorno de test (ESM/tsx) para que <code>npm run test:geo</code> vuelva a pasar.</td>
+      <td><span class="tag">Media</span></td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><strong>Lint</strong></td>
+      <td>Eliminar la variable <code>statusColor</code> sin uso en <code>kpi-card.tsx</code>.</td>
+      <td><span class="tag">Media</span></td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td><strong>Google Play</strong></td>
+      <td>Publicar la ficha con el descargo de app independiente y los enlaces oficiales; enviar la apelación con capturas actualizadas.</td>
+      <td><span class="tag">Media</span></td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td><strong>Clave de mapas</strong></td>
+      <td>Restringir la clave de Google por referrer HTTP y por aplicación Android/iOS; recordar que las variables <code>EXPO_PUBLIC_*</code> viajan en el bundle.</td>
+      <td><span class="tag">Media</span></td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td><strong>Datos y respaldo</strong></td>
+      <td>Definir política de retención, respaldo de Supabase y procedimiento de anonimización de registros operativos.</td>
+      <td><span class="tag gray">Seguimiento</span></td>
+    </tr>
+  </table>
+
+  <div class="box">
+    <h4>Recomendación de secuencia</h4>
+    <ol>
+      <li>Validar el esquema y las políticas RLS en un entorno de staging.</li>
+      <li>Cargar padrón, rutas, equipo y cuentas internas.</li>
+      <li>Probar el ciclo completo: alta ciudadana → reporte → despacho → registro del conductor → saldo.</li>
+      <li>Recompilar la app nativa y firmar el binario.</li>
+      <li>Publicar la web y la ficha de tienda, y recién entonces abrir el registro masivo.</li>
+    </ol>
+  </div>
+
+  <div class="box ok">
+    <h4>Conclusión</h4>
+    <p>
+      El producto está <b>funcionalmente completo</b> para una demostración y una validación con
+      usuarios: las tres experiencias (ciudadano, conductor y administración) existen, se
+      comunican con Supabase y cubren el ciclo del servicio. El tramo que falta es de
+      <b>puesta en producción</b>: migraciones, cuentas reales, binario firmado, pruebas y
+      cumplimiento de tienda. No se detectaron bloqueos de arquitectura ni pantallas sin resolver.
+    </p>
+  </div>
+
+  <div class="grid-2" style="margin-top:7mm">
+    <div class="box">
+      <h4>Ficha del documento</h4>
+      <p class="small">
+        <b>Proyecto:</b> EcoPillco · Pillcomarca, Huánuco<br />
+        <b>Versión:</b> 1.0.1 · Android versionCode 3<br />
+        <b>Corte:</b> 4 de diciembre de 2026<br />
+        <b>Fuente:</b> repositorio <code>Noelespinoza/ecopillco-app</code>, commit <code>435446b</code>
+      </p>
+    </div>
+    <div class="box">
+      <h4>Cómo usar este reporte</h4>
+      <p class="small">
+        Las secciones 4 a 8 sirven para presentar la app a autoridades, aliados o usuarios. Las
+        secciones 9 a 11 están dirigidas al equipo técnico y resumen la base de datos, las
+        verificaciones y la ruta crítica de publicación. Los anexos permiten ubicar rutas,
+        migraciones y capturas.
+      </p>
+    </div>
+  </div>
+
+  <h3>Glosario breve</h3>
+  <table class="small">
+    <tr><th style="width:24%">Término</th><th>Significado en EcoPillco</th></tr>
+    <tr><td><strong>RLS</strong></td><td>Reglas de seguridad a nivel de fila en Postgres; deciden qué registros puede leer o escribir cada usuario.</td></tr>
+    <tr><td><strong>Geocerca</strong></td><td>Polígono que delimita la zona de una ruta; si el camión sale, se genera una alerta.</td></tr>
+    <tr><td><strong>Padrón</strong></td><td>Listado municipal de 601 vecinos del programa de segregación, identificados por DNI y vivienda.</td></tr>
+    <tr><td><strong>Manifiesto</strong></td><td>Catálogo de 22 materiales inorgánicos usado para tipificar cada entrega.</td></tr>
+    <tr><td><strong>Eco-puntos</strong></td><td>Unidad de recompensa calculada a partir de los kilos segregados por el vecino.</td></tr>
+    <tr><td><strong>Waypoint</strong></td><td>Vértice del trazo de una ruta; el conjunto forma el recorrido que ve el conductor.</td></tr>
+  </table>
+</section>
+
+<!-- ================= 12. ANEXOS ================= -->
+<section class="section">
+  <div class="kicker">12 · Anexos</div>
+  <h2><span class="num">12</span>Inventario técnico</h2>
+
+  <h3>A. Las 26 pantallas</h3>
+  <table class="small">
+    <tr><th style="width:32%">Ruta</th><th>Función</th></tr>
+    <tr><td><code>/</code></td><td>Redirección por sesión y rol; inicio ciudadano.</td></tr>
+    <tr><td><code>/login</code></td><td>Acceso y registro; acceso administrador en escritorio.</td></tr>
+    <tr><td><code>/account</code></td><td>Perfil, datos, actividad y seguridad.</td></tr>
+    <tr><td><code>/admin-dashboard</code></td><td>Panel administrativo con 10 módulos.</td></tr>
+    <tr><td><code>/alert-residuos</code></td><td>Alerta Ciudadana y centro de ayuda.</td></tr>
+    <tr><td><code>/citizen-map</code></td><td>Mi domicilio y punto de recolección.</td></tr>
+    <tr><td><code>/citizen-live-map</code></td><td>Mapa ciudadano en pantalla completa.</td></tr>
+    <tr><td><code>/citizen-tour</code></td><td>Guía de bienvenida de 10 pasos.</td></tr>
+    <tr><td><code>/collector-route</code></td><td>Mi recorrido y tarea asignada.</td></tr>
+    <tr><td><code>/collector-map</code></td><td>Mapa del camión y sector.</td></tr>
+    <tr><td><code>/collector-live-map</code></td><td>Mapa operativo en pantalla completa.</td></tr>
+    <tr><td><code>/conductor-profile</code></td><td>Perfil del conductor.</td></tr>
+    <tr><td><code>/driver-month</code></td><td>Control mensual del conductor.</td></tr>
+    <tr><td><code>/eliminar-cuenta</code></td><td>Solicitud pública de eliminación de cuenta/datos.</td></tr>
+    <tr><td><code>/explore</code></td><td>Servicios del distrito.</td></tr>
+    <tr><td><code>/field-registro</code></td><td>Registro operativo en campo (Módulo 2).</td></tr>
+    <tr><td><code>/help-tutorials</code></td><td>Centro de ayuda y solicitudes.</td></tr>
+    <tr><td><code>/news</code></td><td>Novedades del distrito.</td></tr>
+    <tr><td><code>/notifications</code></td><td>Avisos sobre el servicio de recolección.</td></tr>
+    <tr><td><code>/privacy</code></td><td>Política de privacidad.</td></tr>
+    <tr><td><code>/promotions</code></td><td>Beneficios y comercios aliados.</td></tr>
+    <tr><td><code>/rating</code></td><td>Calificación del servicio.</td></tr>
+    <tr><td><code>/schedule</code></td><td>Cronograma distrital.</td></tr>
+    <tr><td><code>/tutorials</code></td><td>Tutoriales de reciclaje y convivencia.</td></tr>
+    <tr><td><code>/waste-typing</code></td><td>Tipificación de residuos (Módulo 8).</td></tr>
+    <tr><td><code>/works</code></td><td>Obras del distrito.</td></tr>
+  </table>
+
+  <h3>B. Scripts de trabajo</h3>
+  <table class="small">
+    <tr><th style="width:30%">Comando</th><th>Uso</th></tr>
+    <tr><td><code>npx expo start</code></td><td>Servidor de desarrollo.</td></tr>
+    <tr><td><code>npm run web</code></td><td>Desarrollo web.</td></tr>
+    <tr><td><code>npm run build</code></td><td>Exportación estática web en <code>dist/</code>.</td></tr>
+    <tr><td><code>npm start</code></td><td>Servidor Express que publica <code>dist/</code>.</td></tr>
+    <tr><td><code>npm run lint</code></td><td>ESLint con configuración de Expo.</td></tr>
+    <tr><td><code>npx tsc --noEmit</code></td><td>Verificación de tipos.</td></tr>
+    <tr><td><code>npm run test:geo</code></td><td>Prueba de rutas, geocercas y simulación.</td></tr>
+    <tr><td><code>bunx eas-cli build</code></td><td>Compilación en la nube (perfiles development / preview / production).</td></tr>
+  </table>
+
+  <div class="box">
+    <h4>Convenciones del repositorio</h4>
+    <ul>
+      <li>Las rutas viven en <code>src/app/</code>; los componentes y la lógica, fuera de esa carpeta.</li>
+      <li>Las variables <code>EXPO_PUBLIC_*</code> se leen de <code>.env</code> y se incorporan al bundle; no se versionan.</li>
+      <li>Las migraciones se numeran por fecha y se aplican en orden; el repositorio también incluye scripts masivos.</li>
+      <li>Los cambios nativos se declaran en <code>app.json</code> y config plugins; no se editan las carpetas <code>android/</code> o <code>ios/</code> a mano.</li>
+      <li>Antes de cerrar un cambio se ejecutan <code>npm run lint</code> y <code>npx tsc --noEmit</code>.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="kicker">12 · Anexos</div>
+  <h2>Migraciones y capturas</h2>
+
+  <h3>C. Las 46 migraciones SQL</h3>
+  <div class="migration-list">
+    <div>202611170001_public_signup_profile.sql</div>
+    <div>202611170002_module_one_access.sql</div>
+    <div>202611170003_field_records.sql</div>
+    <div>202611170004_evidence_bucket.sql</div>
+    <div>202611170005_fix_signup_trigger.sql</div>
+    <div>202611170006_normalize_user_roles.sql</div>
+    <div>202611170007_waste_typing.sql</div>
+    <div>202611170008_weighing_control.sql</div>
+    <div>202611180009_module_three_route_assignments.sql</div>
+    <div>202611180010_module_four_campaign_popups.sql</div>
+    <div>202611190011_notifications-table.sql</div>
+    <div>202611200012_support_requests.sql</div>
+    <div>202611240001_campaign_frequency_options.sql</div>
+    <div>202611240002_segregation_qr.sql</div>
+    <div>202611240003_support_request_photo.sql</div>
+    <div>202611240004_reports_help_merge.sql</div>
+    <div>202611240005_admin_user_accounts.sql</div>
+    <div>202611240005_audience_split.sql</div>
+    <div>202611240006_notice_banners.sql</div>
+    <div>202611240006_route_helpers.sql</div>
+    <div>202611240007_notice_images.sql</div>
+    <div>202611240008_segregation_account_balance.sql</div>
+    <div>202611250001_fix_admin_delete_user.sql</div>
+    <div>202611250002_route_tracing.sql</div>
+    <div>202611260001_public_signup_citizen_only.sql</div>
+    <div>202611260001_real_segregation_routes.sql</div>
+    <div>202611260002_remove_color_routes.sql</div>
+    <div>202611260002_self_delete_account.sql</div>
+    <div>202611260002_service_general_segregacion.sql</div>
+    <div>202611260003_operations_team.sql</div>
+    <div>202611260004_citizen_complete_report.sql</div>
+    <div>202611260005_support_request_coordinates.sql</div>
+    <div>202611260006_truck_push_alerts.sql</div>
+    <div>202611290001_citizen_signup_profile_data.sql</div>
+    <div>202611290002_realtime_geofence_alerts.sql</div>
+    <div>202611290003_supervisor_dispatch_points.sql</div>
+    <div>202611290004_phone_gps_columns.sql</div>
+    <div>202611290005_fix_permisos_equipo_despacho.sql</div>
+    <div>202611300001_module4_campaigns.sql</div>
+    <div>202611300002_cuadrilla_role.sql</div>
+    <div>202611300003_dispatch_targeted_notification.sql</div>
+    <div>202612020001_segregation_house_locations.sql</div>
+    <div>202612020002_driver_incident_feed.sql</div>
+    <div>202612020003_segregation_manifest_materials.sql</div>
+    <div>202612020004_segregation_dni_padron.sql</div>
+    <div>202612020005_field_record_citizen.sql</div>
+  </div>
+
+  <h3 style="margin-top:8mm">D. Índice de capturas</h3>
+  <p class="small">
+    Las imágenes están en <code>docs/reporte-2026-12/capturas/</code>. Las de escritorio usan
+    1440 × 900 px; las móviles, 390 × 844 px.
+  </p>
+  <div class="migration-list small">
+    <div><b>01</b> · Panel · Dashboard</div>
+    <div><b>02</b> · Panel · Monitoreo</div>
+    <div><b>03</b> · Panel · Programación</div>
+    <div><b>04</b> · Panel · Usuarios y Roles</div>
+    <div><b>05</b> · Panel · Reportes y Ayuda</div>
+    <div><b>06</b> · Panel · Registros</div>
+    <div><b>07</b> · Panel · Segregación</div>
+    <div><b>08</b> · Panel · Campañas</div>
+    <div><b>09</b> · Panel · Equipo</div>
+    <div><b>10</b> · Panel · Exportaciones</div>
+    <div><b>11</b> · Ciudadano · Inicio</div>
+    <div><b>11c</b> · Ciudadano · Saldo</div>
+    <div><b>11d</b> · Ciudadano · Vinculación</div>
+    <div><b>12</b> · Ciudadano · Mi domicilio</div>
+    <div><b>13 / 13b</b> · Ciudadano · Cronograma</div>
+    <div><b>14</b> · Ciudadano · Alerta</div>
+    <div><b>15</b> · Ciudadano · Beneficios</div>
+    <div><b>16</b> · Ciudadano · Perfil</div>
+    <div><b>17</b> · Ciudadano · Guía</div>
+    <div><b>18</b> · Ciudadano · Avisos</div>
+    <div><b>19</b> · Ciudadano · Servicios</div>
+    <div><b>20</b> · Conductor · Recorrido</div>
+    <div><b>21 / 21b–d</b> · Conductor · Tipificación</div>
+    <div><b>22</b> · Conductor · Registro</div>
+    <div><b>23</b> · Conductor · Mapa</div>
+    <div><b>24</b> · Conductor · Control del mes</div>
+    <div><b>25</b> · Conductor · Perfil</div>
+    <div><b>26 / 27</b> · Acceso escritorio / móvil</div>
+    <div><b>28 / 28b</b> · Registro ciudadano</div>
+    <div><b>29</b> · Privacidad</div>
+    <div><b>30</b> · Eliminar cuenta</div>
+    <div><b>31</b> · Campaña institucional</div>
+    <div><b>32</b> · Avisos masivos</div>
+  </div>
+
+  <div class="footer-note">
+    <b>EcoPillco · Reporte de avances 2026.</b> Documento preparado a partir del repositorio
+    <code>Noelespinoza/ecopillco-app</code> (commit <code>435446b</code>), el historial de 105 commits,
+    las 46 migraciones y la compilación web del 03/12/2026. Las capturas son demostrativas y no
+    contienen datos personales reales.
+  </div>
+</section>
+
+</body>
+</html>
