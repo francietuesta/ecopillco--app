@@ -22,6 +22,8 @@ export type ManagedUser = {
   rol: ManagedRole;
   activo: boolean;
   permisos: Permission[];
+  /** Administrador protegido: no se puede eliminar, suspender ni degradar. */
+  protegido: boolean;
   /** Datos que el ciudadano registra al crear su cuenta. */
   dni: string | null;
   fechaNacimiento: string | null;
@@ -30,6 +32,9 @@ export type ManagedUser = {
   provincia: string | null;
   distrito: string | null;
 };
+
+/** Cuentas administrativas que el panel no puede eliminar ni modificar. */
+export const PROTECTED_ADMIN_EMAILS = ['yespinoc@gmail.com', 'francietuesta1@gmail.com'];
 
 export type NewManagedUser = {
   nombre: string;
@@ -84,6 +89,7 @@ export const DEMO_MANAGED_USERS: ManagedUser[] = DEMO_USERS.map((user) => {
     rol: role,
     activo: user.activo !== false,
     permisos: normalizePermissions(undefined, role),
+    protegido: false,
     dni: null,
     fechaNacimiento: null,
     telefono: null,
@@ -103,6 +109,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ROL_INVALIDO: 'Selecciona un rol válido.',
   ACCION_SOBRE_TI_MISMO: 'No puedes suspender, eliminar ni quitarte el rol de administrador a ti mismo.',
   ULTIMO_ADMINISTRADOR: 'Debe quedar al menos un administrador activo en el distrito.',
+  ADMIN_PROTEGIDO: 'Esta cuenta es un administrador protegido: no se puede eliminar, suspender ni cambiar de rol.',
   TIENE_REGISTROS: 'Ese conductor ya tiene pesajes o tipificaciones registradas. Suspéndelo en lugar de eliminarlo para no perder el historial.',
   USUARIO_NO_ENCONTRADO: 'La cuenta ya no existe. Actualiza la lista.',
 };
@@ -127,13 +134,15 @@ function readableText(value: unknown): string | null {
 }
 
 function mapUser(row: Record<string, unknown>): ManagedUser {
+  const email = String(row.email || '');
   return {
     id: String(row.id),
     nombre: String(row.nombre || 'Sin nombre'),
-    email: String(row.email || ''),
+    email,
     rol: roleMeta(String(row.rol || 'ciudadano')).id,
     activo: row.activo !== false,
     permisos: normalizePermissions(row.permisos, String(row.rol || 'ciudadano')),
+    protegido: PROTECTED_ADMIN_EMAILS.includes(email.trim().toLowerCase()),
     dni: readableText(row.dni),
     fechaNacimiento: readableText(row.fecha_nacimiento),
     telefono: readableText(row.telefono),

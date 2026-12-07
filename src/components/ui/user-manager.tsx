@@ -44,6 +44,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const demoLock = 'Las cuentas de demostración no se pueden modificar. Inicia sesión con una cuenta administrativa de Supabase (correo, contraseña y código) para gestionar las cuentas reales.';
+  const protectedLock = 'Esta cuenta es un administrador protegido: no se puede eliminar, suspender ni cambiar de rol.';
   /** Sin sesión real o con el listado de demostración, la sección es solo lectura. */
   const readOnly = demoSession || demoUsers;
 
@@ -117,6 +118,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const changeRole = async (user: ManagedUser, role: ManagedRole) => {
     if (busy) return;
+    if (user.protegido) { setError(protectedLock); return; }
     if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
@@ -133,6 +135,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const togglePermission = async (user: ManagedUser, permission: Permission) => {
     if (busy) return;
+    if (user.protegido) { setError(protectedLock); return; }
     if (readOnly) { setError(demoLock); return; }
     if (user.rol === 'administrativo') { setError('El administrador siempre tiene acceso total.'); return; }
     const current: Permission[] = user.permisos;
@@ -154,6 +157,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const toggleStatus = async (user: ManagedUser) => {
     if (busy) return;
+    if (user.protegido) { setError(protectedLock); return; }
     if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
@@ -172,6 +176,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const remove = async (user: ManagedUser) => {
     if (busy) return;
+    if (user.protegido) { setError(protectedLock); return; }
     if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
@@ -190,6 +195,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
   const changePassword = async (user: ManagedUser) => {
     if (busy) return;
+    if (user.protegido) { setError(protectedLock); return; }
     if (readOnly) { setError(demoLock); return; }
     setBusy(user.id); setError(''); setNotice('');
     try {
@@ -293,6 +299,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       : visible.length ? visible.map((user) => {
         const meta = roleMeta(user.rol);
         const isSelf = user.id === currentUserId;
+        const protegido = user.protegido;
         const location = [user.departamento, user.provincia, user.distrito].filter(Boolean).join(' / ');
         const hasCitizenData = Boolean(user.dni || user.fechaNacimiento || user.telefono || location);
         return <Card key={user.id} style={styles.userCard}>
@@ -306,6 +313,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
               <View style={styles.badges}>
                 <Badge tone="blue">{meta.icon} {meta.label}</Badge>
                 <Badge tone={user.activo ? 'green' : 'red'} dot>{user.activo ? 'Activa' : 'Suspendida'}</Badge>
+                {protegido ? <Badge tone="amber">🔒 Protegido</Badge> : null}
                 {isSelf ? <Badge tone="amber">Tu cuenta</Badge> : null}
               </View>
             </View>
@@ -321,13 +329,19 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
             {location ? <Text type="small" themeColor="textSecondary">🏠 {location}</Text> : null}
           </View> : null}
 
+          {protegido ? <Notice>
+            🔒 Esta cuenta está protegida: no se puede eliminar, suspender ni cambiar de rol.
+          </Notice> : null}
+
           <View style={styles.roleBlock}>
             <Text type="small" themeColor="textSecondary">Rol asignado</Text>
-            <Chips values={MANAGED_ROLES.map((role) => role.label)} value={meta.label}
-              onChange={(label) => {
-                const next = MANAGED_ROLES.find((role) => role.label === label);
-                if (next && next.id !== user.rol) void changeRole(user, next.id);
-              }} />
+            <View pointerEvents={protegido ? 'none' : 'auto'} style={protegido ? { opacity: 0.65 } : undefined}>
+              <Chips values={MANAGED_ROLES.map((role) => role.label)} value={meta.label}
+                onChange={(label) => {
+                  const next = MANAGED_ROLES.find((role) => role.label === label);
+                  if (next && next.id !== user.rol) void changeRole(user, next.id);
+                }} />
+            </View>
             <Text type="small" themeColor="textSecondary">{meta.detail}</Text>
           </View>
 
@@ -343,12 +357,12 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
                 const active = user.rol === 'administrativo' || user.permisos.includes(permission.id);
                 return <Pressable key={permission.id}
                   accessibilityRole="checkbox" accessibilityState={{ checked: active }}
-                  aria-checked={active} disabled={busy === user.id || user.rol === 'administrativo' || readOnly}
+                  aria-checked={active} disabled={busy === user.id || user.rol === 'administrativo' || readOnly || protegido}
                   onPress={() => void togglePermission(user, permission.id)}
                   style={({ pressed }) => [
                     styles.permissionPill,
                     active && styles.permissionPillOn,
-                    (busy === user.id || user.rol === 'administrativo' || readOnly) && { opacity: 0.65 },
+                    (busy === user.id || user.rol === 'administrativo' || readOnly || protegido) && { opacity: 0.65 },
                     pressed && { opacity: 0.8 },
                   ]}>
                   <Text type="small" style={[styles.permissionText, active && styles.permissionTextOn]}>
@@ -366,14 +380,14 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
 
           <View style={styles.actions}>
             <AppButton compact variant="secondary" icon="🔑" title="Restablecer contraseña"
-              disabled={busy === user.id || readOnly}
+              disabled={busy === user.id || readOnly || protegido}
               onPress={() => { setPasswordFor(passwordFor === user.id ? null : user.id); setNewPassword(''); }} />
             <AppButton compact variant={user.activo ? 'secondary' : 'primary'}
               icon={user.activo ? '⏸' : '▶'} title={user.activo ? 'Suspender' : 'Reactivar'}
-              disabled={isSelf || busy === user.id || readOnly} loading={busy === user.id}
+              disabled={isSelf || busy === user.id || readOnly || protegido} loading={busy === user.id}
               onPress={() => void toggleStatus(user)} />
             <AppButton compact variant="danger" icon="🗑" title="Eliminar"
-              disabled={isSelf || busy === user.id || readOnly}
+              disabled={isSelf || busy === user.id || readOnly || protegido}
               onPress={() => setConfirmDelete(user.id)} />
           </View>
 
