@@ -31,9 +31,11 @@ export default function EntryScreen() {
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
   if (!profile) return <Redirect href="/login" />;
-  // En escritorio el único destino posible es el panel interno.
+  // En escritorio: panel para administrativos y vista móvil para conductores.
   if (isDesktop) {
-    return <Redirect href={profile.role === 'administrativo' || profile.role === 'supervisor' ? '/admin-dashboard' : '/login'} />;
+    if (profile.role === 'administrativo' || profile.role === 'supervisor') return <Redirect href="/admin-dashboard" />;
+    if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
+    return <Redirect href="/login" />;
   }
   if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
   if (profile.role === 'administrativo' || profile.role === 'supervisor') return <Redirect href="/admin-dashboard" />;

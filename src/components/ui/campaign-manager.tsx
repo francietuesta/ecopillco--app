@@ -71,7 +71,7 @@ export function CampaignManager() {
         setCampaigns(result.campaigns);
         setSource(result.source);
       })
-      .catch(() => { if (active) setError('No pudimos cargar las campañas. Inténtalo otra vez.'); })
+      .catch(() => { if (active) setError('No pudimos cargar los pop-ups. Inténtalo otra vez.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -133,8 +133,8 @@ export function CampaignManager() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Campaña "${result.campaign.title}" guardada y sincronizada con Supabase.`
-        : `Campaña "${result.campaign.title}" guardada en este dispositivo. Aplica la migración del Módulo 4 para sincronizarla con Supabase.${imageNote}`);
+        ? `Pop-up "${result.campaign.title}" guardado y sincronizado con Supabase.`
+        : `Pop-up "${result.campaign.title}" guardado en este dispositivo. Aplica la migración del Módulo 4 para sincronizarlo con Supabase.${imageNote}`);
     } catch {
       setError('No pudimos guardar la campaña. Inténtalo otra vez.');
     } finally {
@@ -153,10 +153,10 @@ export function CampaignManager() {
       ]));
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Campaña ${active ? 'activada' : 'desactivada'} en Supabase.`
-        : `Campaña ${active ? 'activada' : 'desactivada'} en este dispositivo. Se sincronizará cuando la sesión tenga permisos administrativos.`);
+        ? `Pop-up ${active ? 'activado' : 'desactivado'} en Supabase.`
+        : `Pop-up ${active ? 'activado' : 'desactivado'} en este dispositivo. Se sincronizará cuando la sesión tenga permisos administrativos.`);
     } catch {
-      setError('No pudimos cambiar el estado de la campaña.');
+      setError('No pudimos cambiar el estado del pop-up.');
     } finally {
       setBusy(null);
     }
@@ -170,10 +170,10 @@ export function CampaignManager() {
       setConfirmId(null);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? 'Campaña eliminada de este dispositivo y de Supabase.'
-        : 'Campaña eliminada de este dispositivo. La copia remota se borrará cuando la sesión tenga permisos de administrador en Supabase.');
+        ? 'Pop-up eliminado de este dispositivo y de Supabase.'
+        : 'Pop-up eliminado de este dispositivo. La copia remota se borrará cuando la sesión tenga permisos de administrador en Supabase.');
     } catch {
-      setError('No pudimos eliminar la campaña. Inténtalo otra vez.');
+      setError('No pudimos eliminar el pop-up. Inténtalo otra vez.');
     } finally {
       setDeleting(null);
     }
@@ -196,31 +196,31 @@ export function CampaignManager() {
   return <View style={styles.wrap}>
     <View style={styles.titleRow}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Badge tone="green" dot>Módulo 4 · Publicidad y comunicación</Badge>
-        <Text type="subtitle">Campañas y Pop-ups</Text>
+        <Badge tone="green" dot>Módulo 4 · Mensajes emergentes</Badge>
+        <Text type="subtitle">Pop-ups</Text>
         <Text type="small" themeColor="textSecondary">
           Crea mensajes emergentes para informar, educar o promocionar iniciativas del distrito.
           Elige si se dirigen a ciudadanos, a conductores o a ambos y con qué frecuencia se muestran.
         </Text>
       </View>
-      <AppButton compact icon="＋" title="Nueva campaña" color={CAMPAIGN_UI.primary} onPress={openCreate} />
+      <AppButton compact icon="＋" title="Nuevo pop-up" color={CAMPAIGN_UI.primary} onPress={openCreate} />
     </View>
 
     {notice ? <Notice success>{notice}</Notice> : null}
     {error && !editing ? <Notice error>{error}</Notice> : null}
     {source === 'demo'
-      ? <Notice>Estás viendo campañas de demostración. Aplica la migración del Módulo 4 para leer y escribir en Supabase.</Notice>
+      ? <Notice>Estás viendo pop-ups de demostración. Aplica la migración del Módulo 4 para leer y escribir en Supabase.</Notice>
       : source === 'local'
         ? <Notice>Los cambios se guardan en este dispositivo. Para publicarlos al instante en Supabase, inicia sesión con una cuenta administrativa real y aplica la migración del Módulo 4.</Notice>
-        : <Notice success>Conectado a Supabase: las campañas activas se publican en los dispositivos de su público objetivo (ciudadanos, conductores o ambos).</Notice>}
+        : <Notice success>Conectado a Supabase: los pop-ups activos se publican en los dispositivos de su público objetivo (ciudadanos, conductores o ambos).</Notice>}
 
     <View style={styles.stats}>
-      <Stat value={counts.actividad} label="campañas activas" icon="🟢" />
-      <Stat value={counts.programadas} label="programadas" icon="🗓️" />
-      <Stat value={counts.vencidas + counts.desactivadas} label="vencidas o pausadas" icon="⏸️" />
+      <Stat value={counts.actividad} label="pop-ups activos" icon="🟢" />
+      <Stat value={counts.programadas} label="programados" icon="🗓️" />
+      <Stat value={counts.vencidas + counts.desactivadas} label="vencidos o pausados" icon="⏸️" />
     </View>
 
-    <SectionTitle action={<Badge tone="gray">{visible.length} campaña(s)</Badge>}>Campañas creadas</SectionTitle>
+    <SectionTitle action={<Badge tone="gray">{visible.length} pop-up(s)</Badge>}>Pop-ups creados</SectionTitle>
     <Chips values={FILTERS.map((item) => item.label)} value={FILTERS.find((item) => item.id === filter)?.label ?? 'Todas'}
       onChange={(label) => setFilter(FILTERS.find((item) => item.label === label)?.id ?? 'todas')} />
 
@@ -283,15 +283,15 @@ export function CampaignManager() {
         </View>
 
         {confirmId === campaign.id ? <View style={styles.confirmBox}>
-          <Text type="small" style={{ flex: 1 }}>¿Eliminar esta campaña? Dejará de mostrarse a su público objetivo.</Text>
+          <Text type="small" style={{ flex: 1 }}>¿Eliminar este pop-up? Dejará de mostrarse a su público objetivo.</Text>
           <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === campaign.id}
             onPress={() => void remove(campaign.id)} />
           <AppButton compact variant="secondary" title="Cancelar" disabled={deleting === campaign.id}
             onPress={() => setConfirmId(null)} />
         </View> : null}
       </Card>;
-    }) : <EmptyState icon="📣" title="Sin campañas en esta vista"
-      description="Crea una nueva campaña o cambia el filtro para revisar las existentes." />}
+    }) : <EmptyState icon="📣" title="Sin pop-ups en esta vista"
+      description="Crea un nuevo pop-up o cambia el filtro para revisar los existentes." />}
 
     <Modal visible={editing} animationType="slide" presentationStyle="pageSheet"
       onRequestClose={() => { if (!saving) setEditing(false); }}>
@@ -300,7 +300,7 @@ export function CampaignManager() {
           <View style={styles.modalHead}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <Badge tone="green" dot>Módulo 4</Badge>
-              <Text type="title">{draft.id ? 'Editar campaña' : 'Nueva campaña'}</Text>
+              <Text type="title">{draft.id ? 'Editar pop-up' : 'Nuevo pop-up'}</Text>
               <Text type="small" themeColor="textSecondary">
                 Define el mensaje, a quién se dirige (ciudadanos, conductores o ambos), su vigencia y la frecuencia con la que verán el pop-up.
               </Text>
@@ -442,7 +442,7 @@ export function CampaignManager() {
         </ScrollView>
 
         <View style={styles.modalFooter}>
-          <AppButton color={CAMPAIGN_UI.primary} title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Crear campaña'}
+          <AppButton color={CAMPAIGN_UI.primary} title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Crear pop-up'}
             loading={saving} disabled={picking} onPress={() => void submit()} />
           <AppButton variant="secondary" title="Cancelar" disabled={saving} onPress={() => setEditing(false)} />
         </View>

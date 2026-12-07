@@ -90,10 +90,13 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const registering = !isDesktop && mode === 'register';
-  // Cuando la sesión administrativa está lista, abrir el panel.
+  // Cuando la sesión está lista, abrir el panel o la vista de conductor.
   useEffect(() => {
-    if (isDesktop && (profile?.role === 'administrativo' || profile?.role === 'supervisor')) {
+    if (!isDesktop) return;
+    if (profile?.role === 'administrativo' || profile?.role === 'supervisor') {
       router.replace('/admin-dashboard');
+    } else if (profile?.role === 'conductor') {
+      router.replace('/collector-route');
     }
   }, [isDesktop, profile, router]);
   const changeMode = (next: AuthMode) => {
@@ -120,6 +123,28 @@ export default function LoginScreen() {
     setLoading(true);
     try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
     finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
+  };
+  /** Acceso de escritorio a la vista de conductor con la misma cuenta del panel. */
+  const submitAsConductor = async () => {
+    if (loading) return;
+    setError(''); setSuccess('');
+    if (!email.trim() || !password.trim()) {
+      setError('Ingresa tu correo y contraseña para entrar como conductor.');
+      return;
+    }
+    setPendingRole('conductor');
+    setLoading(true);
+    try {
+      const result = await signIn(email, password, 'conductor');
+      if (result.status === 'code_sent') {
+        setStep('code'); setCode('');
+        setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para entrar como conductor.`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión como conductor.');
+    } finally {
+      setLoading(false);
+    }
   };
   const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
@@ -374,7 +399,11 @@ export default function LoginScreen() {
             {error ? <Notice error>{error}</Notice> : null}
 
             {isDesktop ? (
-              <AppButton title="Iniciar sesión" icon="→" onPress={() => void submit()} loading={loading} />
+              <View style={styles.roleButtons}>
+                <AppButton title="Iniciar sesión como administrador" icon="🏛️" disabled={loading} loading={loading && pendingRole !== 'conductor'} onPress={() => void submit()} />
+                <AppButton variant="secondary" title="Entrar como conductor" icon="🚛" disabled={loading}
+                  loading={loading && pendingRole === 'conductor'} onPress={() => void submitAsConductor()} />
+              </View>
             ) : (
               <View style={styles.roleButtons}>
                 {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
@@ -391,7 +420,7 @@ export default function LoginScreen() {
 
             <Text type="small" style={styles.help}>
               {isDesktop
-                ? 'Acceso exclusivo del panel administrativo. Si la cuenta está registrada en Supabase con rol administrativo, los cambios se guardan en la nube; si aún no existe allí, se guardan en este dispositivo.'
+                ? 'Acceso al panel administrativo o a la vista de conductor con una cuenta habilitada. La misma cuenta puede usar ambos accesos; el código de 6 dígitos llega a su correo.'
                 : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la administración debe crear tu cuenta desde el panel administrativo.' :
                   'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>

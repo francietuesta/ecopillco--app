@@ -258,13 +258,32 @@ export function useNotifications(role: NoticeRole) {
     setNotifications((current) => [notification, ...current]);
   }, []);
 
+  /**
+   * Elimina un aviso de la bandeja y, si Supabase está disponible, también de la
+   * tabla `notificaciones`. Devuelve false si no se pudo borrar en el servidor
+   * (en ese caso el aviso vuelve a la bandeja).
+   */
+  const remove = useCallback(async (id: string): Promise<boolean> => {
+    const removed = notifications.find((item) => item.id === id);
+    setNotifications((current) => current.filter((item) => item.id !== id));
+    if (demo) return true;
+    try {
+      const { error } = await supabase.from('notificaciones').delete().eq('id', id);
+      if (error) throw error;
+      return true;
+    } catch {
+      if (removed) setNotifications((current) => [removed, ...current]);
+      return false;
+    }
+  }, [demo, notifications]);
+
   const refresh = useCallback(() => {
     setLoading(true);
     setVersion((value) => value + 1);
   }, []);
 
   return {
-    notifications, loading, demo, markAsRead, addLocal, refresh,
+    notifications, loading, demo, markAsRead, addLocal, remove, refresh,
     unreadCount: notifications.filter((item) => !item.leido).length,
   };
 }

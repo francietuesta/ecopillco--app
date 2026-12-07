@@ -1,26 +1,35 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, Notice } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
+import {
+  NEWS_CATEGORIES, formatNewsDate, isNewsLive, loadNews, newsCategoryMeta,
+  type NewsPost,
+} from '@/lib/news';
 
-const news = [
-  { id: 1, title: 'Nueva planta de valorización de residuos orgánicos', category: 'Noticias', description: 'El municipio inaugura una planta procesadora de compost para transformar residuos domiciliarios en abono para los parques.', date: '15 may 2026' },
-  { id: 2, title: '¡Juntos mantenemos Pillcomarca limpio y verde!', category: 'Campañas', description: 'Participa en la jornada vecinal de recolección de botellas plásticas y cartón. Una pequeña acción hace una gran diferencia.', date: '12 may 2026' },
-  { id: 3, title: 'Horario especial por feriado patronal', category: 'Avisos', description: 'El servicio de recolección nocturna se adelantará a las 18:00 horas durante los días festivos.', date: '10 may 2026' },
-  { id: 4, title: 'Aprende a separar tus residuos en casa', category: 'Noticias', description: 'Talleres gratuitos para juntas vecinales sobre residuos orgánicos, reciclables y no aprovechables.', date: '05 may 2026' },
-];
-
-const categoryMeta: Record<string, { icon: string; tint: string; tone: 'green' | 'blue' | 'amber' }> = {
-  Noticias: { icon: '📰', tint: '#E9F1FE', tone: 'blue' },
-  Campañas: { icon: '🌿', tint: UI.tint, tone: 'green' },
-  Avisos: { icon: '📢', tint: '#FEF0DE', tone: 'amber' },
-};
+const FILTERS = ['Todas', ...NEWS_CATEGORIES.map((item) => item.id)];
 
 export default function NewsScreen() {
+  const [posts, setPosts] = useState<NewsPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [filter, setFilter] = useState('Todas');
-  const visible = news.filter((n) => filter === 'Todas' || n.category === filter);
+
+  useEffect(() => {
+    let active = true;
+    void loadNews()
+      .then((result) => { if (active) setPosts(result.posts); })
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [reloadKey]);
+
+  const published = posts.filter((item) => isNewsLive(item));
+  const visible = published.filter((item) => filter === 'Todas' || item.category === filter);
+
   return <AppScreen title="Novedades" subtitle="Tu comunidad, al día" footer={<CitizenNav active="Novedades" />}>
     <NoticeBanner location="novedades" />
     <HeroCard>
@@ -34,17 +43,25 @@ export default function NewsScreen() {
       </View>
     </HeroCard>
 
-    <Chips values={['Todas', 'Noticias', 'Campañas', 'Avisos']} value={filter} onChange={setFilter} />
+    <Chips values={FILTERS} value={filter} onChange={setFilter} />
 
-    {visible.length ? visible.map((item) => {
-      const meta = categoryMeta[item.category];
+    {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando novedades" /> : null}
+
+    {!loading && failed && !published.length ? <Notice error>
+      No pudimos cargar las novedades. Revisa tu conexión e inténtalo otra vez.
+    </Notice> : null}
+
+    {!loading && visible.length ? visible.map((item) => {
+      const meta = newsCategoryMeta(item.category);
       return <Card key={item.id} style={styles.card}>
+        {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.banner}
+          accessibilityLabel={`Imagen de la novedad: ${item.title}`} resizeMode="cover" /> : null}
         <View style={styles.cardTop}>
           <View style={[styles.icon, { backgroundColor: meta.tint }]}><Text style={styles.iconText}>{meta.icon}</Text></View>
           <View style={{ flex: 1, gap: 5 }}>
             <View style={styles.metaRow}>
               <Badge tone={meta.tone}>{item.category}</Badge>
-              <Text style={styles.date}>{item.date}</Text>
+              <Text style={styles.date}>{formatNewsDate(item.publishedAt)}</Text>
             </View>
             <Text type="subtitle" style={styles.title}>{item.title}</Text>
           </View>
@@ -55,7 +72,18 @@ export default function NewsScreen() {
           <Text style={styles.bylineText}>Información del distrito</Text>
         </View>
       </Card>;
-    }) : <EmptyState title="Sin novedades por ahora" description="No hay publicaciones en esta categoría. Prueba con otro filtro." />}
+    }) : null}
+
+    {!loading && !visible.length ? <EmptyState title="Sin novedades por ahora"
+      description={failed
+        ? 'No pudimos conectarnos. Pulsa «Actualizar novedades» para volver a intentarlo.'
+        : 'El municipio todavía no publicó novedades en esta categoría. Prueba con otro filtro.'} /> : null}
+
+    {!loading ? <AppButton secondary title="Actualizar novedades" onPress={() => {
+      setLoading(true);
+      setFailed(false);
+      setReloadKey((value) => value + 1);
+    }} /> : null}
   </AppScreen>;
 }
 
@@ -66,6 +94,7 @@ const styles = StyleSheet.create({
   heroText: { color: 'rgba(255,255,255,0.88)', fontSize: 12.5, lineHeight: 18 },
   heroEmoji: { fontSize: 42, lineHeight: 52 },
   card: { gap: 12 },
+  banner: { width: '100%', height: 160, borderRadius: 14, backgroundColor: '#E6EBF3' },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconText: { fontSize: 23, lineHeight: 29 },

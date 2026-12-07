@@ -1,24 +1,20 @@
-import { useCallback, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, SearchBar, SectionTitle } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { formatPoints, loadCitizenBalance, type CitizenBalance } from '@/lib/citizen-balance';
+import {
+  BENEFIT_CATEGORIES, BENEFIT_DISTRICTS,
+  benefitCategoryMeta, benefitDateRange, isBenefitLive, loadBenefitCampaigns,
+  seedBenefitCampaigns, type BenefitCampaign,
+} from '@/lib/benefit-campaigns';
 import { useSession } from '@/lib/session';
 import { formatKg } from '@/lib/waste-typing';
 
-const promotions = [
-  { id: 1, store: 'EcoMarket Los Pinos', district: 'Pillcomarca', category: 'Comercios', discount: '15% OFF', description: 'En productos ecológicos y biodegradables.', validity: 'Hasta el 31 de mayo de 2026', code: 'ECO-PINOS-15' },
-  { id: 2, store: 'LavaCar El Trébol', district: 'Pillcomarca', category: 'Servicios', discount: '20% OFF', description: 'Lavado ecológico vehicular con ahorro de agua.', validity: 'Hasta el 25 de mayo de 2026', code: 'TREBOL-20OFF' },
-  { id: 3, store: 'Feria Verde Municipal', district: 'Huánuco', category: 'Eventos', discount: 'Ingreso libre', description: 'Intercambia botellas plásticas por plantas y abono orgánico.', validity: '20 de mayo de 2026', code: 'FERIA-VERDE-2026' },
-  { id: 4, store: 'Café Orgánico Pillco', district: 'Pillcomarca', category: 'Comercios', discount: '10% OFF', description: 'En bebidas calientes presentando tu constancia de reciclaje.', validity: 'Hasta el 30 de junio de 2026', code: 'CAFE-VERDE-10' },
-];
-type Promotion = typeof promotions[number];
-
-const categoryIcon: Record<string, string> = { Comercios: '🛍️', Servicios: '🧼', Eventos: '🎪' };
-const categoryTint: Record<string, string> = { Comercios: '#E8F1FE', Servicios: '#E9F1FE', Eventos: '#FEF0DE' };
+const CATEGORY_LABELS = ['Todas', ...BENEFIT_CATEGORIES.map((item) => item.label)];
 
 export default function PromotionsScreen() {
   const { profile } = useSession();
@@ -27,14 +23,28 @@ export default function PromotionsScreen() {
     [profile?.id, profile?.email],
   );
   const { data: balance } = useRemoteData<CitizenBalance | null>(loadBalance, null);
+  const [campaigns, setCampaigns] = useState<BenefitCampaign[]>([]);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(true);
   const [district, setDistrict] = useState('Pillcomarca');
   const [filter, setFilter] = useState('Todas');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<Promotion | null>(null);
+  const [selected, setSelected] = useState<BenefitCampaign | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadBenefitCampaigns()
+      .then((result) => { if (active) setCampaigns(result.campaigns); })
+      .catch(() => { if (active) setCampaigns(seedBenefitCampaigns()); })
+      .finally(() => { if (active) setLoadingCampaigns(false); });
+    return () => { active = false; };
+  }, []);
+
   const query = search.trim().toLowerCase();
-  const visible = promotions.filter((p) => p.district === district
-    && (filter === 'Todas' || p.category === filter)
-    && (!query || `${p.store} ${p.description} ${p.discount}`.toLowerCase().includes(query)));
+  const visible = campaigns.filter((campaign) => isBenefitLive(campaign)
+    && campaign.district === district
+    && (filter === 'Todas' || benefitCategoryMeta(campaign.category).label === filter)
+    && (!query || `${campaign.store} ${campaign.description} ${campaign.discount} ${campaign.code}`
+      .toLowerCase().includes(query)));
   const balanceDemo = balance?.source === 'demo';
 
   return <AppScreen title="Beneficios" subtitle="Canjea con tu comunidad" footer={<CitizenNav active="Beneficios" />}>
@@ -80,26 +90,31 @@ export default function PromotionsScreen() {
 
     <View style={{ gap: 10 }}>
       <Text type="smallBold" style={styles.filterLabel}>Explora por distrito</Text>
-      <Chips values={['Pillcomarca', 'Amarilis', 'Huánuco', 'Cayhuayna']} value={district} onChange={setDistrict} />
+      <Chips values={BENEFIT_DISTRICTS} value={district} onChange={setDistrict} />
     </View>
-    <Chips values={['Todas', 'Comercios', 'Servicios', 'Eventos']} value={filter} onChange={setFilter} />
+    <Chips values={CATEGORY_LABELS} value={filter} onChange={setFilter} />
 
     <SectionTitle action={<Badge tone="gray" dot>Referencia</Badge>}>Todos los beneficios</SectionTitle>
 
-    {visible.length ? <View style={styles.grid}>{visible.map((promo) => <Card key={promo.id} style={styles.card}>
-      <View style={styles.cardTop}>
-        <View style={[styles.icon, { backgroundColor: categoryTint[promo.category] ?? UI.tint }]}>
-          <Text style={styles.iconText}>{categoryIcon[promo.category] ?? '🎁'}</Text>
+    {loadingCampaigns ? <ActivityIndicator color={UI.primary} /> : visible.length ? <View style={styles.grid}>{visible.map((campaign) => {
+      const category = benefitCategoryMeta(campaign.category);
+      return <Card key={campaign.id} style={styles.card}>
+        {campaign.imageUrl ? <Image source={{ uri: campaign.imageUrl }} style={styles.cardBanner}
+          accessibilityLabel={`Banner de ${campaign.store}`} resizeMode="cover" /> : null}
+        <View style={styles.cardTop}>
+          <View style={[styles.icon, { backgroundColor: category.tint }]}>
+            <Text style={styles.iconText}>{category.icon}</Text>
+          </View>
+          <View style={styles.discountTag}><Text style={styles.discountTagText}>beneficio</Text></View>
         </View>
-        <View style={styles.discountTag}><Text style={styles.discountTagText}>descuento</Text></View>
-      </View>
-      <Text style={styles.discount} numberOfLines={1}>{promo.discount}</Text>
-      <Text type="smallBold" numberOfLines={2} style={styles.store}>{promo.store}</Text>
-      <Text type="small" themeColor="textSecondary" numberOfLines={2} style={styles.description}>{promo.description}</Text>
-      <Text style={styles.validity} numberOfLines={1}>{promo.validity}</Text>
-      <AppButton compact variant="outline" title="Ver" onPress={() => setSelected(promo)} />
-    </Card>)}</View>
-      : <EmptyState title="Pronto habrá más beneficios" description="No hay resultados para este distrito y categoría. Explora otra selección." />}
+        <Text style={styles.discount} numberOfLines={2}>{campaign.discount}</Text>
+        <Text type="smallBold" numberOfLines={2} style={styles.store}>{campaign.store}</Text>
+        {campaign.description ? <Text type="small" themeColor="textSecondary" numberOfLines={2} style={styles.description}>{campaign.description}</Text> : null}
+        <Text style={styles.validity} numberOfLines={1}>{benefitDateRange(campaign)}</Text>
+        <AppButton compact variant="outline" title="Ver" onPress={() => setSelected(campaign)} />
+      </Card>;
+    })}</View>
+      : <EmptyState title="Pronto habrá más beneficios" description="No hay campañas activas para este distrito y categoría. Explora otra selección." />}
 
     <View style={styles.ecoNote}>
       <Text style={styles.ecoNoteIcon}>♻️</Text>
@@ -110,13 +125,22 @@ export default function PromotionsScreen() {
     <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
       <View style={styles.overlay}><ScrollView contentContainerStyle={styles.modalScroll}>
         <Card style={styles.modal}>
-          <View style={styles.modalIcon}><Text style={styles.modalIconText}>{categoryIcon[selected?.category ?? ''] ?? '🎁'}</Text></View>
-          <Badge>Beneficio EcoPillco</Badge>
+          {selected?.imageUrl ? <Image source={{ uri: selected.imageUrl }} style={styles.modalBanner}
+            accessibilityLabel={`Banner de ${selected.store}`} resizeMode="cover" /> : null}
+          <View style={styles.modalIcon}>
+            <Text style={styles.modalIconText}>{selected ? benefitCategoryMeta(selected.category).icon : '🎁'}</Text>
+          </View>
+          <Badge>{selected ? benefitCategoryMeta(selected.category).label : 'Beneficio EcoPillco'}</Badge>
           <Text style={styles.modalDiscount}>{selected?.discount}</Text>
           <Text type="subtitle">{selected?.store}</Text>
-          <Text themeColor="textSecondary">{selected?.description}</Text>
-          <View style={styles.code}><Text type="small" themeColor="textSecondary">Código del beneficio</Text><Text selectable type="smallBold" style={styles.codeValue}>{selected?.code}</Text></View>
-          <Text type="small" themeColor="textSecondary">{selected?.validity}. Confirma las condiciones y vigencia con el comercio antes de usarlo.</Text>
+          {selected?.description ? <Text themeColor="textSecondary">{selected.description}</Text> : null}
+          {selected?.code ? <View style={styles.code}>
+            <Text type="small" themeColor="textSecondary">Código del beneficio</Text>
+            <Text selectable type="smallBold" style={styles.codeValue}>{selected.code}</Text>
+          </View> : null}
+          <Text type="small" themeColor="textSecondary">
+            {selected ? `Válido del ${benefitDateRange(selected)}.` : ''} Confirma las condiciones y vigencia con el comercio antes de usarlo.
+          </Text>
           <AppButton title="Entendido" onPress={() => setSelected(null)} />
         </Card></ScrollView></View>
     </Modal>
@@ -140,6 +164,7 @@ const styles = StyleSheet.create({
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: { flexGrow: 1, flexBasis: '45%', padding: 12, gap: 7 },
+  cardBanner: { width: '100%', aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#E6EBF3' },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 },
   icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconText: { fontSize: 24, lineHeight: 30 },
@@ -157,6 +182,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(10,32,63,0.45)' },
   modalScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   modal: { width: '100%', maxWidth: 440, gap: 16, padding: 22, ...cardShadow },
+  modalBanner: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: '#E6EBF3' },
   modalIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   modalIconText: { fontSize: 30, lineHeight: 38 },
   modalDiscount: { fontSize: 32, lineHeight: 40, color: UI.primaryDark, fontWeight: '800', letterSpacing: -1 },

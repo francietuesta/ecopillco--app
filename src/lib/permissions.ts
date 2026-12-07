@@ -6,6 +6,7 @@ export type Permission =
   | 'reportes'
   | 'usuarios'
   | 'campanas'
+  | 'novedades'
   | 'segregacion'
   | 'equipo'
   | 'exportaciones'
@@ -14,7 +15,7 @@ export type Permission =
 
 export const ALL_PERMISSIONS: Permission[] = [
   'monitoreo', 'programacion', 'reportes', 'usuarios', 'campanas',
-  'segregacion', 'equipo', 'exportaciones', 'avisos', 'puntos',
+  'novedades', 'segregacion', 'equipo', 'exportaciones', 'avisos', 'puntos',
 ];
 
 export const PERMISSION_META: { id: Permission; label: string; detail: string }[] = [
@@ -22,7 +23,8 @@ export const PERMISSION_META: { id: Permission; label: string; detail: string }[
   { id: 'programacion', label: 'Programación', detail: 'Rutas, cuadrillas, horarios y geocercas.' },
   { id: 'reportes', label: 'Reportes', detail: 'Alertas ciudadanas, incidencias y despacho.' },
   { id: 'usuarios', label: 'Usuarios', detail: 'Crear cuentas, roles y permisos.' },
-  { id: 'campanas', label: 'Campañas', detail: 'Pop-ups y publicidad institucional.' },
+  { id: 'campanas', label: 'Campañas', detail: 'Campañas de beneficios y pop-ups informativos.' },
+  { id: 'novedades', label: 'Novedades', detail: 'Noticias, campañas y avisos para los ciudadanos.' },
   { id: 'segregacion', label: 'Segregación', detail: 'Padrón de vecinos identificados por DNI.' },
   { id: 'equipo', label: 'Equipo', detail: 'Titulares, auxiliares y vehículos.' },
   { id: 'exportaciones', label: 'Exportaciones', detail: 'Descargar la información en Excel.' },

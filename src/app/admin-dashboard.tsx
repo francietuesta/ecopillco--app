@@ -5,6 +5,8 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
+import { NewsManager } from '@/components/ui/news-manager';
+import { BenefitManager } from '@/components/ui/benefit-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { SegregationCollectionControl } from '@/components/ui/segregation-collection-control';
 import { OperationsTeam } from '@/components/ui/operations-team';
@@ -49,7 +51,9 @@ const TABS = [
   { label: 'Reportes y Ayuda', icon: '⚑', permission: 'reportes' },
   { label: 'Registros', icon: '▤', permission: 'reportes' },
   { label: 'Segregación', icon: '♻️', permission: 'segregacion' },
-  { label: 'Campañas y Pop-ups', icon: '📣', permission: 'campanas' },
+  { label: 'Campañas', icon: '🎁', permission: 'campanas' },
+  { label: 'Pop-ups', icon: '📣', permission: 'campanas' },
+  { label: 'Novedades', icon: '📰', permission: 'novedades' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
   { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
 ] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
@@ -100,10 +104,20 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     title: 'Vecinos empadronados',
     subtitle: 'Acumulado total en toneladas y por cada vecino empadronado. Agrega, da de baja o quita a los vecinos que separan residuos en casa: su DNI es el QR que escanea el conductor.',
   },
-  'Campañas y Pop-ups': {
+  'Campañas': {
+    badge: 'Beneficios para la comunidad',
+    title: 'Campañas que premian\ntu compromiso.',
+    subtitle: 'Crea y programa promociones de comercios aliados. Las campañas activas aparecen en la sección Beneficios de la app del ciudadano.',
+  },
+  'Pop-ups': {
     badge: 'Publicidad y comunicación',
     title: 'Mensajes que llegan,\njusto a tiempo.',
-    subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales para los vecinos.',
+    subtitle: 'Crea, programa y pausa pop-ups informativos, educativos y comerciales que se muestran al abrir la app.',
+  },
+  Novedades: {
+    badge: 'Comunicación del distrito',
+    title: 'Novedades para\ntu comunidad.',
+    subtitle: 'Publica noticias, campañas y avisos que los ciudadanos verán en el menú «Novedades» de su app.',
   },
   Equipo: {
     badge: 'Talento del servicio',
@@ -525,7 +539,11 @@ export default function AdminDashboardScreen() {
           <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
         </> : null}
 
-        {activeTab === 'Campañas y Pop-ups' ? <CampaignManager /> : null}
+        {activeTab === 'Campañas' ? <BenefitManager /> : null}
+
+        {activeTab === 'Pop-ups' ? <CampaignManager /> : null}
+
+        {activeTab === 'Novedades' ? <NewsManager /> : null}
 
         {activeTab === 'Segregación' ? <>
           <SectionTitle action={<Badge tone="green" dot>Toneladas y por vecino</Badge>}>

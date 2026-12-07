@@ -22,8 +22,15 @@ import {
  * abre desde la app móvil (Inicio → Avisos y Servicios → Avisos).
  */
 
-function NoticeCard({ notification, onRead }: { notification: AppNotification; onRead: () => void }) {
+function NoticeCard({ notification, onRead, onDelete, deleting = false }: {
+  notification: AppNotification;
+  onRead: () => void;
+  /** Solo el administrador puede eliminar avisos. */
+  onDelete?: () => void;
+  deleting?: boolean;
+}) {
   const meta = noticeTypeMeta(notification.tipo);
+  const [confirming, setConfirming] = useState(false);
   return <Card style={styles.noticeCard}>
     <View style={styles.noticeHead}>
       <View style={styles.noticeIcon}>
@@ -48,8 +55,22 @@ function NoticeCard({ notification, onRead }: { notification: AppNotification; o
       : null}
     <View style={styles.noticeFoot}>
       <Text type="small" themeColor="textSecondary">{formatNoticeDate(notification.fecha_enviado || notification.created_at)}</Text>
-      {notification.leido ? null : <AppButton compact variant="secondary" title="Marcar leído" onPress={onRead} />}
+      <View style={styles.noticeActions}>
+        {notification.leido ? null : <AppButton compact variant="secondary" title="Marcar leído"
+          disabled={deleting} onPress={onRead} />}
+        {onDelete ? <AppButton compact variant="danger" title="Eliminar" disabled={deleting || confirming}
+          onPress={() => setConfirming(true)} /> : null}
+      </View>
     </View>
+    {onDelete && confirming ? <View style={styles.confirmBox}>
+      <Text type="small" style={{ flex: 1 }}>
+        ¿Eliminar este aviso? Dejará de mostrarse en la bandeja de los destinatarios y no se podrá recuperar.
+      </Text>
+      <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting}
+        onPress={() => { setConfirming(false); onDelete(); }} />
+      <AppButton compact variant="secondary" title="Cancelar" disabled={deleting}
+        onPress={() => setConfirming(false)} />
+    </View> : null}
   </Card>;
 }
 
@@ -100,9 +121,10 @@ export function AdminNotificationsScreen() {
   const [banner, setBanner] = useState(false);
   const [bannerLocation, setBannerLocation] = useState<NoticeBannerLocation>('inicio');
   const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
-  const { notifications, loading, demo, markAsRead, addLocal, unreadCount, refresh } = useNotifications('administrativo');
+  const { notifications, loading, demo, markAsRead, addLocal, remove, unreadCount, refresh } = useNotifications('administrativo');
 
   const pickImage = async () => {
     if (picking || sending) return;
@@ -185,6 +207,24 @@ export function AdminNotificationsScreen() {
     setFeedbackError('');
   };
 
+  /** Deja el formulario en blanco para redactar un aviso nuevo. */
+  const resetForm = () => {
+    setTitulo(''); setContenido(''); setSector(''); setImagen(null);
+    setBanner(false); setBannerLocation('inicio'); setTipo('horario'); setPara('todos');
+    setFeedback('Formulario listo: redacta arriba el nuevo aviso y envíalo.'); setFeedbackError('');
+  };
+
+  const deleteNotice = async (id: string) => {
+    setDeletingId(id); setFeedback(''); setFeedbackError('');
+    const ok = await remove(id);
+    setDeletingId(null);
+    if (ok) {
+      setFeedback('Aviso eliminado. Redacta arriba el nuevo aviso que lo reemplazará.');
+    } else {
+      setFeedbackError('No se pudo eliminar el aviso. Verifica los permisos de la cuenta y la migración de Supabase.');
+    }
+  };
+
   const selectedBannerLocation = NOTICE_BANNER_LOCATIONS.find((item) => item.id === bannerLocation)
     ?? NOTICE_BANNER_LOCATIONS[0];
 
@@ -203,7 +243,8 @@ export function AdminNotificationsScreen() {
     {feedback && feedback.includes('no se pudo') ? <Notice>{feedback}</Notice> : null}
     {feedbackError ? <Notice error>{feedbackError}</Notice> : null}
 
-    <SectionTitle>Redactar aviso</SectionTitle>
+    <SectionTitle action={<AppButton compact variant="secondary" title="Nuevo aviso"
+      disabled={sending || picking} onPress={resetForm} />}>Redactar aviso</SectionTitle>
 
     <View style={styles.formGroup}>
       <Field label="Título del aviso" icon="✏️" placeholder="Ej. Cambio de horario de recolección"
@@ -289,7 +330,9 @@ export function AdminNotificationsScreen() {
     {demo ? <Notice>Avisos de demostración: aplica la migración del Módulo 7 para persistirlos en Supabase y compartirlos con los demás dispositivos.</Notice> : null}
     {loading ? <ActivityIndicator color={UI.primary} />
       : notifications.length ? notifications.map((item) => <NoticeCard key={item.id} notification={item}
-        onRead={() => void markAsRead(item.id)} />)
+        onRead={() => void markAsRead(item.id)}
+        onDelete={() => void deleteNotice(item.id)}
+        deleting={deletingId === item.id} />)
         : <EmptyState icon="📣" title="Sin avisos enviados" description="Redacta el primer aviso para que aparezca en esta bandeja." />}
     <AppButton secondary title="Actualizar bandeja" loading={loading} onPress={refresh} />
   </AppScreen>;
@@ -314,6 +357,11 @@ const styles = StyleSheet.create({
   noticeBody: { fontSize: 13, lineHeight: 19 },
   noticeImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#E6EBF3' },
   noticeFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  confirmBox: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+    backgroundColor: '#FDF1EF', borderWidth: 1, borderColor: '#F3C9C2', borderRadius: 12, padding: 10,
+  },
   formGroup: { gap: 8 },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { fontSize: 11.5, lineHeight: 16 },

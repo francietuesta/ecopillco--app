@@ -50,13 +50,23 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="privacy" />
       <Stack.Screen name="eliminar-cuenta" />
       <Stack.Protected guard={profile?.role !== 'administrativo' && profile?.role !== 'supervisor'}><Stack.Screen name="login" /></Stack.Protected>
-      <Stack.Protected guard={profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
-        <Stack.Screen name="admin-dashboard" />
-        <Stack.Screen name="field-registro" />
-        <Stack.Screen name="waste-typing" />
+      <Stack.Protected guard={!!profile}>
         <Stack.Screen name="notifications" />
         <Stack.Screen name="help-tutorials" />
         <Stack.Screen name="account" />
+      </Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
+        <Stack.Screen name="admin-dashboard" />
+      </Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
+        <Stack.Screen name="field-registro" />
+        <Stack.Screen name="waste-typing" />
+      </Stack.Protected>
+      <Stack.Protected guard={profile?.role === 'conductor'}>
+        <Stack.Screen name="collector-route" />
+        <Stack.Screen name="collector-map" />
+        <Stack.Screen name="collector-live-map" />
+        <Stack.Screen name="conductor-profile" />
       </Stack.Protected>
     </Stack> : <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
     <Stack.Screen name="index" />
