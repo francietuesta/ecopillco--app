@@ -5,7 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { cardShadow } from '@/constants/theme';
 import {
-  CAMPAIGN_UI, campaignAudienceMeta, campaignDateRange, campaignTypeMeta, frequencyLabel,
+  CAMPAIGN_UI, campaignTypeMeta,
   listCampaignsForUser, loadCampaigns, markCampaignShown, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
@@ -128,21 +128,6 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
             <Text style={styles.title}>{campaign.title}</Text>
             <Text style={styles.content}>{campaign.content}</Text>
 
-            <View style={styles.metaBox}>
-              <View style={styles.metaRow}>
-                <Text style={styles.metaIcon}>🗓️</Text>
-                <Text style={styles.metaText}>Vigencia: {campaignDateRange(campaign)}</Text>
-              </View>
-              <View style={styles.metaRow}>
-                <Text style={styles.metaIcon}>🔔</Text>
-                <Text style={styles.metaText}>{frequencyLabel(campaign.frequency, campaign.intervalMinutes)}</Text>
-              </View>
-              <View style={styles.metaRow}>
-                <Text style={styles.metaIcon}>👥</Text>
-                <Text style={styles.metaText}>Dirigido a: {campaignAudienceMeta(campaign.audience).short}</Text>
-              </View>
-            </View>
-
             <View style={styles.actions}>
               <AppButton color={CAMPAIGN_UI.primary} title={actionLabel}
                 icon={hasLink ? '→' : undefined}
@@ -177,10 +162,6 @@ const styles = StyleSheet.create({
   body: { padding: 18, paddingTop: 14, gap: 12 },
   title: { color: CAMPAIGN_UI.ink, fontSize: 23, lineHeight: 29, fontWeight: '800', letterSpacing: -0.5 },
   content: { color: '#334155', fontSize: 14.5, lineHeight: 21 },
-  metaBox: { backgroundColor: CAMPAIGN_UI.background, borderRadius: 12, padding: 12, gap: 7 },
-  metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  metaIcon: { fontSize: 13, lineHeight: 19 },
-  metaText: { flex: 1, color: CAMPAIGN_UI.muted, fontSize: 11.5, lineHeight: 17, fontWeight: '600' },
   actions: { gap: 8, marginTop: 2 },
   footnote: { color: '#94A3B8', fontSize: 10.5, lineHeight: 15, textAlign: 'center', fontWeight: '600' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
