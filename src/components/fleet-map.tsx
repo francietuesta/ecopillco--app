@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { CollectionMap } from '@/components/collection-map';
-import { Badge, Notice } from '@/components/ui/app-ui';
+import { Badge } from '@/components/ui/app-ui';
 import { DEMO_POINTS, DEMO_ROUTES, isCoordinate, vehicleOutside, vehiclePosition, type Coordinate, type MapPoint } from '@/lib/georeferencing';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useRemoteData } from '@/hooks/use-remote-data';
@@ -88,8 +88,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
 }
 
 export function FleetMap({ routeId, reports = [], selected, onSelect, home, extraMarkers, service = 'all', showSegregationHouses = true }: FleetMapProps) {
-  const { routes, vehicles, markers, outside, alerts, connected, liveCount, staleCount } = useFleetScene({ routeId, reports, home, extraMarkers, service, showSegregationHouses });
-  const simulatedOutside = alerts.length ? [] : outside;
+  const { routes, vehicles, markers, outside, connected, liveCount, staleCount } = useFleetScene({ routeId, reports, home, extraMarkers, service, showSegregationHouses });
   const houseCount = markers.filter((marker) => marker.kind === 'segregation').length;
   return <View style={{ gap: 12 }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -99,12 +98,6 @@ export function FleetMap({ routeId, reports = [], selected, onSelect, home, extr
       {connected ? <Badge tone="blue">Tiempo real conectado</Badge> : null}
       {houseCount ? <Badge tone="green" dot>{houseCount} casa(s) de segregación</Badge> : null}
     </View>
-    {alerts.length > 0 ? <Notice error>
-      ⚠ Alerta automática de geocerca: {alerts.map((alert) => alert.vehicle || alert.routeId).join(', ')} fuera de la ruta asignada.
-    </Notice> : null}
-    {simulatedOutside.length > 0 ? <Notice error>
-      ⚠ Alerta de geocerca: {simulatedOutside.map((v) => v.id).join(', ')} fuera del sector asignado.
-    </Notice> : null}
     <CollectionMap routes={routes} vehicles={vehicles} markers={markers} selected={selected} onSelect={onSelect}
       viewportKey={`${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} />
   </View>;
