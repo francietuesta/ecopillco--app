@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PADRON_GENERAL_2026, type PadronEntry } from '@/constants/padron-general';
+import { PADRON_COORDINATES } from '@/constants/padron-coordinates';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
 import { normalizeRouteId, realRouteById } from '@/lib/route-catalog';
 import { supabase } from '@/lib/supabase';
@@ -70,8 +71,9 @@ export const DEMO_SEGREGATION_CODES: SegregationCode[] = [
   { codigo: 'ECO-SEG-0012', sector: 'Jr. Villa Hermosa · Av. Campo Verde', titular: 'Familia Paredes', activo: true, routeId: 'ruta-6', latitude: -9.96278, longitude: -76.24061, origen: 'demo' },
 ];
 
-function entryFromPadron(entry: PadronEntry): SegregationCode {
+function entryFromPadron(entry: PadronEntry, index: number): SegregationCode {
   const route = realRouteById(entry.routeId);
+  const coordinate = PADRON_COORDINATES[String(index)];
   return {
     codigo: entry.dni || entry.codigoVivienda,
     ...(entry.dni ? { dni: entry.dni } : {}),
@@ -82,12 +84,13 @@ function entryFromPadron(entry: PadronEntry): SegregationCode {
     zona: entry.zona,
     activo: true,
     routeId: entry.routeId,
+    ...(coordinate ? { latitude: coordinate[0], longitude: coordinate[1] } : {}),
     origen: 'padron',
   };
 }
 
 /** Padrón general 2026 completo, listo para el panel administrativo. */
-export const PADRON_SEGREGATION_CODES: SegregationCode[] = PADRON_GENERAL_2026.map(entryFromPadron);
+export const PADRON_SEGREGATION_CODES: SegregationCode[] = PADRON_GENERAL_2026.map((entry, index) => entryFromPadron(entry, index));
 
 /** Claves con las que se identifica un vecino (DNI o código antiguo). */
 function entryKeys(entry: SegregationCode): string[] {
@@ -282,13 +285,20 @@ export async function loadSegregationCodes(): Promise<SegregationCatalog> {
 }
 
 /** Casas empadronadas que ya tienen un punto en el mapa, para dibujarlas sobre la ruta. */
-export const DEMO_SEGREGATION_HOUSES: SegregationCode[] = DEMO_SEGREGATION_CODES
+export const LOCAL_SEGREGATION_HOUSES: SegregationCode[] = PADRON_SEGREGATION_CODES
   .filter((code) => !!segregationCodeCoordinate(code));
+
+/** Los códigos ECO-SEG de demostración no se mezclan con las casas reales del padrón. */
+function isDemoHouse(code: SegregationCode): boolean {
+  return code.origen === 'demo' || code.codigo.startsWith('ECO-SEG-');
+}
 
 /** Carga el padrón activo y devuelve solo las casas ubicadas en el mapa. */
 export async function loadSegregationHouses(): Promise<SegregationCode[]> {
-  const catalog = await loadSegregationCodes();
-  return catalog.codes.filter((code) => !!segregationCodeCoordinate(code));
+  const registry = await loadSegregationRegistry();
+  return registry.codes.filter((code) => (
+    code.activo && !isDemoHouse(code) && !!segregationCodeCoordinate(code)
+  ));
 }
 
 /* ------------------------- Padrón (administración) ------------------------- */

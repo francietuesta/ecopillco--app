@@ -6,7 +6,7 @@ import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_RECYCLING_POINTS, loadRecyclingPoints, recyclingPointCoordinate } from '@/lib/recycling-points';
 import {
-  DEMO_SEGREGATION_HOUSES, loadSegregationHouses, segregationCodeCoordinate, segregationCodeRoute,
+  LOCAL_SEGREGATION_HOUSES, loadSegregationHouses, segregationCodeCoordinate,
   type SegregationCode,
 } from '@/lib/segregation';
 import { useSimulation } from '@/lib/simulation';
@@ -23,16 +23,17 @@ type FleetMapProps = {
   showSegregationHouses?: boolean;
 };
 
-/** Casas del padrón que caen dentro de las rutas visibles, con su código y titular. */
-function segregationMarkers(houses: SegregationCode[], routeIds: Set<string>): MapPoint[] {
+/** Casas del padrón con su código y dirección, listas para agruparse en el mapa. */
+function segregationMarkers(houses: SegregationCode[]): MapPoint[] {
   return houses.flatMap((house) => {
     const coordinate = segregationCodeCoordinate(house);
-    const routeId = segregationCodeRoute(house);
-    if (!coordinate || !routeId || !routeIds.has(routeId)) return [];
+    if (!coordinate) return [];
     return [{
       id: `casa-${house.codigo}`,
       kind: 'segregation' as const,
-      title: `${house.codigo} · ${house.titular || 'Casa empadronada'}`,
+      // En el mapa público se muestra la vivienda y su dirección, no el DNI ni
+      // el nombre del titular. El padrón completo queda en el panel autorizado.
+      title: `${house.codigoVivienda ? `Casa ${house.codigoVivienda}` : 'Casa empadronada'} · ${house.direccion || house.sector}`,
       coordinate,
     }];
   });
@@ -43,7 +44,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
   const { fleet } = useSimulation();
   const { positions, alerts, connected } = useLiveFleet();
   const { data: recyclingPoints } = useRemoteData(loadRecyclingPoints, DEMO_RECYCLING_POINTS);
-  const { data: segregationHouses } = useRemoteData(loadSegregationHouses, DEMO_SEGREGATION_HOUSES);
+  const { data: segregationHouses } = useRemoteData(loadSegregationHouses, LOCAL_SEGREGATION_HOUSES);
   const routes = DEMO_ROUTES.filter((r) =>
     (!routeId || r.id === routeId) && (service === 'all' || r.service === service));
   const routeIds = new Set(routes.map((route) => route.id));
@@ -75,7 +76,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
       kind: 'recycling' as const,
       coordinate: recyclingPointCoordinate(point),
     })),
-    ...(showSegregationHouses ? segregationMarkers(segregationHouses, routeIds) : []),
+    ...(showSegregationHouses ? segregationMarkers(segregationHouses) : []),
     ...extraMarkers,
     ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
     ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({ id: `report-${r.id}`, title: `${r.descripcion} · ${r.estado}`, kind: 'report' as const, coordinate: { latitude: r.lat, longitude: r.lng } })),
@@ -96,7 +97,7 @@ export function FleetMap({ routeId, reports = [], selected, onSelect, home, extr
         {liveCount ? `${liveCount} unidad(es) en vivo` : staleCount ? `${staleCount} sin señal` : 'Simulación local'}
       </Badge>
       {connected ? <Badge tone="blue">Tiempo real conectado</Badge> : null}
-      {houseCount ? <Badge tone="green" dot>{houseCount} casa(s) de segregación</Badge> : null}
+      {houseCount ? <Badge tone="green" dot>🏠 {houseCount} casa(s) del padrón</Badge> : null}
     </View>
     <CollectionMap routes={routes} vehicles={vehicles} markers={markers} selected={selected} onSelect={onSelect}
       viewportKey={`${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} />

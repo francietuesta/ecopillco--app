@@ -390,7 +390,7 @@ export default function AdminDashboardScreen() {
               <View style={styles.vehicleHead}>
                 <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.truck} · {route.name}</Text>
+                  <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.name}</Text>
                   <Text type="small" themeColor="textSecondary">{route.sector}</Text>
                 </View>
                 <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
@@ -399,7 +399,7 @@ export default function AdminDashboardScreen() {
             </Card>;
           })}
           <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
-          <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.truck}` : `Probar desvío de ${firstRoute.truck}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+          <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.name}` : `Probar desvío de ${firstRoute.name}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
           <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y pueden variar. Cada sesión muestra su propio recorrido.</Notice>
           <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
         </> : null}
@@ -428,7 +428,7 @@ export default function AdminDashboardScreen() {
           <Card>
             {kpis.routes.length ? kpis.routes.map((route) => <View key={route.routeId} style={styles.kpiRow}>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text type="smallBold" numberOfLines={1}>{route.routeName} · {route.truck}</Text>
+                <Text type="smallBold" numberOfLines={1}>{route.routeName}</Text>
                 <Text type="small" themeColor="textSecondary" numberOfLines={1}>
                   {route.activeDays} día(s) · {route.records} registro(s)
                 </Text>

@@ -3,7 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { DEMO_ROUTES } from '@/lib/georeferencing';
 import { useLiveFleet } from '@/lib/fleet-live';
+
+/** Nombre de la ruta sin prefijos de unidad de demostración. */
+function routeLabel(routeId: string): string {
+  return DEMO_ROUTES.find((route) => route.id === routeId)?.name || routeId;
+}
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -70,7 +76,7 @@ export function GeofenceAlerts() {
           <Text style={styles.iconText}>!</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text type="smallBold">{alert.vehicle || alert.routeId} fuera de la ruta</Text>
+          <Text type="smallBold">{routeLabel(alert.routeId)} fuera de la ruta</Text>
           <Text type="small" themeColor="textSecondary">
             {alert.conductorName || 'Conductor'} · {formatDate(alert.detectedAt)}
           </Text>
@@ -79,7 +85,10 @@ export function GeofenceAlerts() {
       </View>
 
       <View style={styles.meta}>
-        <Text type="small" themeColor="textSecondary">Ruta: {alert.routeId}</Text>
+        <Text type="small" themeColor="textSecondary">Ruta: {routeLabel(alert.routeId)}</Text>
+        {alert.vehicle && !/^EP-/i.test(alert.vehicle)
+          ? <Text type="small" themeColor="textSecondary">Unidad: {alert.vehicle}</Text>
+          : null}
         {alert.distanceMeters !== null
           ? <Text type="small" themeColor="textSecondary">Desvío: {Math.round(alert.distanceMeters)} m</Text>
           : null}

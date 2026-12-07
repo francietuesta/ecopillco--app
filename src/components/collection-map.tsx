@@ -15,8 +15,21 @@ export function CollectionMap(props: CollectionMapProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const scene = JSON.stringify(mapScene(props)).replace(/</g, '\\u003c');
-  useEffect(() => { if (ready) web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${scene}); true;`); }, [scene, ready]);
+  const lastSentMarkers = useRef('');
+  const fullScene = mapScene(props) as unknown as Record<string, unknown>;
+  const markersSignature = JSON.stringify(fullScene.markers ?? []);
+  const sceneJson = JSON.stringify(fullScene);
+  const scene = sceneJson.replace(/</g, '\\u003c');
+  useEffect(() => {
+    if (!ready) return;
+    // Las casas del padrón no cambian cada segundo: se envían una sola vez y
+    // después solo viajan las posiciones de los camiones.
+    const payload = JSON.parse(sceneJson) as Record<string, unknown>;
+    if (markersSignature === lastSentMarkers.current) delete payload.markers;
+    else lastSentMarkers.current = markersSignature;
+    const payloadScene = JSON.stringify(payload).replace(/</g, '\\u003c');
+    web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${payloadScene}); true;`);
+  }, [scene, sceneJson, markersSignature, ready]);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
@@ -31,7 +44,7 @@ export function CollectionMap(props: CollectionMapProps) {
     if (!ready || !props.focusSignal || !target) return;
     web.current?.injectJavaScript(`window.ecopillcoFocus && window.ecopillcoFocus(${target.latitude}, ${target.longitude}); true;`);
   }, [props.focusSignal, props.focusCoordinate, ready]);
-  const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
   const map = <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E9EFF7' }}
     originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
     onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}

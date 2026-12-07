@@ -184,7 +184,7 @@ function HomeScreen() {
           aparecerán en este espacio con sus horarios y su recorrido.
         </Text>
       </Card>
-      <FleetMap service="general" />
+      <FleetMap service="general" showSegregationHouses={false} />
     </> : <>
       <FleetMap routeId={routeId} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>

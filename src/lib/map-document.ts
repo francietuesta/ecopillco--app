@@ -3,10 +3,12 @@
  * to this document; no user credentials. User text uses textContent.
  */
 const LEAFLET_CDN_CSS = '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">';
-const LEAFLET_CDN_JS = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" onload="window.ecopillcoStart()" onerror="window.ecopillcoFailed()"></script>';
+const LEAFLET_CDN_JS = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>';
 // En web los archivos se sirven desde /public/leaflet y se precargan en +html.tsx.
 const LEAFLET_LOCAL_CSS = '<link rel="stylesheet" href="/leaflet/leaflet.css">';
-const LEAFLET_LOCAL_JS = '<script src="/leaflet/leaflet.js" onload="window.ecopillcoStart()" onerror="window.ecopillcoFailed()"></script>';
+const LEAFLET_LOCAL_JS = '<script src="/leaflet/leaflet.js"></script>';
+const CLUSTER_CDN_JS = '<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>';
+const CLUSTER_LOCAL_JS = '<script src="/leaflet/leaflet.markercluster.js"></script>';
 
 const MAP_TEMPLATE = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -17,6 +19,10 @@ __LEAFLET_CSS__
 html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:system-ui,sans-serif}
 .leaflet-container{font:12px system-ui,sans-serif}.leaflet-control-attribution{font-size:10px!important}
 .eco-icon{background:transparent;border:0}.eco-pin{width:30px;height:30px;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px #0F213740;display:flex;align-items:center;justify-content:center;font-size:19px;color:white;font-weight:700}
+.eco-house{width:22px;height:22px;border-radius:50%;background:#16A34A;border:2px solid #fff;box-shadow:0 1px 4px #0F213740;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.eco-cluster{width:40px;height:40px;border-radius:50%;background:#16A34A;border:3px solid #fff;box-shadow:0 2px 8px #0F213740;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:#fff}
+.eco-cluster-emoji{font-size:12px;line-height:13px}.eco-cluster-count{font-size:11px;line-height:12px;font-weight:800}
+.eco-fit-houses a{width:auto!important;height:30px;line-height:30px;padding:0 10px;font-size:11px;font-weight:800;color:#0B4CA8;display:flex!important;align-items:center;justify-content:center;gap:4px;text-decoration:none;white-space:nowrap}
 .eco-truck{width:38px;height:38px;border-radius:13px}.eco-stop{background:#0F2137}.eco-popup{max-width:210px;white-space:normal;line-height:1.5}
 .eco-live .leaflet-top.leaflet-left{display:none}.eco-live .leaflet-bottom{bottom:var(--eco-bottom,16px)}
 #map.eco-drawing .leaflet-top.leaflet-left{display:block}
@@ -37,9 +43,12 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
   window.ecopillcoFailed=function(){document.getElementById('notice').textContent='No se pudo cargar la cartografía. Comprueba tu conexión.';send('error');};
   window.ecopillcoStart=function(){
     if(!window.L){window.ecopillcoFailed();return;}
-    var map=L.map('map',{scrollWheelZoom:false}).setView([-9.9615,-76.2442],15);
+    var map=L.map('map',{scrollWheelZoom:false,preferCanvas:true,maxZoom:18}).setView([-9.9615,-76.2442],15);
     var OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
     var staticLayer=L.layerGroup().addTo(map), trucks={},fences={},signature='',viewport='',selectable=false,scene=null,selection=null;
+    var houseLayer=(typeof L.markerClusterGroup==='function'
+      ? L.markerClusterGroup({maxClusterRadius:55,showCoverageOnHover:false,spiderfyOnMaxZoom:true,disableClusteringAtZoom:18,iconCreateFunction:clusterIcon})
+      : L.layerGroup()).addTo(map);
     var draftLayer=L.layerGroup().addTo(map),edit=null,editSignature='',stroke=null,draftFit=-1;
     var baseLayer=null,googleLayer=null,googleKey='',googleFailedType='',baseType='roadmap',tileRequest=0,attemptedType='';
     function notice(text){var el=document.getElementById('notice');if(!el)return;el.style.display='block';el.textContent=text;}
@@ -112,6 +121,8 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     function color(c){return /^#[a-f0-9]{6}$/i.test(c)?c:'#0F62D6';}
     function icon(kind,c){var symbol={critical:'!',recycling:'♻',segregation:'🏠',report:'⚑',selected:'📍',home:'🏠',user:'📍',truck:'🚛'}[kind]||'●';var size=kind==='truck'?44:36;
       return L.divIcon({className:'eco-icon',html:'<div class="eco-pin '+(kind==='truck'?'eco-truck':'')+'" style="background:'+color(c)+'">'+symbol+'</div>',iconSize:[size,size],iconAnchor:[size/2,size/2]});}
+    function houseIcon(){return L.divIcon({className:'eco-icon',html:'<div class="eco-house">🏠</div>',iconSize:[22,22],iconAnchor:[11,11]});}
+    function clusterIcon(cluster){var count=cluster.getChildCount();return L.divIcon({className:'eco-icon',html:'<div class="eco-cluster"><span class="eco-cluster-emoji">🏠</span><span class="eco-cluster-count">'+count+'</span></div>',iconSize:[40,40],iconAnchor:[20,20]});}
     /* ---- Editor de trazos: la geometría real vive en React Native ---- */
     function drawIcon(kind){
       var extra=kind==='start'?' eco-vertex-start':kind==='end'?' eco-vertex-end':'';
@@ -159,7 +170,15 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       if(points.length>1)post({channel:'ecopillco-map',type:'draw',action:'free',points:points});
     }
     window.ecopillcoRender=function(next){
-      if(!next||!Array.isArray(next.routes)||!Array.isArray(next.markers)||!Array.isArray(next.vehicles))return;
+      if(!next||!Array.isArray(next.routes)||!Array.isArray(next.vehicles))return;
+      // Los marcadores estáticos (casas del padrón) se envían una sola vez. En
+      // las actualizaciones de cada segundo solo viajan rutas y vehículos.
+      var previousMarkers=scene&&Array.isArray(scene.markers)?scene.markers:[];
+      var hasMarkers=Array.isArray(next.markers);
+      var previousMarkersSignature=scene&&typeof scene.markersSignature==='string'?scene.markersSignature:'';
+      var markersSignature=hasMarkers?JSON.stringify(next.markers):previousMarkersSignature;
+      next.markers=hasMarkers?next.markers:previousMarkers;
+      next.markersSignature=markersSignature;
       scene=next;selectable=next.selectable;
       var nextEdit=next.edit||null;
       var nextEditSignature=nextEdit?JSON.stringify(nextEdit):'';
@@ -182,16 +201,24 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       applyTiles(next.tiles,next.mapType);
       var mapElement=document.getElementById('map');
       if(mapElement){mapElement.classList.toggle('eco-live',next.chrome==='full');mapElement.style.setProperty('--eco-bottom',(next.chromeBottomInset||0)+'px');}
-      var nextSignature=JSON.stringify([next.routes,next.markers,next.showGeofence]);
+      var nextSignature=JSON.stringify([next.routes,markersSignature,next.showGeofence]);
       if(nextSignature!==signature){
-        staticLayer.clearLayers();fences={};
+        staticLayer.clearLayers();houseLayer.clearLayers();fences={};
         next.routes.forEach(function(route){
           if(route.points.length>1)L.polyline(route.points.map(xy),{color:color(route.color),weight:5,opacity:0.85}).bindPopup(popup(route.name)).on('click',selectAt).addTo(staticLayer);
           if(next.showGeofence&&route.geofence.length>2)fences[route.id]=L.polygon(route.geofence.map(xy),{color:color(route.color),weight:2,dashArray:'6 6',fillOpacity:0.05}).bindPopup(popup('Geocerca de prueba · '+route.sector)).on('click',selectAt).addTo(staticLayer);
           L.circleMarker(xy(route.referenceStop),{radius:6,color:'white',weight:2,fillColor:color(route.color),fillOpacity:1}).bindPopup(popup('Parada de referencia · '+route.name)).on('click',selectAt).addTo(staticLayer);
         });
-        next.markers.forEach(function(p){var c=p.kind==='recycling'?'#0F62D6':p.kind==='segregation'?'#16A34A':p.kind==='home'?'#0F62D6':p.kind==='user'?'#0B4CA8':p.kind==='critical'?'#dc2626':'#F28A1E';
-          L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);});
+        next.markers.forEach(function(p){
+          if(p.kind==='segregation'){
+            // Las casas se agrupan por zona y se separan al acercar el mapa.
+            L.marker(xy(p.coordinate),{icon:houseIcon(),title:p.title,alt:p.title})
+              .bindPopup(popup(p.title)).on('click',selectAt).addTo(houseLayer);
+            return;
+          }
+          var c=p.kind==='recycling'?'#0F62D6':p.kind==='home'?'#0F62D6':p.kind==='user'?'#0B4CA8':p.kind==='critical'?'#dc2626':'#F28A1E';
+          L.marker(xy(p.coordinate),{icon:icon(p.kind,c),title:p.title,alt:p.title}).bindPopup(popup(p.title)).on('click',selectAt).addTo(staticLayer);
+        });
         signature=nextSignature;
       }
       Object.keys(trucks).forEach(function(id){if(!next.vehicles.some(function(v){return v.id===id;})){map.removeLayer(trucks[id]);delete trucks[id];}});
@@ -237,17 +264,49 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     if(window.ResizeObserver)new ResizeObserver(function(){map.invalidateSize();}).observe(document.getElementById('map'));
     window.ecopillcoRecenter=function(){viewport='';if(scene)window.ecopillcoRender(scene);};
     window.ecopillcoFocus=function(lat,lng){var la=Number(lat),lo=Number(lng);if(!map||!isFinite(la)||!isFinite(lo))return;map.setView([la,lo],17,{animate:true});};
+    function fitAllHouses(){
+      var points=[];
+      if(scene&&Array.isArray(scene.markers)){
+        scene.markers.forEach(function(p){
+          if(p.kind==='segregation'&&p.coordinate)points.push(xy(p.coordinate));
+        });
+      }
+      if(!points.length)return;
+      map.fitBounds(L.latLngBounds(points),{padding:[28,28],maxZoom:17});
+    }
+    var FitHousesControl=L.Control.extend({
+      options:{position:'bottomright'},
+      onAdd:function(){
+        var box=L.DomUtil.create('div','leaflet-bar eco-fit-houses');
+        var link=L.DomUtil.create('a','',box);
+        link.href='#';
+        link.title='Ver todas las casas del padrón';
+        link.setAttribute('role','button');
+        link.setAttribute('aria-label','Ver todas las casas del padrón');
+        link.innerHTML='<span>🏠</span><span>Ver todas</span>';
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.on(link,'click',function(event){L.DomEvent.stop(event);fitAllHouses();});
+        return box;
+      }
+    });
+    map.addControl(new FitHousesControl());
     send('ready');
   };
 })();
 </script>
 __LEAFLET_JS__
+__CLUSTER_JS__
+<script>window.ecopillcoStart();</script>
 </body></html>`;
 
 function mapDocument(assets: 'cdn' | 'local'): string {
   const css = assets === 'local' ? LEAFLET_LOCAL_CSS : LEAFLET_CDN_CSS;
   const js = assets === 'local' ? LEAFLET_LOCAL_JS : LEAFLET_CDN_JS;
-  return MAP_TEMPLATE.replace('__LEAFLET_CSS__', css).replace('__LEAFLET_JS__', js);
+  const cluster = assets === 'local' ? CLUSTER_LOCAL_JS : CLUSTER_CDN_JS;
+  return MAP_TEMPLATE
+    .replace('__LEAFLET_CSS__', css)
+    .replace('__LEAFLET_JS__', js)
+    .replace('__CLUSTER_JS__', cluster);
 }
 
 /** Documento para el WebView nativo: mantiene Leaflet desde el CDN. */

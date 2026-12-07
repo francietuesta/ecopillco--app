@@ -12,6 +12,7 @@ export function CollectionMap(props: CollectionMapProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const lastSentMarkers = useRef('');
   const callback = useRef(props.onSelect || props.onLongPress);
   useEffect(() => { callback.current = props.onSelect || props.onLongPress; }, [props.onSelect, props.onLongPress]);
   const drawCallback = useRef(props.draw?.onChange);
@@ -28,7 +29,9 @@ export function CollectionMap(props: CollectionMapProps) {
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
-  const scene = JSON.stringify(mapScene(props));
+  const fullScene = mapScene(props) as unknown as Record<string, unknown>;
+  const markersSignature = JSON.stringify(fullScene.markers ?? []);
+  const scene = JSON.stringify(fullScene);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
@@ -39,15 +42,19 @@ export function CollectionMap(props: CollectionMapProps) {
   // A viewport key change recenters without reloading the document or its tiles.
   useEffect(() => {
     if (!ready) return;
-    const parsed = JSON.parse(scene);
-    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${parsed.viewportKey}:${centerVersion}:${recenterVersion}` } }, '*');
-  }, [centerVersion, recenterVersion, ready, scene]);
+    // Las casas del padrón se envían una sola vez; después solo actualizan los
+    // camiones, para no reenviar cientos de marcadores cada segundo.
+    const parsed = JSON.parse(scene) as Record<string, unknown>;
+    if (markersSignature === lastSentMarkers.current) delete parsed.markers;
+    else lastSentMarkers.current = markersSignature;
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${String(parsed.viewportKey || '')}:${centerVersion}:${recenterVersion}` } }, '*');
+  }, [centerVersion, recenterVersion, ready, scene, markersSignature]);
   useEffect(() => {
     const target = props.focusCoordinate;
     if (!ready || !props.focusSignal || !target) return;
     frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, '*');
   }, [props.focusSignal, props.focusCoordinate, ready]);
-  const retry = () => { setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
   const map = <iframe key={attempt} ref={frame} srcDoc={WEB_MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
     sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="eager"
     style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />;

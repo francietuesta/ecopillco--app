@@ -85,7 +85,7 @@ export default function CollectorRouteScreen() {
     {profile ? <CampaignPopup userId={profile.id} role="conductor" /> : null}
 
     <SectionTitle>Ruta en el mapa</SectionTitle>
-    <FleetMap routeId={route.id} reports={reports} showSegregationHouses={false} />
+    <FleetMap routeId={route.id} reports={reports} />
     <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
       onPress={() => router.push('/collector-live-map')} />
 

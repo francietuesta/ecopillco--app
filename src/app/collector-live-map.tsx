@@ -70,7 +70,6 @@ export default function CollectorLiveMapScreen() {
   return <View style={styles.screen}>
     <StatusBar style="dark" />
     <LiveFleetMap routeId={route.id} reports={reports} mapType={mapType} showRoutes={showRoutes}
-      showSegregationHouses={false}
       viewportKey={`conductor-vivo:${route.id}`}
       chromeBottomInset={cardHeight + Math.max(insets.bottom, 12) + 14}
       recenterSignal={recenterSignal} />

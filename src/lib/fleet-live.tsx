@@ -109,7 +109,8 @@ function normalizePosition(row: Record<string, unknown>): LiveFleetPosition | nu
     latitude,
     longitude,
     status,
-    outside: row.fuera_geocerca === true,
+    // La simulación nunca debe marcar una unidad como fuera de geocerca.
+    outside: source === 'simulacion' ? false : row.fuera_geocerca === true,
     distanceMeters: numberOrNull(row.distancia_ruta_m),
     source,
     updatedAt: text(row.actualizado_en, new Date().toISOString()),
@@ -130,6 +131,13 @@ function normalizeAlert(row: Record<string, unknown>): GeofenceAlert {
     lastPositionAt: typeof row.ultima_posicion_en === 'string' ? row.ultima_posicion_en : null,
     resolvedAt: typeof row.resuelta_en === 'string' ? row.resuelta_en : null,
   };
+}
+
+/** La simulación no debe mostrarse como una alerta operativa real. */
+function isOperationalAlert(alert: GeofenceAlert): boolean {
+  return alert.status === 'abierta'
+    && !/simulaci/i.test(alert.conductorName)
+    && !/^EP-/i.test(alert.vehicle);
 }
 
 async function fetchLivePositions(): Promise<LiveFleetPosition[]> {
@@ -154,7 +162,7 @@ async function fetchOpenAlerts(): Promise<GeofenceAlert[]> {
   if (error) throw error;
   return (data ?? [])
     .map((row) => normalizeAlert(row as Record<string, unknown>))
-    .filter((item) => !!item.id && item.status === 'abierta');
+    .filter((item) => !!item.id && isOperationalAlert(item));
 }
 
 export function LiveFleetProvider({ children }: PropsWithChildren) {
@@ -219,7 +227,7 @@ export function LiveFleetProvider({ children }: PropsWithChildren) {
         const next = normalizeAlert(row);
         setAlerts((current) => {
           const rest = current.filter((item) => item.id !== next.id);
-          if (next.status !== 'abierta') return rest;
+          if (!isOperationalAlert(next)) return rest;
           return [next, ...rest].sort((a, b) => b.detectedAt.localeCompare(a.detectedAt));
         });
       })
