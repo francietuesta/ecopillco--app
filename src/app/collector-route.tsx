@@ -6,7 +6,6 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
 import { WeighingControl } from '@/components/weighing-control';
 import { CampaignPopup } from '@/components/ui/campaign-popup';
-import { AssignedTaskCard } from '@/components/ui/assigned-task-card';
 import { DriverMonthSummaryCard } from '@/components/ui/driver-month-summary';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { FleetMap } from '@/components/fleet-map';
@@ -23,7 +22,7 @@ import { useSession } from '@/lib/session';
 import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
   syncPendingFieldRecords, type FieldRecord,
 } from '@/lib/field-records';
-import { daysLabel, loadAssignments, locationLabel, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
+import { daysLabel, loadAssignments, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
 import { MATERIAL_TYPES } from '@/lib/waste-typing';
 import { useNotifications } from '@/lib/notifications';
 
@@ -49,12 +48,7 @@ export default function CollectorRouteScreen() {
     : vehiclePosition(vehicle);
   const outside = livePosition ? livePosition.outside : vehicleOutside(vehicle);
   const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
-  const routeName = assignment?.routeName || route.name;
-  const routeTruck = assignment?.truck || route.truck || 'Sin unidad';
-  const routeSchedule = assignment ? `${assignment.startTime}–${assignment.endTime}` : route.schedule;
   const routeDays = assignment ? daysLabel(assignment.days) : route.days;
-  const routeSector = assignment ? locationLabel(assignment) : route.sector;
-  const routeStreets = assignment?.routeSummary || route.streets;
 
   useEffect(() => {
     let active = true;
@@ -86,10 +80,17 @@ export default function CollectorRouteScreen() {
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
   const citizenCount = new Set(mergedFieldRecords.map((record) => record.ciudadano_dni).filter(Boolean)).size;
 
-  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" action={<ConductorMenu active="Ruta asignada" />}>
+  return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false}
+    action={<ConductorMenu />}>
     {profile ? <CampaignPopup userId={profile.id} role="conductor" /> : null}
+
+    <SectionTitle>Ruta en el mapa</SectionTitle>
+    <FleetMap routeId={route.id} reports={reports} showSegregationHouses={false} />
+    <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
+      onPress={() => router.push('/collector-live-map')} />
+
     <DriverMonthSummaryCard />
-    <AssignedTaskCard />
+
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>
         <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🔔</Text></View>
@@ -109,29 +110,6 @@ export default function CollectorRouteScreen() {
         <AppButton variant="secondary" icon="⚠️" title="Reportes de incidentes" onPress={() => router.push('/help-tutorials')} />
       </View>
     </Card>
-    <Card style={styles.routeCard}>
-      <View style={styles.routeHead}>
-        <View style={[styles.routeIcon, { backgroundColor: `${route.color}18` }]}>
-          <Text style={styles.routeEmoji}>🚛</Text>
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Badge tone="gray" dot>Asignación de prueba</Badge>
-          <Text type="title" style={styles.routeName}>{routeName}</Text>
-        </View>
-      </View>
-      <Text type="small" themeColor="textSecondary">{routeSector}</Text>
-      <View style={styles.pills}>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🕒</Text><Text style={styles.pillText}>{routeSchedule}</Text></View>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🚚</Text><Text style={styles.pillText}>{routeTruck}</Text></View>
-      </View>
-      <Text type="small" themeColor="textSecondary">{routeStreets}</Text>
-    </Card>
-
-    <SectionTitle>Ruta en el mapa</SectionTitle>
-    <FleetMap routeId={route.id} reports={reports} showSegregationHouses={false} />
-    <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
-      onPress={() => router.push('/collector-live-map')} />
-
     <Card style={styles.gpsCard}>
       <View style={styles.moduleHead}>
         <View style={[styles.moduleIcon, { backgroundColor: gps.active ? UI.tint : UI.input }]}>
@@ -264,16 +242,6 @@ export default function CollectorRouteScreen() {
 }
 
 const styles = StyleSheet.create({
-  routeCard: { gap: 10 },
-  routeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  routeIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  routeEmoji: { fontSize: 27, lineHeight: 34 },
-  routeName: { fontSize: 24, lineHeight: 30 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
-  pillIcon: { fontSize: 12, lineHeight: 17 },
-  pillText: { color: '#3B4F68', fontSize: 11, lineHeight: 16, fontWeight: '700' },
-
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   percent: { fontSize: 30, lineHeight: 36, fontWeight: '800', color: UI.primaryDark, letterSpacing: -1 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

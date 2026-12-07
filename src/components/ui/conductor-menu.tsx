@@ -9,20 +9,19 @@ import { useSession, type Role } from '@/lib/session';
 type ConductorMenuOption = { label: string; icon: string; detail: string; href: Href };
 
 /**
- * Menú desplegable del conductor: tipificación de residuos primero, control
- * mensual, ruta asignada, mapa, avisos y ayuda, registro operativo y política
- * de privacidad.
+ * Menú desplegable del conductor: tipificación de residuos primero, su
+ * registro del mes, el mapa, la ruta y el resto de módulos; el perfil queda
+ * junto a la política de privacidad.
  */
 export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
   { label: 'Tipificación de residuos', icon: '♻️', detail: 'Clasificación y pesajes de cada parada', href: '/waste-typing' },
   { label: 'Control del mes', icon: '📊', detail: 'kg, registros, incidencias y usuarios atendidos', href: '/driver-month' },
-  { label: 'Mi perfil', icon: '👤', detail: 'Tus datos, ruta y actividad', href: '/account' },
-  { label: 'Ruta asignada', icon: '🚛', detail: 'Tu recorrido, camión y avance', href: '/collector-route' },
   { label: 'Mapa', icon: '🗺️', detail: 'Camión y sector en tiempo real', href: '/collector-map' },
   { label: 'Mapa en vivo', icon: '🧭', detail: 'Pantalla completa del recorrido', href: '/collector-live-map' },
   { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo de limpieza', href: '/notifications' },
   { label: 'Reportes de incidentes', icon: '⚠️', detail: 'Obstáculos, rechazos y problemas de la ruta', href: '/help-tutorials' },
   { label: 'Registro operativo', icon: '📝', detail: 'Novedades del recorrido en campo', href: '/field-registro' },
+  { label: 'Mi perfil', icon: '👤', detail: 'Tus datos, ruta y actividad', href: '/account' },
   { label: 'Política de privacidad', icon: '🛡️', detail: 'Cómo tratamos tus datos', href: '/privacy' },
 ];
 
