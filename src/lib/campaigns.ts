@@ -4,10 +4,11 @@ import { supabase } from '@/lib/supabase';
 /* ---------------------------------------------------------------------------
  * Módulo 4 · Publicidad y Comunicación (Pop-ups).
  *
- * The administrator creates campaigns in `campanas_popup`; citizens receive a
- * single active campaign when they open the app. Supabase is read first and the
- * local copy is always available, so the demo keeps working before the module
- * migration is applied or when the admin session has no Supabase JWT.
+ * The administrator creates campaigns in `campanas_popup`; citizens receive
+ * every active campaign when they open the app, one pop-up after another.
+ * Supabase is read first and the local copy is always available, so the demo
+ * keeps working before the module migration is applied or when the admin
+ * session has no Supabase JWT.
  * ------------------------------------------------------------------------- */
 
 export type CampaignType = 'institucional' | 'educativo' | 'comercial';
@@ -582,9 +583,20 @@ export async function loadCampaigns(): Promise<{ campaigns: Campaign[]; source: 
 
   if (remote) {
     const pendingIds = new Set(pendingList.map((item) => item.id));
+    const remoteIds = new Set(remote.map((item) => item.id));
+    // Las campañas de demostración (como la de bienvenida) no viven en
+    // Supabase; se conservan junto a las remotas para que crear una nueva
+    // campaña no haga desaparecer las anteriores. Borrarlas las oculta.
+    const demos = new Map(seedCampaigns().map((item) => [item.id, item] as const));
+    for (const item of cache ?? []) {
+      if (item.id.startsWith('44444444-')) demos.set(item.id, item);
+    }
+    const demoList = [...demos.values()].filter((item) =>
+      !hiddenIds.has(item.id) && !remoteIds.has(item.id) && !pendingIds.has(item.id));
     const merged = sortCampaigns([
       ...remote.filter((item) => !pendingIds.has(item.id) && !hiddenIds.has(item.id)),
       ...pendingList,
+      ...demoList,
     ]);
     await writeCampaignList(CACHE_KEY, merged).catch(() => undefined);
     return { campaigns: merged, source: pendingList.length ? 'local' : 'supabase' };
@@ -747,6 +759,20 @@ export async function pickCampaignForUser(
   campaigns: Campaign[],
   role: 'ciudadano' | 'conductor' = 'ciudadano',
 ): Promise<Campaign | null> {
+  const due = await listCampaignsForUser(userId, campaigns, role);
+  return due[0] ?? null;
+}
+
+/**
+ * Todas las campañas que el ciudadano o conductor debe ver ahora, en orden de
+ * presentación. El pop-up las muestra una tras otra para no saltarse ninguna
+ * campaña activa cuando hay varias.
+ */
+export async function listCampaignsForUser(
+  userId: string,
+  campaigns: Campaign[],
+  role: 'ciudadano' | 'conductor' = 'ciudadano',
+): Promise<Campaign[]> {
   beginCampaignSession(userId);
   const today = campaignDateStamp();
   const seen = await readSeen(userId);
@@ -754,10 +780,7 @@ export async function pickCampaignForUser(
     isCampaignLive(campaign, today)
     && (campaign.audience === 'todos' || campaign.audience === role)));
 
-  for (const campaign of live) {
-    if (isCampaignDue(campaign, seen[campaign.id], sessionCampaigns)) return campaign;
-  }
-  return null;
+  return live.filter((campaign) => isCampaignDue(campaign, seen[campaign.id], sessionCampaigns));
 }
 
 /** Marks the campaign at display time, so closing the app does not repeat it. */

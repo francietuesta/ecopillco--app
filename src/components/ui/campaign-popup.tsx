@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -6,16 +6,17 @@ import { AppButton } from '@/components/ui/app-ui';
 import { cardShadow } from '@/constants/theme';
 import {
   CAMPAIGN_UI, campaignAudienceMeta, campaignDateRange, campaignTypeMeta, frequencyLabel,
-  loadCampaigns, markCampaignShown, pickCampaignForUser, resetCampaignSession,
+  listCampaignsForUser, loadCampaigns, markCampaignShown, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
 import { playNotificationSound } from '@/lib/notification-sound';
 
 /**
- * Popup of Module 4 for citizens and drivers. It loads the campaigns, chooses
- * the first one that is live, targeted to the role and due according to the
- * configured frequency, and marks it as seen before opening. Advertising
- * failures never block the app.
+ * Popup of Module 4 for citizens and drivers. It loads the campaigns and queues
+ * every campaign that is live, targeted to the role and due according to the
+ * configured frequency. All of them are shown one after another, so a new
+ * campaign does not hide the previous one. Advertising failures never block
+ * the app.
  *
  * Campaigns set to "every app start" are shown again when the app comes back
  * from the background, matching what the administrator configured.
@@ -24,8 +25,8 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   userId: string;
   role?: 'ciudadano' | 'conductor';
 }) {
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [queue, setQueue] = useState<Campaign[]>([]);
+  const [total, setTotal] = useState(0);
   const [check, setCheck] = useState(0);
 
   useEffect(() => {
@@ -33,20 +34,25 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
     void (async () => {
       try {
         const { campaigns } = await loadCampaigns();
-        const next = await pickCampaignForUser(userId, campaigns, role);
-        if (!active || !next) return;
-        await markCampaignShown(userId, next);
-        if (!active) return;
-        setCampaign(next);
-        setVisible(true);
-        // Cada pop-up visible reproduce el chime de aviso de la app.
-        playNotificationSound();
+        const due = await listCampaignsForUser(userId, campaigns, role);
+        if (!active || !due.length) return;
+        setTotal(due.length);
+        setQueue(due);
       } catch {
         // Publicidad no crítica: si falla, la app sigue funcionando.
       }
     })();
     return () => { active = false; };
   }, [userId, role, check]);
+
+  // Marca y suena cada pop-up justo cuando se muestra, no antes.
+  const campaign = queue[0] ?? null;
+  useEffect(() => {
+    if (!campaign) return;
+    void markCampaignShown(userId, campaign);
+    // Cada pop-up visible reproduce el chime de aviso de la app.
+    playNotificationSound();
+  }, [campaign, userId]);
 
   // Each return to the app starts a new display session, so "every app start"
   // campaigns appear again. Other frequencies are still gated by their timestamps.
@@ -62,32 +68,46 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
     return () => subscription.remove();
   }, []);
 
-  const close = () => {
-    setVisible(false);
-    setCampaign(null);
+  const position = total - queue.length + 1;
+  /** Enlace del botón que se abrirá después de ver el último aviso de la cola. */
+  const pendingUrl = useRef<string | null>(null);
+
+  const go = (url: string) => {
+    if (url.startsWith('/')) { router.push(url as Href); return; }
+    void Linking.openURL(url).catch(() => undefined);
   };
 
-  const openAction = async () => {
+  /** Descarta el pop-up actual y abre el siguiente de la cola. */
+  const close = () => {
+    const next = queue.slice(1);
+    setQueue(next);
+    const url = pendingUrl.current;
+    if (next.length || !url) return;
+    pendingUrl.current = null;
+    go(url);
+  };
+
+  const openAction = () => {
     const url = campaign?.ctaUrl.trim() || '';
-    close();
-    if (!url) return;
-    if (url.startsWith('/')) {
-      router.push(url as Href);
+    if (!url) { close(); return; }
+    const next = queue.slice(1);
+    if (next.length) {
+      // Primero se muestran los avisos restantes; el enlace se abre al final.
+      pendingUrl.current = url;
+      setQueue(next);
       return;
     }
-    try {
-      await Linking.openURL(url);
-    } catch {
-      // Un enlace externo inválido no debe romper la pantalla del ciudadano.
-    }
+    setQueue([]);
+    go(url);
   };
 
   if (!campaign) return null;
   const meta = campaignTypeMeta(campaign.type);
   const hasLink = !!campaign.ctaUrl.trim();
-  const actionLabel = campaign.ctaLabel.trim() || (hasLink ? 'Ver más' : 'Entendido');
+  const actionLabel = campaign.ctaLabel.trim()
+    || (hasLink ? 'Ver más' : total > position ? 'Siguiente aviso' : 'Entendido');
 
-  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+  return <Modal visible transparent animationType="fade" onRequestClose={close}>
     <View style={styles.overlay}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View accessibilityViewIsModal accessibilityLabel={`Campaña ${meta.label}: ${campaign.title}`} style={styles.card}>
@@ -130,7 +150,9 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
               {hasLink ? <AppButton variant="secondary" title="Cerrar" onPress={close} /> : null}
             </View>
 
-            <Text style={styles.footnote}>EcoPillco · Pillco Marca</Text>
+            <Text style={styles.footnote}>
+              {total > 1 ? `Aviso ${position} de ${total} · ` : ''}EcoPillco · Pillco Marca
+            </Text>
           </View>
         </View>
       </ScrollView>
