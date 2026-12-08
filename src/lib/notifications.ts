@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Módulo 7 · Avisos masivos y notificaciones.
@@ -173,10 +174,8 @@ export async function uploadNoticeImage(uri: string, userId?: string | null): Pr
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
-    const mime = blob.type || 'image/jpeg';
-    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg';
-    const owner = userId || 'admin';
-    const path = `${owner}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const mime = await validateImageBlob(blob, 'La imagen del aviso');
+    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
     const bucket = supabase.storage.from(NOTICE_BUCKET);
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
     if (error) return null;

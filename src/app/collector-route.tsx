@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { ActivityIndicator, AppState, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
@@ -22,6 +22,7 @@ import { useSession } from '@/lib/session';
 import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
   syncPendingFieldRecords, type FieldRecord,
 } from '@/lib/field-records';
+import { syncDriverPendingData } from '@/lib/driver-sync';
 import { daysLabel, loadAssignments, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
 import { MATERIAL_TYPES } from '@/lib/waste-typing';
 import { useNotifications } from '@/lib/notifications';
@@ -70,6 +71,16 @@ export default function CollectorRouteScreen() {
       .catch(() => undefined);
     return () => { active = false; };
   }, [profile?.id, profile?.name]);
+
+  // Reintenta subir a Supabase lo que quedó pendiente mientras no había red.
+  useFocusEffect(useCallback(() => {
+    if (!profile?.id) return;
+    void syncDriverPendingData();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncDriverPendingData();
+    });
+    return () => subscription.remove();
+  }, [profile?.id]));
 
   const refreshFieldData = useCallback(async () => {
     setPending(await pendingFieldRecords());

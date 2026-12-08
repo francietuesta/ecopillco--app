@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Módulo 7 · Solicitudes de ayuda de los vecinos.
@@ -273,10 +274,8 @@ export async function uploadSupportPhoto(uri: string, userId?: string | null): P
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
-    const mime = blob.type || 'image/jpeg';
-    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-    const owner = userId || 'invitado';
-    const path = `soporte/${owner}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const mime = await validateImageBlob(blob, 'La foto adjunta');
+    const path = `soporte/${safeUploadName(userId || 'invitado', extensionForMime(mime))}`;
     const bucket = supabase.storage.from('evidencias');
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
     if (error) return null;
@@ -361,6 +360,62 @@ export async function createSupportRequest(input: {
     await writeLocal([fallback, ...local.filter((item) => item.id !== fallback.id)]);
     return { request: fallback, synced: false };
   }
+}
+
+/**
+ * Reintenta enviar a Supabase las solicitudes guardadas en este dispositivo.
+ * Si la foto quedó como URI local, la sube antes de insertar la fila.
+ */
+export async function syncPendingSupportRequests(): Promise<number> {
+  const local = await readLocal();
+  const pending = local.filter((item) => item.pending && item.id.startsWith('local-'));
+  if (!pending.length) return 0;
+
+  const pendingIds = new Set(pending.map((item) => item.id));
+  const remaining = local.filter((item) => !pendingIds.has(item.id));
+  let synced = 0;
+
+  for (const request of pending) {
+    let imagenUrl = request.imagen_url;
+    if (imagenUrl && !/^https?:\/\//i.test(imagenUrl)) {
+      const uploaded = await uploadSupportPhoto(imagenUrl, request.usuario_id);
+      if (!uploaded) { remaining.push(request); continue; }
+      imagenUrl = uploaded;
+    }
+
+    const payload = {
+      usuario_id: request.usuario_id,
+      nombre: request.nombre,
+      contacto: request.contacto || null,
+      categoria: request.categoria,
+      rol: request.rol,
+      mensaje: request.mensaje,
+      imagen_url: imagenUrl || null,
+      latitud: request.latitud,
+      longitud: request.longitud,
+      estado: 'pendiente',
+      created_at: request.created_at,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { data, error } = await supabase.from('solicitudes_ayuda').insert(payload).select('*').single();
+    if (error && (/imagen_url|rol|latitud|longitud/i.test(`${error.message} ${error.details || ''}`))) {
+      const { usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at } = payload;
+      const retry = await supabase.from('solicitudes_ayuda').insert({
+        usuario_id, nombre, contacto, categoria, mensaje, estado, created_at, updated_at,
+      }).select('*').single();
+      data = retry.data;
+      error = retry.error;
+    }
+
+    if (error || !data) { remaining.push(request); continue; }
+    const normalized = normalize(data as Record<string, unknown>);
+    remaining.push({ ...normalized, pending: false });
+    synced += 1;
+  }
+
+  await writeLocal(remaining);
+  return synced;
 }
 
 export async function updateSupportRequest(

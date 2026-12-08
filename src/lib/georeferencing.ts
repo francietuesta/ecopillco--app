@@ -8,19 +8,14 @@ const point = (latitude: number, longitude: number): Coordinate => ({ latitude, 
 
 /* ---------------------------------------------------------------------------
  * Base cartography configuration.
- * The Google key is read only from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY (.env);
- * it must never be written in source code. EXPO_PUBLIC_* values are inlined
- * into the bundle at build time, so restrict the key in Google Cloud Console
- * (HTTP referrers + Android/iOS app restrictions) instead of relying on secrecy.
+ *
+ * La app NO incluye claves de API de terceros en el bundle. Por defecto usa las
+ * teselas libres de OpenStreetMap. Si se quiere cartografía de Google, se
+ * configura un proxy propio del servidor con `EXPO_PUBLIC_MAP_TILES_PROXY_URL`
+ * (plantilla con `{z}/{x}/{y}`); el secreto queda solo en el servidor.
  * ------------------------------------------------------------------------- */
-export const GOOGLE_MAPS_API_KEY = (process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim();
-/** Google API keys are 39 characters starting with "AIza"; anything else is ignored. */
-export const HAS_GOOGLE_MAPS_KEY = /^AIza[0-9A-Za-z_-]{35}$/.test(GOOGLE_MAPS_API_KEY);
 export const OSM_TILES_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
-/** Official Google Map Tiles API: a session token is created with the key, then used for every tile. */
-export const GOOGLE_TILES_URL = 'https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}';
-export const GOOGLE_TILES_SESSION_URL = 'https://tile.googleapis.com/v1/createSession';
 export type MapTiles = {
   provider: 'osm' | 'google';
   url: string;
@@ -28,15 +23,15 @@ export type MapTiles = {
   apiKey?: string;
   sessionUrl?: string;
 };
-const MAP_TILES_PROVIDER = (process.env.EXPO_PUBLIC_MAP_TILES_PROVIDER || 'google').trim().toLowerCase();
+const MAP_TILES_PROXY_URL = (process.env.EXPO_PUBLIC_MAP_TILES_PROXY_URL || '').trim();
 
-/** Google tiles are used only when a key exists; otherwise (or on any tile failure) the map falls back to OSM. */
+/** Teselas desde un proxy propio (sin clave en el navegador) u OpenStreetMap. */
 export function mapTiles(): MapTiles {
-  if (MAP_TILES_PROVIDER !== 'osm' && HAS_GOOGLE_MAPS_KEY) {
+  if (/^https:\/\//i.test(MAP_TILES_PROXY_URL)) {
     return {
-      provider: 'google', url: GOOGLE_TILES_URL, sessionUrl: GOOGLE_TILES_SESSION_URL,
+      provider: 'osm',
+      url: MAP_TILES_PROXY_URL,
       attribution: '&copy; <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google</a>',
-      apiKey: GOOGLE_MAPS_API_KEY,
     };
   }
   return { provider: 'osm', url: OSM_TILES_URL, attribution: OSM_ATTRIBUTION };

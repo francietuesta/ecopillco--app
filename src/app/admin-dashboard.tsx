@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { NewsManager } from '@/components/ui/news-manager';
@@ -11,6 +11,7 @@ import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { SegregationCollectionControl } from '@/components/ui/segregation-collection-control';
 import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
+import { SecurityLog } from '@/components/ui/security-log';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
 import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
@@ -21,15 +22,14 @@ import { routeStatus } from '@/lib/models';
 import type { Report } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
 import { useLiveFleet } from '@/lib/fleet-live';
-import { formatTons, formatTonsValue, summarizeOperations, type KpiPeriod } from '@/lib/analytics';
-import { loadAssignments } from '@/lib/route-assignments';
+import { formatTons } from '@/lib/analytics';
 import { hasPermission, type Permission } from '@/lib/permissions';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
-import { LOCAL_ADMIN_ID, useSession } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import {
   fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
   summarizeFieldRecords, wasteLabel, type FieldRecord,
@@ -56,6 +56,7 @@ const TABS = [
   { label: 'Novedades', icon: '📰', permission: 'novedades' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
   { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
+  { label: 'Seguridad', icon: '🛡️', permission: 'monitoreo' },
 ] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
 
 type TabId = typeof TABS[number]['label'];
@@ -83,6 +84,11 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Rutas y horarios',
     title: 'Programa el distrito,\nturno por turno.',
     subtitle: 'Asigna rutas, cuadrillas y horarios que verán los conductores y el cronograma distrital.',
+  },
+  Seguridad: {
+    badge: 'Auditoría y vigilancia',
+    title: 'Actividad de seguridad',
+    subtitle: 'Revisa cambios de rol, suspensiones, vinculaciones de saldo y bloqueos automáticos.',
   },
   'Usuarios y Roles': {
     badge: 'Gestión de usuarios',
@@ -188,8 +194,6 @@ export default function AdminDashboardScreen() {
   const team = useRemoteData(loadUsers, { items: [] as User[], demo: false });
   const reportData = useRemoteData(loadReports, { items: [] as Report[], demo: false });
   const fieldData = useRemoteData(loadFieldRecords, { items: [] as FieldRecord[], demo: false });
-  const assignmentData = useRemoteData(loadAssignments, { assignments: [], source: 'demo' as const });
-  const [kpiPeriod, setKpiPeriod] = useState<KpiPeriod>(30);
   const users = team.data.items;
   const reports = reportData.data.items;
   const records = fieldData.data.items;
@@ -197,12 +201,6 @@ export default function AdminDashboardScreen() {
     || reportData.data.demo
     || fieldData.data.demo;
   const fieldSummary = summarizeFieldRecords(records);
-  const kpis = summarizeOperations({
-    records,
-    assignments: assignmentData.data.assignments,
-    reports,
-    periodDays: kpiPeriod,
-  });
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const liveFleet = useLiveFleet();
@@ -358,9 +356,7 @@ export default function AdminDashboardScreen() {
             <Text style={styles.navItemText}>Política de privacidad</Text>
           </Pressable>
           <Text type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>EcoPillco · Pillco Marca</Text>
-          <Badge tone={profile?.id === LOCAL_ADMIN_ID ? 'amber' : 'green'} dot>
-            {profile?.id === LOCAL_ADMIN_ID ? 'Sesión demo' : 'Panel en línea'}
-          </Badge>
+          <Badge tone="green" dot>Panel en línea</Badge>
         </View>
       </ScrollView>
 
@@ -372,17 +368,6 @@ export default function AdminDashboardScreen() {
         </View>
 
         {error ? <Notice error>{error}</Notice> : null}
-
-        {profile?.id === LOCAL_ADMIN_ID ? <Card style={{ gap: 10 }}>
-          <Text type="smallBold">Sesión de demostración local</Text>
-          <Text type="small" themeColor="textSecondary">
-            No hay una sesión de Supabase activa, por eso «Usuarios y Roles» no puede leer las cuentas
-            reales del distrito. Ingresa con tu cuenta administrativa (correo, contraseña y el código
-            enviado a tu correo) para verlas y gestionarlas.
-          </Text>
-          <AppButton compact variant="secondary" icon="🔐" title="Iniciar sesión con mi cuenta"
-            onPress={() => void signOut()} />
-        </Card> : null}
 
         {demoData ? <Notice>
           Datos de demostración: todavía no se aplicaron las tablas del panel en Supabase (carpeta supabase/migrations). Las secciones muestran información de ejemplo y los botones funcionan solo en esta pantalla hasta que las apliques.
@@ -426,36 +411,6 @@ export default function AdminDashboardScreen() {
             <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
             <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
           </View>
-          <SectionTitle action={<Chips values={['7 días', '30 días', '90 días']}
-            value={`${kpiPeriod} días`}
-            onChange={(label) => {
-              const days = Number(label.replace(/\D/g, ''));
-              if (days === 7 || days === 30 || days === 90) setKpiPeriod(days);
-            }} />}>
-            Cobertura y eficiencia
-          </SectionTitle>
-          <View style={styles.grid}>
-            <Stat value={`${kpis.coveragePct}%`} label="cobertura de rutas" icon="🗺️" />
-            <Stat value={formatTons(kpis.totalKg)} label={`t en ${kpiPeriod} días`} icon="⚖️" />
-            <Stat value={`${kpis.attentionPct}%`} label="reportes atendidos" icon="✅" />
-          </View>
-          <Card>
-            {kpis.routes.length ? kpis.routes.map((route) => <View key={route.routeId} style={styles.kpiRow}>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text type="smallBold" numberOfLines={1}>{route.routeName}</Text>
-                <Text type="small" themeColor="textSecondary" numberOfLines={1}>
-                  {route.activeDays} día(s) · {route.records} registro(s)
-                </Text>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Text type="smallBold">{formatTonsValue(route.tons)}</Text>
-                <Text type="small" themeColor="textSecondary">
-                  {formatTonsValue(route.tonsPerDay)}/día{route.tonsPerKm !== null ? ` · ${formatTonsValue(route.tonsPerKm)}/km` : ''}
-                </Text>
-              </View>
-            </View>) : <Text type="small" themeColor="textSecondary">Aún no hay registros de campo en este periodo.</Text>}
-          </Card>
-
           {hasPermission(profile, 'segregacion') ? <>
             <SectionTitle action={<Badge tone="green" dot>Por DNI</Badge>}>Control de recolección de segregación</SectionTitle>
             <SegregationCollectionControl />
@@ -472,6 +427,8 @@ export default function AdminDashboardScreen() {
 
         {activeTab === 'Reportes y Ayuda' ? <ReportsCenter /> : null}
         {activeTab === 'Exportaciones' ? <ExportsCenter /> : null}
+
+        {activeTab === 'Seguridad' ? <SecurityLog /> : null}
 
         {activeTab === 'Registros' ? <>
           <Notice>{fieldData.data.demo
@@ -546,7 +503,7 @@ export default function AdminDashboardScreen() {
         {activeTab === 'Novedades' ? <NewsManager /> : null}
 
         {activeTab === 'Segregación' ? <>
-          <SectionTitle action={<Badge tone="green" dot>Toneladas y por vecino</Badge>}>
+          <SectionTitle action={<Badge tone="green" dot>Toneladas y eco-puntos</Badge>}>
             Acumulado de recolección
           </SectionTitle>
           <SegregationCollectionControl />
@@ -616,9 +573,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 14, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
 
-  kpiRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, borderTopWidth: 1, borderTopColor: UI.border },
-  barRow: { gap: 6 },
-  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  barRow: { gap: 6 },  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: UI.border, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4 },
   incidenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

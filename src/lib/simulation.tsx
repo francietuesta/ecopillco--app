@@ -26,6 +26,8 @@ export function SimulationProvider({ children }: PropsWithChildren) {
   const running = !!profile && fleet.some((v) => v.status === 'en_curso');
   const fleetRef = useRef(fleet);
   useEffect(() => { fleetRef.current = fleet; }, [fleet]);
+  /** Rutas donde ya se vio una posición real del celular: la simulación no las pisa. */
+  const realGpsRoutesRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!running) return;
     let previous = Date.now();
@@ -54,12 +56,30 @@ export function SimulationProvider({ children }: PropsWithChildren) {
     if (profile.role === 'conductor' && gps.active) return;
     let active = true;
     const publish = async () => {
+      // Si un conductor ya está enviando su GPS real, la simulación del panel
+      // no debe sobrescribir esa ruta.
+      if (profile.role !== 'conductor') {
+        try {
+          const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+          const { data } = await supabase
+            .from('posiciones_flota')
+            .select('ruta_id')
+            .eq('fuente', 'celular')
+            .gte('actualizado_en', since);
+          for (const row of data ?? []) {
+            const routeId = (row as { ruta_id?: string }).ruta_id;
+            if (routeId) realGpsRoutesRef.current.add(routeId);
+          }
+        } catch {
+          // Sin red o sin permisos: se mantiene la simulación como respaldo.
+        }
+      }
       // El conductor solo publica su propia ruta. El panel publica todas las
       // unidades de demostración para que el mapa tenga flota mientras no hay
       // GPS real.
       const vehicles = profile.role === 'conductor'
         ? fleetRef.current.filter((vehicle) => vehicle.routeId === assignedRouteId)
-        : fleetRef.current;
+        : fleetRef.current.filter((vehicle) => !realGpsRoutesRef.current.has(vehicle.routeId));
       const rows = vehicles
         .map((vehicle) => {
           const route = DEMO_ROUTES.find((item) => item.id === vehicle.routeId);

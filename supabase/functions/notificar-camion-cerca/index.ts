@@ -127,12 +127,29 @@ async function sendToExpo(messages: PushMessage[]): Promise<{
   return { sent, invalidTokens, errors };
 }
 
+/**
+ * Solo el cron interno puede disparar el envío. La clave anónima de Supabase
+ * también es un JWT válido, así que `verify_jwt` no basta: se exige la service
+ * role key (guardada en Vault) o un secreto de cron explícito.
+ */
+function isCronRequest(req: Request): boolean {
+  if (!SERVICE_ROLE_KEY) return false;
+  const auth = req.headers.get('authorization') ?? '';
+  const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  if (token && token === SERVICE_ROLE_KEY) return true;
+  const secret = Deno.env.get('ECOPILLCO_CRON_SECRET') ?? '';
+  return Boolean(secret) && req.headers.get('x-cron-secret') === secret;
+}
+
 Deno.serve(async (req) => {
-  if (req.method !== 'POST' && req.method !== 'GET') {
+  if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
     return Response.json({ ok: false, error: 'Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY' }, { status: 500 });
+  }
+  if (!isCronRequest(req)) {
+    return Response.json({ ok: false, error: 'No autorizado' }, { status: 401 });
   }
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {

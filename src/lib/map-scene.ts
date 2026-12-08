@@ -48,7 +48,7 @@ export type MapScene = {
     enabled: boolean; mode: MapDrawMode; points: [number, number][];
     color: string; fitSignal: number;
   } | null;
-  /** Base cartography resolved from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY; sent to the renderer. */
+  /** Cartografía base (proxy propio u OpenStreetMap) sin claves de API. */
   tiles: MapTiles;
 };
 

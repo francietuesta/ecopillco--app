@@ -43,12 +43,15 @@ function isMetroChunkProbe(error: unknown): boolean {
 
 function reportStartupError(error: unknown): void {
   const detail = describeError(error);
-  // Queda en el log nativo (adb logcat) además del aviso en pantalla.
+  // El detalle completo queda en el log nativo (adb logcat), nunca en la UI de
+  // una compilación de producción: las trazas revelan rutas y versiones internas.
   console.error('[EcoPillco · arranque]', detail);
   try {
     Alert.alert(
       'No pudimos abrir EcoPillco',
-      `${detail}\n\nEnvía este mensaje al equipo para corregirlo.`,
+      __DEV__
+        ? `${detail}\n\nEnvía este mensaje al equipo para corregirlo.`
+        : 'Ocurrió un problema al iniciar la app. Cierra y vuelve a abrirla; si continúa, contacta a la administración.',
       [{ text: 'Entendido' }],
       { cancelable: true },
     );

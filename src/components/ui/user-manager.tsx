@@ -12,7 +12,6 @@ import {
 } from '@/lib/admin-users';
 import { formatBirthDate, formatPhone } from '@/lib/citizen-data';
 import { PERMISSION_META, type Permission } from '@/lib/permissions';
-import { LOCAL_ADMIN_ID, useSession } from '@/lib/session';
 
 const FILTERS = ['Todos', 'Conductores', 'Cuadrillas', 'Supervisores', 'Administrativos', 'Ciudadanos', 'Suspendidos'];
 
@@ -27,8 +26,6 @@ const EMPTY_DRAFT = { nombre: '', email: '', password: '', rol: 'conductor' as M
  * sesión en Supabase, no solo la oculta del panel.
  */
 export function UserManager({ currentUserId, onChanged }: { currentUserId?: string; onChanged?: () => void }) {
-  const { signOut } = useSession();
-  const demoSession = currentUserId === LOCAL_ADMIN_ID;
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [demoUsers, setDemoUsers] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -46,7 +43,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
   const demoLock = 'Las cuentas de demostración no se pueden modificar. Inicia sesión con una cuenta administrativa de Supabase (correo, contraseña y código) para gestionar las cuentas reales.';
   const protectedLock = 'Esta cuenta es un administrador protegido: no se puede eliminar, suspender ni cambiar de rol.';
   /** Sin sesión real o con el listado de demostración, la sección es solo lectura. */
-  const readOnly = demoSession || demoUsers;
+  const readOnly = demoUsers;
 
   const reload = async (): Promise<void> => {
     setLoading(true);
@@ -217,17 +214,7 @@ export function UserManager({ currentUserId, onChanged }: { currentUserId?: stri
       suspender una cuenta también se bloquea su inicio de sesión.
     </Notice>
     {loadError ? <Notice error>{loadError}</Notice> : null}
-    {demoSession ? <Card style={styles.demoCard}>
-      <Text type="smallBold">Sesión de demostración local</Text>
-      <Text type="small" themeColor="textSecondary">
-        No hay una sesión de Supabase activa, así que esta sección no puede leer las cuentas reales
-        del distrito. Ingresa con tu cuenta administrativa (correo, contraseña y el código enviado a
-        tu correo) para verlas y gestionarlas.
-      </Text>
-      <AppButton compact variant="secondary" icon="🔐" title="Iniciar sesión con mi cuenta"
-        onPress={() => void signOut()} />
-    </Card> : null}
-    {demoUsers && !demoSession ? <Notice>
+    {demoUsers ? <Notice>
       No pudimos leer las cuentas reales de Supabase desde esta sesión. Mostramos las cuentas de
       demostración que ya tienen un rol asignado para que la lista no quede vacía. Inicia sesión con
       tu cuenta administrativa real y pulsa «Actualizar cuentas» para ver el padrón completo.

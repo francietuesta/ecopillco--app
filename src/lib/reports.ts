@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
+import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 export type Report = {
   id: string;
@@ -83,6 +84,9 @@ export async function createReport(
     ({ error } = await supabase.from('reportes').insert(payload));
   }
   if (error) {
+    if (error.code === '54000' || /DEMASIADOS_REPORTES/i.test(`${error.message} ${error.details || ''}`)) {
+      throw new Error('Enviaste demasiados reportes en poco tiempo. Espera unos minutos antes de volver a intentarlo.');
+    }
     if (error.code === '42501') throw new Error('Tu cuenta no tiene permiso para guardar reportes. La administración debe aplicar las políticas de acceso de EcoPillco.');
     if (error.code === 'PGRST204' || error.code === '42P01') throw new Error('La base de datos necesita la migración del Módulo 5 para guardar los reportes con los nuevos campos.');
     throw new Error('No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.');
@@ -94,9 +98,9 @@ export async function uploadReportPhoto(uri: string, userId: string): Promise<st
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
-    const mime = blob.type || 'image/jpeg';
-    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-    const path = `alertas/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const mime = await validateImageBlob(blob, 'La foto del reporte');
+    const extension = extensionForMime(mime);
+    const path = `alertas/${safeUploadName(userId, extension)}`;
     const bucket = supabase.storage.from('reportes');
     let { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
     if (!error) return bucket.getPublicUrl(path).data.publicUrl;
@@ -104,7 +108,7 @@ export async function uploadReportPhoto(uri: string, userId: string): Promise<st
     // Algunas instalaciones no tienen el bucket `reportes`; se usa el bucket
     // de evidencias que ya existe en las migraciones.
     const fallback = supabase.storage.from('evidencias');
-    const fallbackPath = `reportes/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const fallbackPath = `reportes/${safeUploadName(userId, extension)}`;
     ({ error } = await fallback.upload(fallbackPath, blob, { contentType: mime, upsert: false }));
     if (error) return null;
     return fallback.getPublicUrl(fallbackPath).data.publicUrl;

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Novedades del distrito.
@@ -422,10 +423,8 @@ export async function uploadNewsImage(uri: string, userId: string): Promise<stri
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
-    const mime = blob.type || 'image/jpeg';
-    const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg';
-    const folder = userId || 'admin';
-    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const mime = await validateImageBlob(blob, 'La portada');
+    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
     const bucket = supabase.storage.from(BUCKET);
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
     if (error) return null;

@@ -98,7 +98,7 @@ export async function ensureTruckChannel(sound?: string): Promise<void> {
  */
 export async function registerPushNotifications(usuarioId: string): Promise<boolean> {
   const N = notificationsModule();
-  if (!N || !usuarioId || usuarioId.startsWith('admin-local')) return false;
+  if (!N || !usuarioId) return false;
   if (!Device.isDevice) return false;
 
   try {

@@ -134,6 +134,9 @@ function linkErrorMessage(message: string): string {
   }
   if (text.includes('CUENTA_NO_ENCONTRADA')) return 'No encontramos tu perfil. Cierra sesión y vuelve a entrar.';
   if (text.includes('SESION_REQUERIDA')) return 'Tu sesión expiró. Cierra sesión y vuelve a entrar.';
+  if (text.includes('DNI_NO_COINCIDE')) return 'Ese DNI no coincide con el registrado en tu cuenta. Para proteger tu saldo solo puedes vincular tu propio DNI.';
+  if (text.includes('YA_TIENE_CODIGO')) return 'Tu cuenta ya tiene un código vinculado. Desvincúlalo primero si necesitas corregirlo.';
+  if (text.includes('DEMASIADOS_INTENTOS')) return 'Demasiados intentos de vinculación. Espera una hora antes de volver a probar.';
   if (text.includes('ECOPILLCO_LINK_SEGREGATION_CODE') || text.includes('DOES NOT EXIST')) {
     return 'Falta aplicar la migración de vinculación de segregación en Supabase.';
   }

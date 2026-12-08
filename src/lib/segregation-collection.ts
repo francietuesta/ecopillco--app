@@ -1,3 +1,4 @@
+import { pointsFor } from '@/lib/citizen-balance';
 import { normalizeRouteId, realRouteById } from '@/lib/route-catalog';
 import { isScannableSegregationEntry, type SegregationCode } from '@/lib/segregation';
 import { supabase } from '@/lib/supabase';
@@ -53,6 +54,8 @@ export type FamilyCollection = {
   lastDelivery: string | null;
   daysSinceLast: number | null;
   averageKg: number;
+  /** Eco-puntos provisionales acumulados por la familia. */
+  points: number;
   cleanKg: number;
   mixedKg: number;
   contaminatedKg: number;
@@ -66,6 +69,8 @@ export type SegregationCollectionSummary = {
   /** Familias activas del padrón que aún no registran entregas en el periodo. */
   pendingFamilies: FamilyCollection[];
   totalKg: number;
+  /** Eco-puntos provisionales acumulados por todas las familias. */
+  totalPoints: number;
   deliveries: number;
   rows: number;
   activeFamilies: number;
@@ -188,6 +193,11 @@ function familyFrom(acc: Accumulator, now: number): FamilyCollection {
     .filter((item) => item.kg > 0)
     .sort((a, b) => b.kg - a.kg);
   const cleanPct = acc.totalKg > 0 ? Math.round((acc.cleanKg / acc.totalKg) * 100) : 0;
+  const points = Math.round(
+    pointsFor(acc.cleanKg, 'limpio_seco')
+    + pointsFor(acc.mixedKg, 'mezclado')
+    + pointsFor(acc.contaminatedKg, 'contaminado'),
+  );
   const status: FamilyCollectionStatus = deliveries === 0
     ? 'sin_recojo'
     : daysSinceLast !== null && daysSinceLast > STALE_COLLECTION_DAYS
@@ -208,6 +218,7 @@ function familyFrom(acc: Accumulator, now: number): FamilyCollection {
     lastDelivery: acc.lastDelivery,
     daysSinceLast,
     averageKg: deliveries ? roundKg(acc.totalKg / deliveries) : 0,
+    points,
     cleanKg: roundKg(acc.cleanKg),
     mixedKg: roundKg(acc.mixedKg),
     contaminatedKg: roundKg(acc.contaminatedKg),
@@ -236,6 +247,7 @@ function pendingFamilyFrom(entry: SegregationCode): FamilyCollection {
     lastDelivery: null,
     daysSinceLast: null,
     averageKg: 0,
+    points: 0,
     cleanKg: 0,
     mixedKg: 0,
     contaminatedKg: 0,
@@ -329,6 +341,7 @@ export function summarizeFamilyCollections(
       || a.titular.localeCompare(b.titular, 'es'));
   const withoutCollection = pendingFamilies.length;
   const totalKg = roundKg(families.reduce((sum, family) => sum + family.totalKg, 0));
+  const totalPoints = families.reduce((sum, family) => sum + family.points, 0);
   const byMaterial = MATERIAL_TYPES
     .map((type) => {
       const total = globalMaterials.get(type.id);
@@ -346,6 +359,7 @@ export function summarizeFamilyCollections(
     families,
     pendingFamilies,
     totalKg,
+    totalPoints,
     deliveries: globalDeliveries.size,
     rows: includedRows,
     activeFamilies: activeRegistry.length,

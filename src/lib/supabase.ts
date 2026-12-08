@@ -74,8 +74,15 @@ const getStorage = () => {
 export const supabase = createClient(clientUrl, clientKey, {
   auth: {
     storage: getStorage(),
+    storageKey: 'ecopillco.auth.session',
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
+    // PKCE evita que el token quede expuesto en la URL: el intercambio del
+    // código se hace en el cliente con el verificador guardado localmente.
+    flowType: 'pkce',
+  },
+  global: {
+    headers: { 'X-Client-Info': 'ecopillco-app' },
   },
 });

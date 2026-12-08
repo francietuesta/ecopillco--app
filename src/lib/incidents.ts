@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { extensionForMime, validateImageBlob } from '@/lib/upload-guard';
 
 /**
  * Módulo 3 · Evidencia Fotográfica e Incidencias.
@@ -164,14 +165,6 @@ function photoExtension(uri: string): string {
   return 'jpg';
 }
 
-function mimeForExtension(extension: string): string {
-  if (extension === 'png') return 'image/png';
-  if (extension === 'webp') return 'image/webp';
-  if (extension === 'heic') return 'image/heic';
-  if (extension === 'heif') return 'image/heif';
-  return 'image/jpeg';
-}
-
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -227,11 +220,10 @@ async function uploadIncidentPhoto(uri: string, conductorId: string, incidentId:
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
-    const extension = photoExtension(uri) === 'jpg' && blob.type.includes('png')
-      ? 'png'
-      : blob.type.includes('webp') ? 'webp' : blob.type.includes('png') ? 'png' : photoExtension(uri);
-    const mime = blob.type || mimeForExtension(extension);
-    const path = `${conductorId}/${incidentId}.${extension}`;
+    const mime = await validateImageBlob(blob, 'La evidencia de la incidencia');
+    const extension = extensionForMime(mime);
+    const safeIncidentId = String(incidentId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || Date.now().toString(36);
+    const path = `${String(conductorId).replace(/[^a-zA-Z0-9_-]/g, '')}/${safeIncidentId}.${extension}`;
     const bucket = supabase.storage.from(INCIDENT_BUCKET);
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: true });
     if (error) return null;

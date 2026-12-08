@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
+import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -111,8 +112,8 @@ export default function AlertResiduosScreen() {
       if (imageUri) {
         const response = await fetch(imageUri);
         const blob = await response.blob();
-        const mime = blob.type || 'image/jpeg';
-        const filePath = uploadFilePath(profile.id, mime);
+        const mime = await validateImageBlob(blob, 'La foto del punto crítico');
+        const filePath = `alertas/${safeUploadName(profile.id, extensionForMime(mime))}`;
         const { error: uploadError } = await supabase.storage
           .from('reportes')
           .upload(filePath, blob, { contentType: mime, upsert: false });
@@ -278,12 +279,6 @@ export default function AlertResiduosScreen() {
           icon="📝" />}
       </>}
   </AppScreen>;
-}
-
-/** Nombre único para la foto del punto crítico. */
-function uploadFilePath(userId: string, mime: string): string {
-  const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-  return `alertas-${userId}-${Date.now()}.${extension}`;
 }
 
 function coordinateLabel(report: Report): string {

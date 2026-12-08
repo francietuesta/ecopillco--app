@@ -37,14 +37,14 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
 <script>
 (function(){
   function post(msg){
-    if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(msg));else window.parent.postMessage(msg,'*');
+    if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(msg));else window.parent.postMessage(msg,window.location.origin);
   }
   function send(type,coordinate){var msg={channel:'ecopillco-map',type:type};if(coordinate)msg.coordinate=coordinate;post(msg);}
   window.ecopillcoFailed=function(){document.getElementById('notice').textContent='No se pudo cargar la cartografía. Comprueba tu conexión.';send('error');};
   window.ecopillcoStart=function(){
     if(!window.L){window.ecopillcoFailed();return;}
     var map=L.map('map',{scrollWheelZoom:false,preferCanvas:true,maxZoom:18}).setView([-9.9615,-76.2442],15);
-    var OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+    var baseUrl='https://tile.openstreetmap.org/{z}/{x}/{y}.png',baseAttr='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
     var staticLayer=L.layerGroup().addTo(map), trucks={},fences={},signature='',viewport='',selectable=false,scene=null,selection=null;
     var houseLayer=(typeof L.markerClusterGroup==='function'
       ? L.markerClusterGroup({maxClusterRadius:55,showCoverageOnHover:false,spiderfyOnMaxZoom:true,disableClusteringAtZoom:18,iconCreateFunction:clusterIcon})
@@ -55,19 +55,24 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     function hideNotice(){var el=document.getElementById('notice');if(el)el.style.display='none';}
     function osmLayer(){
       if(baseLayer)return baseLayer;
-      baseLayer=L.tileLayer(OSM,{maxZoom:19,attribution:OSM_ATTR}).addTo(map);
+      baseLayer=L.tileLayer(baseUrl,{maxZoom:19,attribution:baseAttr}).addTo(map);
       baseLayer.on('tileerror',function(){notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');send('tiles');});
       baseLayer.on('load',hideNotice);
       return baseLayer;
     }
-    // Google tiles use the official Map Tiles API: a session is created with the key that the host
-    // reads from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY (never hardcoded here). OSM stays visible until the
-    // first Google tile loads and any failure keeps OSM, so the map is never left blank.
+    // La cartografía base llega como plantilla de teselas desde el host. Por
+    // defecto es OpenStreetMap; si se configura, apunta a un proxy propio que
+    // guarda cualquier clave en el servidor (nunca en el navegador).
     function satelliteNotice(){
       notice('La vista satélite no está disponible. Mostrando el mapa de calles.');
     }
     function applyTiles(config, type){
       var wanted=type==='satellite'?'satellite':'roadmap';
+      // La URL de teselas puede venir de un proxy propio (sin clave en el navegador).
+      if(config&&typeof config.url==='string'&&config.url&&config.url!==baseUrl){
+        baseUrl=config.url;baseAttr=config.attribution||'';
+        if(baseLayer){map.removeLayer(baseLayer);baseLayer=null;}
+      }
       if(attemptedType!==wanted){attemptedType=wanted;googleFailedType='';}
       var hasGoogle=!!(config&&config.provider==='google'&&config.apiKey&&config.sessionUrl);
       if(!hasGoogle){

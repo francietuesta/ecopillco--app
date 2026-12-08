@@ -1,5 +1,5 @@
 import { resetCampaignSession } from '@/lib/campaigns';
-import { normalizePermissions, permissionsForRole, type PanelRole } from '@/lib/permissions';
+import { normalizePermissions, type PanelRole } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
@@ -16,21 +16,11 @@ export type Profile = {
   displayRole?: string;
 };
 
-// Cuenta administrativa de demostración para el panel de escritorio.
-// Primero se intenta autenticar en Supabase (para que el Módulo 3 escriba con
-// un JWT real y RLS lo permita). Si la cuenta aún no existe, se usa este acceso
-// local de respaldo, que guarda los cambios solo en el dispositivo.
-export const ADMIN_EMAIL = 'francietuesta1@gmail.com';
-export const ADMIN_PASSWORD = 'francie123#';
-const ADMIN_STORAGE_KEY = 'ecopillco.admin-session';
-/** Identificador de la sesión administrativa local (sin JWT de Supabase). */
-export const LOCAL_ADMIN_ID = 'admin-local';
-const ADMIN_PROFILE: Profile = {
-  id: LOCAL_ADMIN_ID,
-  role: 'administrativo',
-  name: 'Administrador',
-  permissions: permissionsForRole('administrativo'),
-};
+/**
+ * La administración se autentica siempre contra Supabase Auth. No existe un
+ * acceso local de respaldo: cualquier perfil administrativo debe tener un JWT
+ * real para que RLS autorice las lecturas y escrituras del panel.
+ */
 
 /** Roles que abren el panel de escritorio. */
 function isPanelRole(role: Role | string | null | undefined): boolean {
@@ -129,11 +119,11 @@ function codeSendError(error: { code?: string; status?: number; message?: string
 
 /**
  * Envía un código de 6 dígitos al correo para el segundo paso del acceso.
- * `allowCreate` se usa solo con la cuenta de demostración cuando todavía no
- * existe en Supabase Auth: el código confirma el correo al verificarlo.
+ * Nunca crea cuentas: la cuenta debe existir y haber sido validada por
+ * contraseña y rol antes de llegar aquí.
  */
-async function sendEmailCode(email: string, allowCreate = false) {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: allowCreate } });
+async function sendEmailCode(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
   if (error) throw new Error(codeSendError(error));
 }
 
@@ -294,7 +284,7 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
 export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
-  const [pending, setPending] = useState<{ email: string; role?: Role; demo?: boolean } | null>(null);
+  const [pending, setPending] = useState<{ email: string; role?: Role } | null>(null);
   useEffect(() => {
     let active = true;
     // Si la restauración de la sesión tarda o se queda esperando red, liberamos
@@ -318,9 +308,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
           if (active) setProfile(viewRole ? { ...next, role: viewRole } : next);
           return;
         }
-        // Respaldo local de demostración (sin JWT).
-        const stored = await AsyncStorage.getItem(ADMIN_STORAGE_KEY);
-        if (stored && active) setProfile(ADMIN_PROFILE);
+        // Sin sesión de Supabase no hay perfil: el panel exige un JWT real.
+        if (active) setProfile(null);
       } catch {
         if (active) setProfile(null);
       } finally {
@@ -351,16 +340,16 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const mobileView = panelAccount && isMobileRole(requestedRole) && requestedRole !== next.role
         ? requestedRole
         : null;
-      // Solo las cuentas operativas (conductor/cuadrilla) y del panel
-      // (administrativo/supervisor) confirman con un código al correo.
-      // El ciudadano entra directo con su correo y contraseña.
-      const requiresCode = next.role === 'conductor' || isPanelRole(next.role);
+      // El segundo factor depende de la vista con la que se entra: conductor,
+      // cuadrilla o panel. El ciudadano entra directo con su correo y
+      // contraseña, incluso si es una cuenta del panel usando la vista
+      // ciudadana de la app móvil.
+      const requiresCode = requestedRole === 'conductor' || isPanelRole(requestedRole);
       if (requiresCode) {
         await sendEmailCode(normalizedEmail);
         setPending({ email: normalizedEmail, role: requestedRole });
         return { status: 'code_sent', email: normalizedEmail };
       }
-      await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
       resetCampaignSession();
       await writeViewRole(next.id, mobileView);
       setProfile(mobileView ? { ...next, role: mobileView } : next);
@@ -373,39 +362,20 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const signInAsAdmin = async (email: string, password: string): Promise<SignInResult> => {
     const cleanEmail = email.trim().toLowerCase();
-    const demoCredentials = cleanEmail === ADMIN_EMAIL && password === ADMIN_PASSWORD;
-
-    // 1) Cuenta real de Supabase: crea un JWT para el panel y el Módulo 3.
+    // Cuenta real de Supabase: crea un JWT para el panel y el Módulo 3.
+    // No hay respaldo local ni credenciales de demostración: si Supabase
+    // rechaza el acceso, el panel no se abre.
     const remote = await signInRemoteAdmin(cleanEmail, password);
-    if ('profile' in remote) {
-      // La contraseña y el rol son correctos, pero el panel no se abre todavía:
-      // se cierra la sesión de contraseña y se exige el código enviado al correo.
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      try {
-        await sendEmailCode(cleanEmail);
-      } catch (codeError) {
-        throw codeError;
-      }
-      setPending({ email: cleanEmail, role: 'administrativo' });
-      return { status: 'code_sent', email: cleanEmail };
-    }
     if ('roleError' in remote) throw new Error(remote.roleError);
-
-    // 2) Respaldo local de demostración, solo con las credenciales configuradas.
-    // También exige el código por correo: si la cuenta demo aún no existe en
-    // Supabase Auth, se crea al enviar el código y este confirma el correo.
-    if (!demoCredentials) {
+    if ('authError' in remote) {
       const error = remote.authError as { code?: string; status?: number; message?: string; name?: string } | null;
-      if (error) throw new Error(signInError(error));
-      throw new Error('Correo o contraseña de administrador incorrectos. Verifica los datos e inténtalo otra vez.');
+      throw new Error(signInError(error ?? {}));
     }
+    // La contraseña y el rol son correctos, pero el panel no se abre todavía:
+    // se cierra la sesión de contraseña y se exige el código enviado al correo.
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-    try {
-      await sendEmailCode(cleanEmail, true);
-    } catch (codeError) {
-      throw codeError;
-    }
-    setPending({ email: cleanEmail, role: 'administrativo', demo: true });
+    await sendEmailCode(cleanEmail);
+    setPending({ email: cleanEmail, role: 'administrativo' });
     return { status: 'code_sent', email: cleanEmail };
   };
 
@@ -421,21 +391,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       }
       throw new Error('El código no es correcto o ya venció. Revisa tu correo o solicita uno nuevo.');
     }
-    if (pending.demo) {
-      // El código fue validado. La demo sigue siendo local (igual que antes),
-      // así que se cierra la sesión de Supabase y se conserva el acceso local.
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      await AsyncStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(ADMIN_PROFILE));
-      setPending(null);
-      setProfile(ADMIN_PROFILE);
-      return;
-    }
     const next = await loadProfile(data.user);
     const requestedRole = pending.role;
     const mobileView = isPanelRole(next.role) && isMobileRole(requestedRole) && requestedRole !== next.role
       ? requestedRole
       : null;
-    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY);
     await writeViewRole(next.id, mobileView);
     setPending(null);
     setProfile(mobileView ? { ...next, role: mobileView } : next);
@@ -449,7 +409,6 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const resetSession = async () => {
     if (profile?.id) await writeViewRole(profile.id, null);
-    await AsyncStorage.removeItem(ADMIN_STORAGE_KEY).catch(() => undefined);
     setPending(null);
     resetCampaignSession();
     setProfile(null);
@@ -459,7 +418,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const { error } = await supabase.auth.signOut().catch((cause: unknown) => ({
       error: cause as { message?: string } | null,
     }));
-    if (error && profile?.id !== ADMIN_PROFILE.id) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+    if (error) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
     await resetSession();
   };
   return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut, resetSession }}>{children}</SessionContext.Provider>;

@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PADRON_GENERAL_2026, type PadronEntry } from '@/constants/padron-general';
-import { PADRON_COORDINATES } from '@/constants/padron-coordinates';
+import { PADRON_HOUSES } from '@/constants/padron-houses';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
-import { normalizeRouteId, realRouteById } from '@/lib/route-catalog';
+import { normalizeRouteId } from '@/lib/route-catalog';
 import { supabase } from '@/lib/supabase';
 import {
   DNI_PATTERN, isScannableSegregationEntry, normalizeDni, normalizeSegregationCode,
@@ -20,10 +19,10 @@ export * from '@/lib/segregation-code';
  * registrarse. Los códigos `ECO-SEG-0000` de versiones anteriores siguen siendo
  * válidos para no perder entregas ya registradas.
  *
- * El padrón oficial viaja incluido en la app (`PADRON_GENERAL_2026`). Encima se
- * aplican los cambios del administrador (altas, bajas, reubicaciones) guardados
- * en este dispositivo, y —cuando Supabase está disponible— la tabla
- * `codigos_segregacion`.
+ * El padrón oficial NO viaja en el bundle: contiene DNI, nombres y domicilios
+ * reales. Vive únicamente en Supabase (`codigos_segregacion`) y se lee con RLS
+ * según el rol. Encima se aplican los cambios locales del administrador
+ * (altas, bajas, reubicaciones) guardados en este dispositivo.
  */
 
 export type SegregationCode = {
@@ -71,26 +70,12 @@ export const DEMO_SEGREGATION_CODES: SegregationCode[] = [
   { codigo: 'ECO-SEG-0012', sector: 'Jr. Villa Hermosa · Av. Campo Verde', titular: 'Familia Paredes', activo: true, routeId: 'ruta-6', latitude: -9.96278, longitude: -76.24061, origen: 'demo' },
 ];
 
-function entryFromPadron(entry: PadronEntry, index: number): SegregationCode {
-  const route = realRouteById(entry.routeId);
-  const coordinate = PADRON_COORDINATES[String(index)];
-  return {
-    codigo: entry.dni || entry.codigoVivienda,
-    ...(entry.dni ? { dni: entry.dni } : {}),
-    titular: entry.nombre,
-    sector: entry.direccion || route?.sector || 'Pillcomarca',
-    direccion: entry.direccion,
-    codigoVivienda: entry.codigoVivienda,
-    zona: entry.zona,
-    activo: true,
-    routeId: entry.routeId,
-    ...(coordinate ? { latitude: coordinate[0], longitude: coordinate[1] } : {}),
-    origen: 'padron',
-  };
-}
-
-/** Padrón general 2026 completo, listo para el panel administrativo. */
-export const PADRON_SEGREGATION_CODES: SegregationCode[] = PADRON_GENERAL_2026.map((entry, index) => entryFromPadron(entry, index));
+/**
+ * El padrón ya no se empaqueta con la app: se descarga de `codigos_segregacion`
+ * con RLS. Se conserva el nombre como arreglo vacío para que ninguna pantalla
+ * dependa de datos personales incluidos en el bundle.
+ */
+export const PADRON_SEGREGATION_CODES: SegregationCode[] = [];
 
 /** Claves con las que se identifica un vecino (DNI o código antiguo). */
 function entryKeys(entry: SegregationCode): string[] {
@@ -262,13 +247,11 @@ function withDemoLocation(code: SegregationCode): SegregationCode {
  */
 export async function loadSegregationRegistry(): Promise<SegregationRegistry> {
   const [remote, overlay] = await Promise.all([fetchRemoteRegistry(), readOverlay()]);
-  const merged = applyOverlay(mergeEntries(PADRON_SEGREGATION_CODES, remote ?? []), overlay)
+  const merged = applyOverlay(mergeEntries([], remote ?? []), overlay)
     .map(withDemoLocation);
-  const source: EnSegregationSource = remote
+  const source: EnSegregationSource = remote || !(overlay.added.length || overlay.updated.length || overlay.removed.length)
     ? 'supabase'
-    : overlay.added.length || overlay.updated.length || overlay.removed.length
-      ? 'local'
-      : 'padron';
+    : 'local';
   return { codes: sortCodes(merged), source };
 }
 
@@ -284,21 +267,49 @@ export async function loadSegregationCodes(): Promise<SegregationCatalog> {
   };
 }
 
-/** Casas empadronadas que ya tienen un punto en el mapa, para dibujarlas sobre la ruta. */
-export const LOCAL_SEGREGATION_HOUSES: SegregationCode[] = PADRON_SEGREGATION_CODES
-  .filter((code) => !!segregationCodeCoordinate(code));
+/**
+ * Casas del padrón que se pueden dibujar en el mapa sin datos personales.
+ *
+ * Solo llevan código de vivienda, zona, ruta y coordenadas. El padrón completo
+ * (DNI, nombres y direcciones) se consulta desde Supabase con RLS.
+ */
+export const LOCAL_SEGREGATION_HOUSES: SegregationCode[] = PADRON_HOUSES.map(
+  ([codigoVivienda, zona, routeId, latitude, longitude], index) => ({
+    codigo: `padron-casa-${index}`,
+    codigoVivienda: codigoVivienda || undefined,
+    titular: 'Casa empadronada',
+    sector: zona ? `Zona ${zona}` : 'Padrón de segregación',
+    zona: zona || undefined,
+    routeId: routeId || undefined,
+    latitude,
+    longitude,
+    activo: true,
+    origen: 'padron' as const,
+  }),
+);
 
 /** Los códigos ECO-SEG de demostración no se mezclan con las casas reales del padrón. */
 function isDemoHouse(code: SegregationCode): boolean {
   return code.origen === 'demo' || code.codigo.startsWith('ECO-SEG-');
 }
 
-/** Carga el padrón activo y devuelve solo las casas ubicadas en el mapa. */
+/** Carga las casas ubicadas: las del catálogo local más las que llegan de Supabase. */
 export async function loadSegregationHouses(): Promise<SegregationCode[]> {
   const registry = await loadSegregationRegistry();
-  return registry.codes.filter((code) => (
+  const remote = registry.codes.filter((code) => (
     code.activo && !isDemoHouse(code) && !!segregationCodeCoordinate(code)
   ));
+  const seen = new Set<string>();
+  return mergeEntries(LOCAL_SEGREGATION_HOUSES, remote).filter((code) => {
+    if (!code.activo || isDemoHouse(code)) return false;
+    const coordinate = segregationCodeCoordinate(code);
+    if (!coordinate) return false;
+    // Evita duplicar una casa que ya llegó del padrón remoto.
+    const key = `${coordinate.latitude.toFixed(5)},${coordinate.longitude.toFixed(5)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /* ------------------------- Padrón (administración) ------------------------- */

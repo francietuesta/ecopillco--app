@@ -7,9 +7,12 @@ import {
 import { FleetMap } from '@/components/fleet-map';
 import { CitizenBalanceCard } from '@/components/citizen-balance-card';
 import { UI } from '@/constants/theme';
+import { formatPoints } from '@/lib/citizen-balance';
+import { formatKg } from '@/lib/field-records';
 import { SEGREGATION_PREVIEW_EMAIL } from '@/lib/preview-citizen';
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
+import { fetchSegregationCollectionRows, summarizeFamilyCollections, type FamilyCollection } from '@/lib/segregation-collection';
 import {
   addSegregationEntry, isValidDni, loadSegregationRegistry, normalizeDni, removeSegregationEntry,
   segregationCodeCoordinate, setSegregationActive, setSegregationLocation, type SegregationCode,
@@ -20,16 +23,35 @@ const FILTERS = [ALL, 'Activos', 'Con DNI', 'Sin DNI', 'En el mapa', 'Dados de b
 const SECTORS = Array.from(new Set(REAL_ROUTES.map((route) => route.sector)));
 const PAGE_SIZE = 40;
 
+type RegistryWithCollections = Awaited<ReturnType<typeof loadSegregationRegistry>> & {
+  families: FamilyCollection[];
+};
+
+/** Carga el padrón y cruza las entregas de segregación para mostrar kg y eco-puntos por vecino. */
+async function loadRegistryWithCollections(): Promise<RegistryWithCollections> {
+  const registry = await loadSegregationRegistry();
+  try {
+    const rows = await fetchSegregationCollectionRows();
+    return { ...registry, families: summarizeFamilyCollections(rows, registry.codes).families };
+  } catch {
+    // La tabla de tipificación todavía no existe o no es accesible: el padrón se
+    // muestra igual, con los vecinos en cero.
+    return { ...registry, families: [] };
+  }
+}
+
 /**
  * Panel administrativo del padrón de segregación en origen.
  *
- * El padrón general 2026 viaja incluido en la app y se identifica por DNI. El
+ * El padrón general 2026 se descarga de Supabase (nunca se empaqueta en la app)
+ * y se identifica por DNI. El
  * administrador puede sumar vecinos con su DNI, ubicar su casa en el mapa,
  * darlos de baja temporalmente y quitarlos del padrón. Solo los vecinos
  * activos con DNI pueden validarse cuando el conductor escanea el QR del DNI.
  */
 export function SegregationRegistry() {
   const [codes, setCodes] = useState<SegregationCode[]>([]);
+  const [collections, setCollections] = useState<FamilyCollection[]>([]);
   const [source, setSource] = useState<'supabase' | 'local' | 'padron'>('padron');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -48,18 +70,20 @@ export function SegregationRegistry() {
 
   const refresh = async () => {
     setLoading(true);
-    const registry = await loadSegregationRegistry();
+    const registry = await loadRegistryWithCollections();
     setCodes(registry.codes);
     setSource(registry.source);
+    setCollections(registry.families);
     setLoading(false);
   };
 
   useEffect(() => {
     let active = true;
-    void loadSegregationRegistry().then((registry) => {
+    void loadRegistryWithCollections().then((registry) => {
       if (!active) return;
       setCodes(registry.codes);
       setSource(registry.source);
+      setCollections(registry.families);
       setLoading(false);
     });
     return () => { active = false; };
@@ -70,6 +94,17 @@ export function SegregationRegistry() {
   const activeCount = codes.filter((item) => item.activo).length;
   const inactiveCount = codes.length - activeCount;
   const locatedCount = codes.filter((item) => !!segregationCodeCoordinate(item)).length;
+  /** Entregas por DNI/código; los vecinos sin entregas quedan en cero. */
+  const collectionByCode = new Map<string, FamilyCollection>();
+  for (const family of collections) {
+    if (family.codigo) collectionByCode.set(family.codigo.trim().toUpperCase(), family);
+    if (family.dni) collectionByCode.set(family.dni.trim().toUpperCase(), family);
+  }
+  const familyFor = (entry: SegregationCode) => {
+    const dni = (entry.dni || '').trim().toUpperCase();
+    const codigo = (entry.codigo || '').trim().toUpperCase();
+    return (dni ? collectionByCode.get(dni) : undefined) ?? (codigo ? collectionByCode.get(codigo) : undefined);
+  };
   const draftCoordinate = draft.coordinate && isCoordinate(draft.coordinate) ? draft.coordinate : null;
   const draftRoute = draftCoordinate ? nearestRouteForCoordinate(draftCoordinate) : null;
   const draftDni = normalizeDni(draft.dni);
@@ -286,6 +321,7 @@ export function SegregationRegistry() {
         const working = busy === entry.codigo;
         const coordinate = segregationCodeCoordinate(entry);
         const route = entry.routeId ? REAL_ROUTES.find((item) => item.id === entry.routeId) : null;
+        const family = familyFor(entry);
         return <Card key={entry.dni || entry.codigo} style={styles.entryCard}>
           <View style={styles.entryHead}>
             <View style={[styles.entryIcon, !entry.activo && styles.entryIconMuted]}>
@@ -307,6 +343,21 @@ export function SegregationRegistry() {
               </Text>
             </View>
             <Badge tone={entry.activo ? 'green' : 'gray'} dot>{entry.activo ? 'Activo' : 'Inactivo'}</Badge>
+          </View>
+
+          <View style={styles.entryMetrics}>
+            <View style={styles.metric}>
+              <Text style={styles.metricValue}>{formatKg(family?.totalKg ?? 0)} kg</Text>
+              <Text style={styles.metricLabel}>acumulado</Text>
+            </View>
+            <View style={styles.metric}>
+              <Text style={styles.metricValue}>{formatPoints(family?.points ?? 0)}</Text>
+              <Text style={styles.metricLabel}>eco-puntos</Text>
+            </View>
+            <View style={styles.metric}>
+              <Text style={styles.metricValue}>{family?.deliveries ?? 0}</Text>
+              <Text style={styles.metricLabel}>entregas</Text>
+            </View>
           </View>
 
           <View style={styles.entryActions}>
@@ -404,6 +455,10 @@ const styles = StyleSheet.create({
   entryEmoji: { fontSize: 20, lineHeight: 26 },
   entryMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   entryCode: { color: UI.primaryDark, fontSize: 13, lineHeight: 18, fontWeight: '800', letterSpacing: 0.4 },
+  entryMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 10 },
+  metric: { flex: 1, minWidth: 100, gap: 1 },
+  metricValue: { color: UI.ink, fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
+  metricLabel: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
   entryActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end' },

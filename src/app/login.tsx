@@ -7,7 +7,7 @@ import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { SelectField } from '@/components/ui/select-field';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { digitsOnly, maskBirthDate, parseBirthDate } from '@/lib/citizen-data';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, useSession } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import { assertRegistrationAvailable, supabase } from '@/lib/supabase';
 import { DEFAULT_LOCATION, departmentOptions, districtOptions, provinceOptions } from '@/lib/ubigeo';
 
@@ -62,9 +62,6 @@ const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string 
 ];
 /** Public self-registration only creates citizen accounts. */
 const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadano');
-
-// Cuenta administrativa de demostración (solo escritorio)
-const ADMIN_HINT = `Cuenta de administrador: ${ADMIN_EMAIL} · contraseña: ${ADMIN_PASSWORD} · el acceso pide un código enviado a ese correo`;
 
 export default function LoginScreen() {
   const { profile, signIn, signInAsAdmin, verifyCode, cancelCode, pendingEmail } = useSession();
@@ -395,7 +392,6 @@ export default function LoginScreen() {
               </View>
             )}
 
-            {!registering && isDesktop ? <Notice success>🛡️ {ADMIN_HINT}</Notice> : null}
 
             <Text type="small" style={styles.help}>
               {isDesktop
