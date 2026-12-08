@@ -72,6 +72,9 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
+  // La vista de conductor solo vive en la app móvil nativa. En la web
+  // (computadora o navegador) únicamente se ofrece el acceso ciudadano.
+  const isWeb = Platform.OS === 'web';
   const [mode, setMode] = useState<AuthMode>('login');
   const [step, setStep] = useState<'credentials' | 'code'>('credentials');
   const [code, setCode] = useState('');
@@ -123,28 +126,6 @@ export default function LoginScreen() {
     setLoading(true);
     try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
     finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
-  };
-  /** Acceso de escritorio a la vista de conductor con la misma cuenta del panel. */
-  const submitAsConductor = async () => {
-    if (loading) return;
-    setError(''); setSuccess('');
-    if (!email.trim() || !password.trim()) {
-      setError('Ingresa tu correo y contraseña para entrar como conductor.');
-      return;
-    }
-    setPendingRole('conductor');
-    setLoading(true);
-    try {
-      const result = await signIn(email, password, 'conductor');
-      if (result.status === 'code_sent') {
-        setStep('code'); setCode('');
-        setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para entrar como conductor.`);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión como conductor.');
-    } finally {
-      setLoading(false);
-    }
   };
   const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
@@ -243,7 +224,7 @@ export default function LoginScreen() {
       if (!data.session) {
         // Without a session, the client must not insert into usuarios anonymously.
         // The auth.users trigger saves the profile in the same registration transaction.
-        setSuccess('Solicitud de registro recibida. Revisa tu correo y confirma tu cuenta si recibiste el enlace. Después inicia sesión con tu cuenta de ciudadano. Si ya tenías una cuenta, puedes ingresar con ella.');
+        setSuccess('Solicitud de registro recibida. Revisa tu correo y confirma tu cuenta si recibiste el enlace; ese es el único paso de verificación. Después podrás iniciar sesión directamente con tu correo y contraseña, sin códigos adicionales.');
         setMode('login'); setPassword(''); setVisible(false);
         return;
       }
@@ -400,13 +381,11 @@ export default function LoginScreen() {
 
             {isDesktop ? (
               <View style={styles.roleButtons}>
-                <AppButton title="Iniciar sesión como administrador" icon="🏛️" disabled={loading} loading={loading && pendingRole !== 'conductor'} onPress={() => void submit()} />
-                <AppButton variant="secondary" title="Entrar como conductor" icon="🚛" disabled={loading}
-                  loading={loading && pendingRole === 'conductor'} onPress={() => void submitAsConductor()} />
+                <AppButton title="Iniciar sesión como administrador" icon="🏛️" disabled={loading} loading={loading} onPress={() => void submit()} />
               </View>
             ) : (
               <View style={styles.roleButtons}>
-                {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
+                {(registering ? registrationRoles : accessRoles.filter((option) => !isWeb || option.id !== 'conductor')).map((option) => <AppButton key={option.id}
                   title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.title}`}
                   icon={option.icon}
                   variant={option.id === 'conductor' ? 'secondary' : 'primary'}
@@ -420,9 +399,11 @@ export default function LoginScreen() {
 
             <Text type="small" style={styles.help}>
               {isDesktop
-                ? 'Acceso al panel administrativo o a la vista de conductor con una cuenta habilitada. La misma cuenta puede usar ambos accesos; el código de 6 dígitos llega a su correo.'
-                : registering ? 'La cuenta se creará como ciudadano. Si eres conductor, la administración debe crear tu cuenta desde el panel administrativo.' :
-                  'Entra como ciudadano para ver avisos, cronograma y reportes; como conductor para tu recorrido, pesajes y registros de campo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
+                ? 'Acceso exclusivo del panel administrativo. La vista de conductor solo está disponible en la app del celular; el código de 6 dígitos llega al correo de la cuenta.'
+                : registering ? 'La cuenta se creará como ciudadano y solo en ese momento se envía la confirmación a tu correo. Después podrás ingresar directo con tu contraseña.' :
+                  isWeb
+                    ? 'Entra como ciudadano directamente con tu correo y contraseña. Las cuentas de conductor solo ingresan desde la app del celular y confirman con un código.'
+                    : 'El ciudadano entra directo con su correo y contraseña. El conductor confirma con un código enviado a su correo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>
             </>}
           </View>

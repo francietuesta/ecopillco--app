@@ -351,9 +351,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const mobileView = panelAccount && isMobileRole(requestedRole) && requestedRole !== next.role
         ? requestedRole
         : null;
-      // Conductores y cuadrillas siempre confirman el código. Una cuenta del
-      // panel también lo confirma cuando entra a la app móvil.
-      if (requestedRole === 'conductor' || mobileView) {
+      // Solo las cuentas operativas (conductor/cuadrilla) y del panel
+      // (administrativo/supervisor) confirman con un código al correo.
+      // El ciudadano entra directo con su correo y contraseña.
+      const requiresCode = next.role === 'conductor' || isPanelRole(next.role);
+      if (requiresCode) {
         await sendEmailCode(normalizedEmail);
         setPending({ email: normalizedEmail, role: requestedRole });
         return { status: 'code_sent', email: normalizedEmail };
