@@ -37,7 +37,13 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
 <script>
 (function(){
   function post(msg){
-    if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(msg));else window.parent.postMessage(msg,window.location.origin);
+    if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(JSON.stringify(msg));return;}
+    // En un iframe srcdoc, location.origin es "null" incluso con allow-same-origin.
+    // El origen real es el del padre; si no se puede leer, usamos "*" y el panel
+    // valida el origen y la ventana emisora antes de aceptar el mensaje.
+    var target='*';
+    try{var parentOrigin=window.parent&&window.parent.location&&window.parent.location.origin;if(parentOrigin&&parentOrigin!=='null')target=parentOrigin;}catch(e){}
+    window.parent.postMessage(msg,target);
   }
   function send(type,coordinate){var msg={channel:'ecopillco-map',type:type};if(coordinate)msg.coordinate=coordinate;post(msg);}
   window.ecopillcoFailed=function(){document.getElementById('notice').textContent='No se pudo cargar la cartografía. Comprueba tu conexión.';send('error');};

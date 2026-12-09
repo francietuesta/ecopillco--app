@@ -91,13 +91,13 @@
  },
  {
   "num": "14",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\11-ciudadano-inicio.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\30-ciu-inicio.png",
   "caption": "Figura 14. Inicio del ciudadano. Muestra el saludo personalizado, la ruta y el camión asignados, el tiempo estimado de llegada, la distancia al punto de recolección y los accesos a cronograma, avisos, ayuda, reportes, obras y calificación.",
   "class": ""
  },
  {
   "num": "15",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\14-menu.jpg",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\30-ciu-menu.png",
   "caption": "Figura 15. Menú desplegable del ciudadano. Incluye Inicio, Novedades, Avisos, Beneficios, Alerta Ciudadana, Mi domicilio, Mapa en vivo, Cronograma distrital y Política de privacidad, además del perfil y el cierre de sesión.",
   "class": ""
  },
@@ -115,13 +115,13 @@
  },
  {
   "num": "18",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\12-ciudadano-mi-domicilio.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\44-ciu-domicilio.png",
   "caption": "Figura 18. Mi domicilio. Permite escribir una dirección o referencia, marcar el punto de recolección sobre el mapa, usar la ubicación actual y guardar el punto para asociarlo a la ruta y al horario del camión.",
   "class": ""
  },
  {
   "num": "19",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\33-ciudadano-mapa-vivo.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\19-ciudadano-mapa.png",
   "caption": "Figura 19. Mapa en vivo. Vista dedicada para seguir la unidad asignada, consultar la ruta, los puntos críticos y las geocercas. Los puntos críticos se identifican con el signo de exclamación en rojo. Incluye controles de mapa, satélite, recentrado e información de la unidad.",
   "class": ""
  },
@@ -145,7 +145,7 @@
  },
  {
   "num": "23",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\13-ciudadano-cronograma.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\23-ciudadano-cronograma.png",
   "caption": "Figura 23. Cronograma distrital. Filtra por zona, día de la semana y tipo de servicio, y muestra los días y horarios de paso de cada ruta con la unidad asignada.",
   "class": ""
  },
@@ -175,13 +175,13 @@
  },
  {
   "num": "28",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\29-politica-privacidad.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\28-politica-privacidad.png",
   "caption": "Figura 28. Política de privacidad. Informa sobre el tratamiento de datos personales, la ubicación, las fotografías y los derechos del ciudadano. Es una pantalla compartida por todos los roles.",
   "class": ""
  },
  {
   "num": "29",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\22-menu-conductor.jpg",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\29-conductor-menu.png",
   "caption": "Figura 29. Menú del conductor. Incluye Mi perfil, Ruta asignada, Mapa, Avisos, Ayuda, Tipificación de residuos, Registro operativo, Política de privacidad y Cierre de sesión.",
   "class": ""
  },
@@ -247,7 +247,7 @@
  },
  {
   "num": "39",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\29-politica-privacidad.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\28-politica-privacidad.png",
   "caption": "Figura 39. Política de privacidad. Pantalla compartida con el ciudadano; informa el tratamiento de datos personales y las condiciones de uso de la ubicación y las evidencias fotográficas.",
   "class": ""
  }

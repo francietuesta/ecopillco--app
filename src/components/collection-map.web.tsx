@@ -50,12 +50,12 @@ export function CollectionMap(props: CollectionMapProps) {
     const parsed = JSON.parse(scene) as Record<string, unknown>;
     if (markersSignature === lastSentMarkers.current) delete parsed.markers;
     else lastSentMarkers.current = markersSignature;
-    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${String(parsed.viewportKey || '')}:${centerVersion}:${recenterVersion}` } }, '*');
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${String(parsed.viewportKey || '')}:${centerVersion}:${recenterVersion}` } }, window.location.origin);
   }, [centerVersion, recenterVersion, ready, scene, markersSignature]);
   useEffect(() => {
     const target = props.focusCoordinate;
     if (!ready || !props.focusSignal || !target) return;
-    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, '*');
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, window.location.origin);
   }, [props.focusSignal, props.focusCoordinate, ready]);
   const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
   const map = <iframe key={attempt} ref={frame} srcDoc={WEB_MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
