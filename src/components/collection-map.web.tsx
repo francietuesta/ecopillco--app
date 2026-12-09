@@ -19,6 +19,9 @@ export function CollectionMap(props: CollectionMapProps) {
   useEffect(() => { drawCallback.current = props.draw?.onChange; }, [props.draw?.onChange]);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
+      // El iframe comparte origen con el panel (sandbox con allow-same-origin):
+      // validamos origen y ventana emisora antes de aceptar el mensaje.
+      if (event.origin !== window.location.origin) return;
       if (event.source !== frame.current?.contentWindow) return;
       const message = readMapMessage(event.data);
       if (message?.type === 'ready') { setReady(true); setError(''); }
@@ -56,7 +59,7 @@ export function CollectionMap(props: CollectionMapProps) {
   }, [props.focusSignal, props.focusCoordinate, ready]);
   const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
   const map = <iframe key={attempt} ref={frame} srcDoc={WEB_MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
-    sandbox="allow-scripts allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="eager"
+    sandbox="allow-scripts allow-same-origin allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="eager"
     style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />;
   if (props.chrome === 'full') {
     return <View style={styles.full}>

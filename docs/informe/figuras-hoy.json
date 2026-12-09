@@ -1,0 +1,254 @@
+[
+ {
+  "num": "1",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\27-login-movil.png",
+  "caption": "Figura 1. Acceso de la aplicación ciudadana. Se observa la identidad visual renovada (azul y naranja), el logo de EcoPillco y la selección de acceso como ciudadano o conductor.",
+  "class": "class=\"narrow\""
+ },
+ {
+  "num": "2",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\26-login-escritorio-crop.png",
+  "caption": "Figura 2. Acceso administrativo desde computadora. Además de la contraseña, el sistema envía un código de verificación al correo registrado antes de abrir el panel municipal.",
+  "class": "class=\"narrow\""
+ },
+ {
+  "num": "3",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\02-panel-monitoreo.png",
+  "caption": "Figura 3. Módulo de monitoreo del panel municipal. La tarjeta superior contiene el mapa interactivo y la leyenda de camiones, puntos críticos (señalados con el signo de exclamación en rojo), reciclaje y geocercas; debajo se muestran el modo de pruebas y el estado de la flota.",
+  "class": "class=\"mid\""
+ },
+ {
+  "num": "4",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\02b-panel-flota.png",
+  "caption": "Figura 4. Estado de la flota. Se listan las seis rutas (RUTA I a RUTA VI) con su sector de recorrido, coordenadas y estado (en línea), además de los indicadores de camiones activos, unidades fuera de geocerca y alertas abiertas.",
+  "class": ""
+ },
+ {
+  "num": "5",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\03-panel-programacion.png",
+  "caption": "Figura 5. Módulo de programación. Permite crear cuadrillas, asignar rutas y horarios, y visualizar la programación por día, semana o listado. La programación alimenta el cronograma ciudadano y la vista del conductor.",
+  "class": ""
+ },
+ {
+  "num": "6",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\05-panel-reportes.png",
+  "caption": "Figura 6. Bandeja de reportes ciudadanos. Cada tarjeta muestra la descripción, la fecha, el tipo de residuo, el volumen y el estado. Los botones “Validar” y “Despachar” permiten gestionar la atención de la alerta.",
+  "class": ""
+ },
+ {
+  "num": "7",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\06-panel-registros.png",
+  "caption": "Figura 7. Resumen de pesajes e incidencias del Módulo 2. Se muestran los kilogramos recolectados, el número de registros, las incidencias reportadas y la distribución por tipo de material (plástico, papel, cartón y vidrio).",
+  "class": ""
+ },
+ {
+  "num": "8",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\04-panel-usuarios.png",
+  "caption": "Figura 8. Gestión de usuarios y roles. Cada tarjeta muestra el nombre, el rol actual, el estado de la cuenta y los controles para asignar un rol o suspender el acceso.",
+  "class": ""
+ },
+ {
+  "num": "9",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\08-panel-campanas.png",
+  "caption": "Figura 9. Módulo de campañas y pop-ups. Incluye indicadores de campañas activas, programadas, vencidas o pausadas, filtros por estado y el formulario de creación de una nueva campaña.",
+  "class": ""
+ },
+ {
+  "num": "10",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\01-panel-dashboard.png",
+  "caption": "Figura 10. Tablero de control con los KPIs del distrito, los últimos reportes y los accesos de gestión. Los indicadores se alimentan de los registros de campo y de los reportes ciudadanos.",
+  "class": ""
+ },
+ {
+  "num": "11",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\09-panel-equipo.png",
+  "caption": "Figura 11. Equipo del distrito. Se listan los integrantes registrados con su rol y estado, como base para la asignación de cuadrillas y la gestión de permisos.",
+  "class": "class=\"mid\""
+ },
+ {
+  "num": "2b",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\40-2fa-admin.jpg",
+  "caption": "Figura 2b. Paso de verificación en dos pasos del administrador. El sistema confirma que el código fue enviado al correo, solicita los seis dígitos y permite verificar el acceso o volver a intentarlo. Sin este paso no se abre el panel municipal.",
+  "class": "class=\"phone\""
+ },
+ {
+  "num": "12b",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\10-panel-exportaciones.png",
+  "caption": "Figura 12b. Sección de Exportaciones del panel administrativo. Muestra las 13 secciones disponibles, el total de registros, la última actualización, los filtros por categoría y la descarga individual o completa en formato Excel.",
+  "class": "class=\"mid\""
+ },
+ {
+  "num": "12",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\09-identidad.jpg",
+  "caption": "Figura 12. Identidad visual de EcoPillco. A la izquierda, el ícono de la aplicación y de tienda; al centro, el splash sobre fondo azul; a la derecha, el recorte del camión utilizado como logo interno en el login y en las cabeceras.",
+  "class": ""
+ },
+ {
+  "num": "13",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\27-login-movil.png",
+  "caption": "Figura 13. Acceso de la aplicación ciudadana. Permite iniciar sesión o crear una cuenta, elegir el rol ciudadano o conductor y acceder a la política de privacidad. Los perfiles internos requieren un segundo factor de verificación.",
+  "class": ""
+ },
+ {
+  "num": "14",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\11-ciudadano-inicio.png",
+  "caption": "Figura 14. Inicio del ciudadano. Muestra el saludo personalizado, la ruta y el camión asignados, el tiempo estimado de llegada, la distancia al punto de recolección y los accesos a cronograma, avisos, ayuda, reportes, obras y calificación.",
+  "class": ""
+ },
+ {
+  "num": "15",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\14-menu.jpg",
+  "caption": "Figura 15. Menú desplegable del ciudadano. Incluye Inicio, Novedades, Avisos, Beneficios, Alerta Ciudadana, Mi domicilio, Mapa en vivo, Cronograma distrital y Política de privacidad, además del perfil y el cierre de sesión.",
+  "class": ""
+ },
+ {
+  "num": "16",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\14-ciudadano-reportar.png",
+  "caption": "Figura 16. Alerta Ciudadana. El ciudadano accede al centro de ayuda, registra la ubicación del incidente, describe el punto crítico, indica el tipo y volumen del residuo y adjunta una foto si lo considera necesario.",
+  "class": ""
+ },
+ {
+  "num": "17",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\15b-alerta-foto.jpg",
+  "caption": "Figura 17. Detalle de la foto de referencia opcional. El texto indica que la imagen no es obligatoria y el botón permite elegir una fotografía de la galería; en Android se habilita además la cámara para tomar la foto en el momento.",
+  "class": ""
+ },
+ {
+  "num": "18",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\12-ciudadano-mi-domicilio.png",
+  "caption": "Figura 18. Mi domicilio. Permite escribir una dirección o referencia, marcar el punto de recolección sobre el mapa, usar la ubicación actual y guardar el punto para asociarlo a la ruta y al horario del camión.",
+  "class": ""
+ },
+ {
+  "num": "19",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\33-ciudadano-mapa-vivo.png",
+  "caption": "Figura 19. Mapa en vivo. Vista dedicada para seguir la unidad asignada, consultar la ruta, los puntos críticos y las geocercas. Los puntos críticos se identifican con el signo de exclamación en rojo. Incluye controles de mapa, satélite, recentrado e información de la unidad.",
+  "class": ""
+ },
+ {
+  "num": "20",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\34-ciudadano-novedades.png",
+  "caption": "Figura 20. Novedades. Publica noticias, campañas y avisos de la municipalidad, con filtros por categoría y tarjetas informativas con fecha y descripción.",
+  "class": ""
+ },
+ {
+  "num": "21",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\18-ciudadano-avisos.png",
+  "caption": "Figura 21. Avisos del distrito. Bandeja de notificaciones enviadas por la municipalidad. En la captura se muestra el estado vacío porque el entorno de demostración no tiene avisos cargados; la pantalla incluye el botón para actualizar.",
+  "class": ""
+ },
+ {
+  "num": "22",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\15-ciudadano-beneficios.png",
+  "caption": "Figura 22. Beneficios y promociones. Permite buscar comercios, filtrar por distrito y categoría, y consultar descuentos o acciones de comercios aliados.",
+  "class": ""
+ },
+ {
+  "num": "23",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\13-ciudadano-cronograma.png",
+  "caption": "Figura 23. Cronograma distrital. Filtra por zona, día de la semana y tipo de servicio, y muestra los días y horarios de paso de cada ruta con la unidad asignada.",
+  "class": ""
+ },
+ {
+  "num": "24",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\36-ciudadano-obras.png",
+  "caption": "Figura 24. Obras municipales. Informa los proyectos y trabajos del distrito, con categoría, ubicación, descripción y fecha de avance.",
+  "class": ""
+ },
+ {
+  "num": "25",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\37-ciudadano-calificar.png",
+  "caption": "Figura 25. Calificación del servicio. El ciudadano valora la recolección con estrellas y puede dejar un comentario opcional antes de enviar su opinión.",
+  "class": ""
+ },
+ {
+  "num": "26",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\38-ciudadano-centro-ayuda.png",
+  "caption": "Figura 26. Centro de ayuda del ciudadano. Permite escribir una solicitud al municipio, elegir la categoría, dejar un contacto y revisar las guías paso a paso de la aplicación.",
+  "class": ""
+ },
+ {
+  "num": "27",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\19-ciudadano-servicios.png",
+  "caption": "Figura 27. Servicios. Concentra los accesos a mapa en vivo, cronograma, avisos, ayuda, reportes, obras y calificación en una sola cuadrícula.",
+  "class": ""
+ },
+ {
+  "num": "28",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\29-politica-privacidad.png",
+  "caption": "Figura 28. Política de privacidad. Informa sobre el tratamiento de datos personales, la ubicación, las fotografías y los derechos del ciudadano. Es una pantalla compartida por todos los roles.",
+  "class": ""
+ },
+ {
+  "num": "29",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\22-menu-conductor.jpg",
+  "caption": "Figura 29. Menú del conductor. Incluye Mi perfil, Ruta asignada, Mapa, Avisos, Ayuda, Tipificación de residuos, Registro operativo, Política de privacidad y Cierre de sesión.",
+  "class": ""
+ },
+ {
+  "num": "29b",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\41-2fa-conductor.jpg",
+  "caption": "Figura 29b. Verificación en dos pasos del conductor. El acceso solicita el código enviado al correo antes de habilitar la ruta, el pesaje y el registro operativo.",
+  "class": ""
+ },
+ {
+  "num": "30",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\20-conductor-mi-recorrido.png",
+  "caption": "Figura 30. Mi recorrido. Muestra la ruta asignada, el sector, el horario, el vehículo, la cuadrilla, la programación semanal y los accesos a avisos y ayuda.",
+  "class": ""
+ },
+ {
+  "num": "31",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\24-conductor-control-mes.png",
+  "caption": "Figura 31. Avance del recorrido y control de pesaje. Muestra el porcentaje de avance, la ubicación del camión, los controles de inicio y fin, y el acceso al control de pesaje con los kilogramos y sectores del día.",
+  "class": ""
+ },
+ {
+  "num": "32",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\39-conductor-mapa-ruta.png",
+  "caption": "Figura 32. Mapa de mi ruta. Presenta la ruta asignada, el avance, el estado de la geocerca y el mapa interactivo con el camión, los puntos críticos (signo de exclamación en rojo), los puntos de reciclaje y la geocerca.",
+  "class": ""
+ },
+ {
+  "num": "33",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\22-conductor-registro-operativo.png",
+  "caption": "Figura 33. Registro operativo en campo. El conductor tipifica el material, confirma el sector, ingresa el peso recolectado, selecciona el estado o incidencia de la jornada y agrega una observación y evidencia fotográfica.",
+  "class": ""
+ },
+ {
+  "num": "34",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\21d-conductor-tipificacion-pesos.png",
+  "caption": "Figura 34. Formulario de control de pesaje. Permite elegir el sector, la ruta asignada y el peso total recolectado. El formulario valida los datos antes de registrar el pesaje y lo asocia a la jornada del conductor.",
+  "class": ""
+ },
+ {
+  "num": "35",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\21c-conductor-tipificacion-materiales.png",
+  "caption": "Figura 35. Tipificación de residuos. El conductor selecciona uno o varios materiales (plástico, papel, cartón, vidrio, metales u otros), el sistema calcula el resumen y guarda una fila por material en Supabase.",
+  "class": ""
+ },
+ {
+  "num": "36",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\41-conductor-avisos.png",
+  "caption": "Figura 36. Avisos del conductor. Bandeja de mensajes del equipo municipal y del centro de ayuda. El conductor puede actualizar la lista y revisar las indicaciones de su jornada.",
+  "class": ""
+ },
+ {
+  "num": "37",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas\\25-ayuda.jpg",
+  "caption": "Figura 37. Centro de ayuda del conductor. Incluye el formulario de solicitud al municipio, las solicitudes propias y las guías operativas para recorrido, pesaje e incidencias.",
+  "class": ""
+ },
+ {
+  "num": "38",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\25-conductor-perfil.png",
+  "caption": "Figura 38. Perfil del conductor. Resume la cuenta, la ruta asignada, el estado de la jornada, los indicadores operativos y las opciones de seguridad y cierre de sesión.",
+  "class": ""
+ },
+ {
+  "num": "39",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\29-politica-privacidad.png",
+  "caption": "Figura 39. Política de privacidad. Pantalla compartida con el ciudadano; informa el tratamiento de datos personales y las condiciones de uso de la ubicación y las evidencias fotográficas.",
+  "class": ""
+ }
+]
