@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, Notice } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, CitizenNav, EmptyState, HeroCard, Notice } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { UI } from '@/constants/theme';
 import {
-  NEWS_CATEGORIES, formatNewsDate, isNewsLive, loadNews, newsCategoryMeta,
+  formatNewsDate, isNewsLive, isRemoteImage, loadNews, newsCategoryMeta,
   type NewsPost,
 } from '@/lib/news';
-
-const FILTERS = ['Todas', ...NEWS_CATEGORIES.map((item) => item.id)];
 
 export default function NewsScreen() {
   const [posts, setPosts] = useState<NewsPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [filter, setFilter] = useState('Todas');
 
   useEffect(() => {
     let active = true;
@@ -27,8 +24,7 @@ export default function NewsScreen() {
     return () => { active = false; };
   }, [reloadKey]);
 
-  const published = posts.filter((item) => isNewsLive(item));
-  const visible = published.filter((item) => filter === 'Todas' || item.category === filter);
+  const visible = posts.filter((item) => isNewsLive(item));
 
   return <AppScreen title="Novedades" subtitle="Tu comunidad, al día" footer={<CitizenNav active="Novedades" />}>
     <NoticeBanner location="novedades" />
@@ -37,24 +33,22 @@ export default function NewsScreen() {
         <View style={{ flex: 1, gap: 5 }}>
           <Text style={styles.heroTag}>INFORMACIÓN DEL DISTRITO</Text>
           <Text style={styles.heroTitle}>Lo que pasa{'\n'}en tu distrito.</Text>
-          <Text style={styles.heroText}>Avisos, campañas y noticias para cuidar juntos tu ciudad.</Text>
+          <Text style={styles.heroText}>Noticias e información del distrito para cuidar juntos tu ciudad.</Text>
         </View>
         <Text style={styles.heroEmoji}>📰</Text>
       </View>
     </HeroCard>
 
-    <Chips values={FILTERS} value={filter} onChange={setFilter} />
-
     {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando novedades" /> : null}
 
-    {!loading && failed && !published.length ? <Notice error>
+    {!loading && failed && !visible.length ? <Notice error>
       No pudimos cargar las novedades. Revisa tu conexión e inténtalo otra vez.
     </Notice> : null}
 
     {!loading && visible.length ? visible.map((item) => {
       const meta = newsCategoryMeta(item.category);
       return <Card key={item.id} style={styles.card}>
-        {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.banner}
+        {isRemoteImage(item.imageUrl) ? <Image source={{ uri: item.imageUrl }} style={styles.banner}
           accessibilityLabel={`Imagen de la novedad: ${item.title}`} resizeMode="cover" /> : null}
         <View style={styles.cardTop}>
           <View style={[styles.icon, { backgroundColor: meta.tint }]}><Text style={styles.iconText}>{meta.icon}</Text></View>
@@ -77,7 +71,7 @@ export default function NewsScreen() {
     {!loading && !visible.length ? <EmptyState title="Sin novedades por ahora"
       description={failed
         ? 'No pudimos conectarnos. Pulsa «Actualizar novedades» para volver a intentarlo.'
-        : 'El municipio todavía no publicó novedades en esta categoría. Prueba con otro filtro.'} /> : null}
+        : 'El municipio todavía no publicó novedades.'} /> : null}
 
     {!loading ? <AppButton secondary title="Actualizar novedades" onPress={() => {
       setLoading(true);

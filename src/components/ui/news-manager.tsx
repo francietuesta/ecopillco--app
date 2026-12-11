@@ -105,11 +105,13 @@ export function NewsManager() {
     setSaving(true); setError(''); setNotice('');
     try {
       let imageUrl = draft.imageUrl?.trim() || null;
-      let imageNote = '';
       if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
-        const uploaded = await uploadNewsImage(imageUrl, profile?.id || 'admin');
-        if (uploaded) imageUrl = uploaded;
-        else imageNote = ' La imagen quedó solo en este dispositivo; aplica el bucket novedades para sincronizarla.';
+        try {
+          imageUrl = await uploadNewsImage(imageUrl, profile?.id || 'admin');
+        } catch (uploadError) {
+          setError(`No se pudo subir la imagen: ${uploadError instanceof Error ? uploadError.message : 'inténtalo otra vez.'}`);
+          return;
+        }
       }
       const result = await saveNews({ ...draft, imageUrl });
       setPosts((list) => sortNews([
@@ -120,7 +122,7 @@ export function NewsManager() {
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
         ? `Novedad "${result.post.title}" guardada y publicada en la app de los ciudadanos.`
-        : `Novedad "${result.post.title}" guardada en este dispositivo. Aplica la migración de novedades para publicarla en todos los teléfonos.${imageNote}`);
+        : `Novedad "${result.post.title}" guardada en este dispositivo. Aplica la migración de novedades para publicarla en todos los teléfonos.`);
     } catch {
       setError('No pudimos guardar la novedad. Inténtalo otra vez.');
     } finally {

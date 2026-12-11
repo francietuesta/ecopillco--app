@@ -215,12 +215,19 @@ function toRow(post: NewsPost) {
     titulo: post.title,
     descripcion: post.description,
     categoria: post.category,
-    imagen_url: post.imageUrl,
+    // Nunca enviamos a Supabase URLs temporales (blob:/file:): otros equipos no
+    // pueden abrirlas y el anuncio quedaría con la imagen en blanco.
+    imagen_url: isRemoteImage(post.imageUrl) ? post.imageUrl : null,
     fecha_publicacion: post.publishedAt,
     activa: post.active,
     created_at: post.createdAt,
     updated_at: post.updatedAt,
   };
+}
+
+/** true only for URLs any device can download (http/https). */
+export function isRemoteImage(url: string | null | undefined): url is string {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 }
 
 /* ------------------------------- Persistence ------------------------------ */
@@ -414,22 +421,20 @@ export async function deleteNews(id: string): Promise<{ synced: boolean }> {
 }
 
 /**
- * Upload the cover image to the public `novedades` bucket. When the bucket or
- * the admin policies are not deployed, the local URI is kept so the preview and
- * the post still work on this device.
+ * Upload the cover image to the public `novedades` bucket. Throws with a
+ * user-facing message when the upload cannot be completed, so the editor never
+ * stores a temporary `blob:`/`file:` URL that other devices cannot open.
  */
-export async function uploadNewsImage(uri: string, userId: string): Promise<string | null> {
+export async function uploadNewsImage(uri: string, userId: string): Promise<string> {
   if (/^https?:\/\//i.test(uri)) return uri;
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La portada');
-    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
-    const bucket = supabase.storage.from(BUCKET);
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    return null;
+  const response = await fetch(uri);
+  const blob = await response.blob();
+  const mime = await validateImageBlob(blob, 'La portada');
+  const path = safeUploadName(userId || 'admin', extensionForMime(mime));
+  const bucket = supabase.storage.from(BUCKET);
+  const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
+  if (error) {
+    throw new Error(error.message || 'No pudimos subir la imagen a Supabase Storage.');
   }
+  return bucket.getPublicUrl(path).data.publicUrl;
 }

@@ -7,13 +7,13 @@
  },
  {
   "num": "2",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\26-login-escritorio-crop.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\00-login-admin-crop.png",
   "caption": "Figura 2. Acceso administrativo desde computadora. Además de la contraseña, el sistema envía un código de verificación al correo registrado antes de abrir el panel municipal.",
   "class": "class=\"narrow\""
  },
  {
   "num": "3",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\02-panel-monitoreo.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\02-panel-monitoreo.png",
   "caption": "Figura 3. Módulo de monitoreo del panel municipal. La tarjeta superior contiene el mapa interactivo y la leyenda de camiones, puntos críticos (señalados con el signo de exclamación en rojo), reciclaje y geocercas; debajo se muestran el modo de pruebas y el estado de la flota.",
   "class": "class=\"mid\""
  },
@@ -25,31 +25,31 @@
  },
  {
   "num": "5",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\03-panel-programacion.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\03-panel-programacion.png",
   "caption": "Figura 5. Módulo de programación. Permite crear cuadrillas, asignar rutas y horarios, y visualizar la programación por día, semana o listado. La programación alimenta el cronograma ciudadano y la vista del conductor.",
   "class": ""
  },
  {
   "num": "6",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\05-panel-reportes.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\05-panel-reportes.png",
   "caption": "Figura 6. Bandeja de reportes ciudadanos. Cada tarjeta muestra la descripción, la fecha, el tipo de residuo, el volumen y el estado. Los botones “Validar” y “Despachar” permiten gestionar la atención de la alerta.",
   "class": ""
  },
  {
   "num": "7",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\06-panel-registros.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\06-panel-registros.png",
   "caption": "Figura 7. Resumen de pesajes e incidencias del Módulo 2. Se muestran los kilogramos recolectados, el número de registros, las incidencias reportadas y la distribución por tipo de material (plástico, papel, cartón y vidrio).",
   "class": ""
  },
  {
   "num": "8",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\04-panel-usuarios.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\04-panel-usuarios.png",
   "caption": "Figura 8. Gestión de usuarios y roles. Cada tarjeta muestra el nombre, el rol actual, el estado de la cuenta y los controles para asignar un rol o suspender el acceso.",
   "class": ""
  },
  {
   "num": "9",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\08-panel-campanas.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\08-panel-campanas.png",
   "caption": "Figura 9. Módulo de campañas y pop-ups. Incluye indicadores de campañas activas, programadas, vencidas o pausadas, filtros por estado y el formulario de creación de una nueva campaña.",
   "class": ""
  },
@@ -61,7 +61,7 @@
  },
  {
   "num": "11",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\09-panel-equipo.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\09-panel-equipo.png",
   "caption": "Figura 11. Equipo del distrito. Se listan los integrantes registrados con su rol y estado, como base para la asignación de cuadrillas y la gestión de permisos.",
   "class": "class=\"mid\""
  },
@@ -73,7 +73,7 @@
  },
  {
   "num": "12b",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\10-panel-exportaciones.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\10-panel-exportaciones.png",
   "caption": "Figura 12b. Sección de Exportaciones del panel administrativo. Muestra las 13 secciones disponibles, el total de registros, la última actualización, los filtros por categoría y la descarga individual o completa en formato Excel.",
   "class": "class=\"mid\""
  },
@@ -103,7 +103,7 @@
  },
  {
   "num": "16",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\14-ciudadano-reportar.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\43-ciu-alerta.png",
   "caption": "Figura 16. Alerta Ciudadana. El ciudadano accede al centro de ayuda, registra la ubicación del incidente, describe el punto crítico, indica el tipo y volumen del residuo y adjunta una foto si lo considera necesario.",
   "class": ""
  },
@@ -127,19 +127,19 @@
  },
  {
   "num": "20",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\34-ciudadano-novedades.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\20-ciudadano-novedades.png",
   "caption": "Figura 20. Novedades. Publica noticias, campañas y avisos de la municipalidad, con filtros por categoría y tarjetas informativas con fecha y descripción.",
   "class": ""
  },
  {
   "num": "21",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\18-ciudadano-avisos.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\21-ciudadano-avisos.png",
   "caption": "Figura 21. Avisos del distrito. Bandeja de notificaciones enviadas por la municipalidad. En la captura se muestra el estado vacío porque el entorno de demostración no tiene avisos cargados; la pantalla incluye el botón para actualizar.",
   "class": ""
  },
  {
   "num": "22",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\reporte-2026-12\\capturas\\15-ciudadano-beneficios.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-hoy\\22-ciudadano-beneficios.png",
   "caption": "Figura 22. Beneficios y promociones. Permite buscar comercios, filtrar por distrito y categoría, y consultar descuentos o acciones de comercios aliados.",
   "class": ""
  },

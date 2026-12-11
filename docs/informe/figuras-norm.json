@@ -8,7 +8,7 @@
  },
  {
   "num": "2",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\26-login-escritorio-crop.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\00-login-admin-crop.png",
   "caption": "Figura 2. Acceso administrativo desde computadora. Además de la contraseña, el sistema envía un código de verificación al correo registrado antes de abrir el panel municipal.",
   "class": "class=\"narrow\"",
   "ratio": 0.5
@@ -120,7 +120,7 @@
  },
  {
   "num": "16",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\14-ciudadano-reportar.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\43-ciu-alerta.png",
   "caption": "Figura 16. Alerta Ciudadana. El ciudadano accede al centro de ayuda, registra la ubicación del incidente, describe el punto crítico, indica el tipo y volumen del residuo y adjunta una foto si lo considera necesario.",
   "class": "",
   "ratio": 0.5
@@ -148,21 +148,21 @@
  },
  {
   "num": "20",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\34-ciudadano-novedades.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\20-ciudadano-novedades.png",
   "caption": "Figura 20. Novedades. Publica noticias, campañas y avisos de la municipalidad, con filtros por categoría y tarjetas informativas con fecha y descripción.",
   "class": "",
   "ratio": 0.5
  },
  {
   "num": "21",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\18-ciudadano-avisos.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\21-ciudadano-avisos.png",
   "caption": "Figura 21. Avisos del distrito. Bandeja de notificaciones enviadas por la municipalidad. En la captura se muestra el estado vacío porque el entorno de demostración no tiene avisos cargados; la pantalla incluye el botón para actualizar.",
   "class": "",
   "ratio": 0.5
  },
  {
   "num": "22",
-  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\15-ciudadano-beneficios.png",
+  "img": "C:\\Users\\USUARIO\\ecopillco-app\\docs\\informe\\capturas-norm\\22-ciudadano-beneficios.png",
   "caption": "Figura 22. Beneficios y promociones. Permite buscar comercios, filtrar por distrito y categoría, y consultar descuentos o acciones de comercios aliados.",
   "class": "",
   "ratio": 0.5
