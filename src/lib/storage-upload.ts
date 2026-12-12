@@ -31,51 +31,43 @@ async function bearerToken(): Promise<string> {
 /**
  * Sube una imagen local a un bucket público de Supabase Storage.
  *
- * En web se usa el `Blob` del navegador. En Android/iOS se usa
- * `expo-file-system`: `fetch("file://…")` no lee archivos locales en React
- * Native, por eso las fotos se perdían de forma silenciosa y nunca llegaban al
- * panel. Devuelve la URL pública o `null` si la subida no se pudo completar.
+ * En web se usa el `Blob` del navegador con el cliente de Supabase. En
+ * Android/iOS se usa `expo-file-system`: `fetch("file://…")` no lee archivos
+ * locales en React Native, por eso las fotos se perdían de forma silenciosa y
+ * nunca llegaban al panel. Devuelve la URL pública o `null` si falla.
  */
 export async function uploadImage({
   uri, bucket, label = 'La imagen', upsert = false, path,
 }: UploadImageOptions): Promise<string | null> {
   if (/^https?:\/\//i.test(uri)) return uri;
   try {
-    const token = await bearerToken();
-    const headers: Record<string, string> = {
-      apikey: supabaseAnonKey,
-      Authorization: `Bearer ${token}`,
-      'cache-control': 'max-age=3600',
-      'x-upsert': upsert ? 'true' : 'false',
-    };
-
-    let mime: string;
-    let objectPath: string;
-
     if (Platform.OS === 'web') {
       const response = await fetch(uri);
       const blob = await response.blob();
-      mime = await validateImageBlob(blob, label);
-      objectPath = path(extensionForMime(mime));
-      const result = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': mime },
-        body: blob,
-      });
-      if (!result.ok) return null;
-    } else {
-      const file = new File(uri);
-      mime = await validateImageBlob(file, label);
-      objectPath = path(extensionForMime(mime));
-      const result = await file.upload(`${supabaseUrl}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
-        httpMethod: 'POST',
-        uploadType: UploadType.BINARY_CONTENT,
-        mimeType: mime,
-        headers,
-      });
-      if (result.status < 200 || result.status >= 300) return null;
+      const mime = await validateImageBlob(blob, label);
+      const objectPath = path(extensionForMime(mime));
+      const storage = supabase.storage.from(bucket);
+      const { error } = await storage.upload(objectPath, blob, { contentType: mime, upsert });
+      if (error) return null;
+      return storage.getPublicUrl(objectPath).data.publicUrl;
     }
 
+    const token = await bearerToken();
+    const file = new File(uri);
+    const mime = await validateImageBlob(file, label);
+    const objectPath = path(extensionForMime(mime));
+    const result = await file.upload(`${supabaseUrl}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
+      httpMethod: 'POST',
+      uploadType: UploadType.BINARY_CONTENT,
+      mimeType: mime,
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${token}`,
+        'cache-control': 'max-age=3600',
+        'x-upsert': upsert ? 'true' : 'false',
+      },
+    });
+    if (result.status < 200 || result.status >= 300) return null;
     return `${supabaseUrl}/storage/v1/object/public/${bucket}/${encodePath(objectPath)}`;
   } catch {
     return null;

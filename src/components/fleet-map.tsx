@@ -69,7 +69,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
     };
   });
   const markers: MapPoint[] = [
-    ...DEMO_POINTS.filter((point) => point.kind !== 'recycling'),
+    ...DEMO_POINTS.filter((point) => point.kind !== 'recycling' && point.kind !== 'critical'),
     ...recyclingPoints.filter((point) => point.activo).map((point) => ({
       id: `punto-${point.id}`,
       title: point.nombre,
@@ -79,7 +79,13 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
     ...(showSegregationHouses ? segregationMarkers(segregationHouses) : []),
     ...extraMarkers,
     ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
-    ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({ id: `report-${r.id}`, title: `${r.descripcion} · ${r.estado}`, kind: 'report' as const, coordinate: { latitude: r.lat, longitude: r.lng } })),
+    // Cada reporte (ciudadano o conductor) se dibuja como punto crítico rojo.
+    ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({
+      id: `report-${r.id}`,
+      title: `${r.descripcion} · ${r.estado}${r.tipo_desecho ? ` · ${r.tipo_desecho}` : ''}`,
+      kind: 'critical' as const,
+      coordinate: { latitude: r.lat, longitude: r.lng },
+    })),
   ];
   const visibleAlerts = alerts.filter((alert) =>
     routeIds.has(alert.routeId) && (!routeId || alert.routeId === routeId));

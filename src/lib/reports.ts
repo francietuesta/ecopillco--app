@@ -92,7 +92,7 @@ export async function createReport(
       throw new Error('Enviaste demasiados reportes en poco tiempo. Espera unos minutos antes de volver a intentarlo.');
     }
     if (error.code === '42501') throw new Error('Tu cuenta no tiene permiso para guardar reportes. La administración debe aplicar las políticas de acceso de EcoPillco.');
-    if (error.code === 'PGRST204' || error.code === '42P01') throw new Error('La base de datos necesita la migración del Módulo 5 para guardar los reportes con los nuevos campos.');
+    if (error.code === 'PGRST204' || error.code === '42P01') throw new Error('La base de datos necesita la migración de fotos y reportes. Ejecuta supabase/migrations/202612120001_photos_all_sections.sql en Supabase.');
     throw new Error('No se pudo enviar el reporte. Tus datos siguen aquí para volver a intentarlo.');
   }
 }
