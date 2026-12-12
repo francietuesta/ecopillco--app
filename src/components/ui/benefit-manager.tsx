@@ -115,8 +115,8 @@ export function BenefitManager() {
       setNotice(result.synced
         ? `Campaña "${result.campaign.store}" guardada y publicada en Beneficios.`
         : `Campaña "${result.campaign.store}" guardada en este dispositivo. Aplica la migración de campañas de beneficios para sincronizarla con Supabase.`);
-    } catch {
-      setError('No pudimos guardar la campaña. Inténtalo otra vez.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos guardar la campaña. Inténtalo otra vez.');
     } finally {
       setSaving(false);
     }

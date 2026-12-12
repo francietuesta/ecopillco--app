@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { File, UploadType } from 'expo-file-system';
 import { supabase, supabaseAnonKey, supabaseUrl } from '@/lib/supabase';
-import { extensionForMime, validateImageBlob } from '@/lib/upload-guard';
+import { extensionForMime, UnsafeUploadError, validateImageBlob } from '@/lib/upload-guard';
 
 export type UploadImageOptions = {
   /** URI local (`file://`, `content://`, `blob:`) o `data:` de la imagen. */
@@ -15,17 +15,45 @@ export type UploadImageOptions = {
   path: (extension: string) => string;
 };
 
+/** La sesión venció y no se pudo renovar: hay que volver a iniciar sesión. */
+export class UploadSessionError extends Error {
+  constructor() {
+    super('Tu sesión expiró. Cierra sesión, vuelve a entrar y sube la imagen otra vez.');
+    this.name = 'UploadSessionError';
+  }
+}
+
 function encodePath(path: string): string {
   return path.split('/').map((part) => encodeURIComponent(part)).join('/');
 }
 
-async function bearerToken(): Promise<string> {
-  try {
-    const { data } = await supabase.auth.getSession();
-    return data.session?.access_token || supabaseAnonKey;
-  } catch {
-    return supabaseAnonKey;
+function isSessionError(message: string, status?: number | string): boolean {
+  const code = typeof status === 'string' ? Number(status) : status;
+  return code === 401 || code === 403 || /exp claim|jwt|unauthorized|invalid.*token/i.test(message);
+}
+
+/**
+ * Devuelve un token válido. Si el token venció, intenta renovarlo con el
+ * refresh token. Si el refresh también falló, cierra la sesión local y lanza
+ * un error claro para que la interfaz pida volver a iniciar sesión.
+ * Sin sesión (solicitudes anónimas) usa la clave pública.
+ */
+async function ensureAccessToken(): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const current = (await supabase.auth.getSession()).data.session;
+  if (!current) return supabaseAnonKey;
+  if (current.access_token && current.expires_at && current.expires_at > now + 30) {
+    return current.access_token;
   }
+  try {
+    const refreshed = await supabase.auth.refreshSession();
+    const token = refreshed.data.session?.access_token;
+    if (!refreshed.error && token) return token;
+  } catch {
+    // Se maneja abajo: sesión expirada sin refresh válido.
+  }
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  throw new UploadSessionError();
 }
 
 /**
@@ -60,10 +88,13 @@ async function compressWebImage(blob: Blob): Promise<Blob> {
 /**
  * Sube una imagen local a un bucket público de Supabase Storage.
  *
+ * Es el único helper de subida del proyecto: lo usan el dashboard, la app
+ * ciudadana y la app del conductor. Renueva la sesión antes de subir, así un
+ * token vencido no vuelve a romper el flujo con un error genérico.
+ *
  * En web se usa el `Blob` del navegador con el cliente de Supabase. En
  * Android/iOS se usa `expo-file-system`: `fetch("file://…")` no lee archivos
- * locales en React Native, por eso las fotos se perdían de forma silenciosa y
- * nunca llegaban al panel. Devuelve la URL pública o `null` si falla.
+ * locales en React Native.
  */
 export async function uploadImage({
   uri, bucket, label = 'La imagen', upsert = false, path,
@@ -71,20 +102,33 @@ export async function uploadImage({
   if (/^https?:\/\//i.test(uri)) return uri;
   try {
     if (Platform.OS === 'web') {
+      const token = await ensureAccessToken();
       const response = await fetch(uri);
       const blob = await compressWebImage(await response.blob());
       const mime = await validateImageBlob(blob, label);
       const objectPath = path(extensionForMime(mime));
       const storage = supabase.storage.from(bucket);
-      const { error } = await storage.upload(objectPath, blob, { contentType: mime, upsert });
+      const { error } = await storage.upload(objectPath, blob, {
+        contentType: mime,
+        upsert,
+        // Si la sesión se renovó, o si no hay sesión, este encabezado evita que
+        // el cliente envíe un token viejo incrustado.
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (error) {
-        console.error('No se pudo subir la imagen a Supabase Storage', { bucket, objectPath, message: error.message });
+        console.error('No se pudo subir la imagen a Supabase Storage', {
+          bucket, objectPath, message: error.message, statusCode: error.statusCode,
+        });
+        if (isSessionError(error.message || '', error.statusCode)) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          throw new UploadSessionError();
+        }
         return null;
       }
       return storage.getPublicUrl(objectPath).data.publicUrl;
     }
 
-    const token = await bearerToken();
+    const token = await ensureAccessToken();
     const file = new File(uri);
     const mime = await validateImageBlob(file, label);
     const objectPath = path(extensionForMime(mime));
@@ -100,11 +144,18 @@ export async function uploadImage({
       },
     });
     if (result.status < 200 || result.status >= 300) {
-      console.error('No se pudo subir la imagen a Supabase Storage', { bucket, objectPath, status: result.status, body: result.body });
+      console.error('No se pudo subir la imagen a Supabase Storage', {
+        bucket, objectPath, status: result.status, body: result.body,
+      });
+      if (isSessionError(result.body || '', result.status)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        throw new UploadSessionError();
+      }
       return null;
     }
     return `${supabaseUrl}/storage/v1/object/public/${bucket}/${encodePath(objectPath)}`;
   } catch (error) {
+    if (error instanceof UploadSessionError || error instanceof UnsafeUploadError) throw error;
     console.error('No se pudo preparar la imagen para Supabase Storage', error);
     return null;
   }
