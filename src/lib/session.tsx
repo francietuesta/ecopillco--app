@@ -415,10 +415,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut().catch((cause: unknown) => ({
-      error: cause as { message?: string } | null,
-    }));
-    if (error) throw new Error('No se pudo cerrar la sesión. Inténtalo otra vez.');
+    // `scope: 'local'` borra la sesión de este dispositivo aunque el token del
+    // servidor ya haya vencido. Antes, un logout con token vencido fallaba y
+    // dejaba la sesión vieja guardada.
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     await resetSession();
   };
   return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut, resetSession }}>{children}</SessionContext.Provider>;
