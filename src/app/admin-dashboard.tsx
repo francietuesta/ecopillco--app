@@ -6,6 +6,7 @@ import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, St
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { NewsManager } from '@/components/ui/news-manager';
+import { RatingsManager } from '@/components/ui/ratings-manager';
 import { BenefitManager } from '@/components/ui/benefit-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { SegregationCollectionControl } from '@/components/ui/segregation-collection-control';
@@ -49,6 +50,7 @@ const TABS = [
   { label: 'Programación', icon: '🗓', permission: 'programacion' },
   { label: 'Usuarios y Roles', icon: '👥', permission: 'usuarios' },
   { label: 'Reportes y Ayuda', icon: '⚑', permission: 'reportes' },
+  { label: 'Calificaciones', icon: '⭐', permission: 'reportes' },
   { label: 'Registros', icon: '▤', permission: 'reportes' },
   { label: 'Segregación', icon: '♻️', permission: 'segregacion' },
   { label: 'Campañas (beneficios)', icon: '🎁', permission: 'campanas' },
@@ -93,6 +95,11 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Reportes y Centro de ayuda',
     title: 'Reportes de ciudadanos\ny conductores',
     subtitle: 'Una sola bandeja: alertas, incidencias y solicitudes de ayuda con buscador, fechas y estado de atención.',
+  },
+  Calificaciones: {
+    badge: 'Opinión del servicio',
+    title: 'Cómo califican\nla recolección.',
+    subtitle: 'Valoraciones de 1 a 5 estrellas enviadas por los vecinos desde «Tu opinión cuenta» en la app del ciudadano.',
   },
   Registros: {
     badge: 'Módulo 2 · trabajo de campo',
@@ -534,6 +541,7 @@ export default function AdminDashboardScreen() {
         {activeTab === 'Pop-ups' ? <CampaignManager /> : null}
 
         {activeTab === 'Novedades' ? <NewsManager /> : null}
+        {activeTab === 'Calificaciones' ? <RatingsManager /> : null}
 
         {activeTab === 'Segregación' ? <>
           <SectionTitle action={<Badge tone="green" dot>Toneladas y eco-puntos</Badge>}>

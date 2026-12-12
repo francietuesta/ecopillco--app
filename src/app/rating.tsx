@@ -3,11 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { supabase } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 
 const ratingLabels = ['Selecciona tu valoración', 'Necesita mejorar', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'];
 
 export default function RatingScreen() {
+  const { profile } = useSession();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,10 +19,32 @@ export default function RatingScreen() {
     if (!rating) { setError('Selecciona de 1 a 5 estrellas para continuar.'); return; }
     setBusy(true); setError('');
     try {
-      const { error } = await supabase.from('calificaciones').insert({ estrellas: rating, comentario: comment.trim(), created_at: new Date().toISOString() });
-      if (error) throw error;
+      const payload: Record<string, unknown> = {
+        estrellas: rating,
+        comentario: comment.trim(),
+        usuario_id: profile?.id ?? null,
+        nombre: profile?.name || null,
+        created_at: new Date().toISOString(),
+      };
+      let { error: insertError } = await supabase.from('calificaciones').insert(payload);
+      // Instalaciones sin las columnas nuevas: se guarda al menos la nota.
+      if (insertError && /usuario_id|nombre|column/i.test(`${insertError.message} ${insertError.details || ''}`)) {
+        delete payload.usuario_id;
+        delete payload.nombre;
+        ({ error: insertError } = await supabase.from('calificaciones').insert(payload));
+      }
+      if (insertError) {
+        if (insertError.code === '42P01' || insertError.code === 'PGRST205' || /relation .*calificaciones/i.test(insertError.message)) {
+          throw new Error('La administración debe habilitar la tabla de calificaciones en Supabase.');
+        }
+        throw insertError;
+      }
       setSuccess(true);
-    } catch { setError('No se pudo guardar tu calificación. Tu comentario sigue aquí para que puedas reintentar.'); }
+    } catch (caught) {
+      setError(caught instanceof Error && caught.message
+        ? caught.message
+        : 'No se pudo guardar tu calificación. Tu comentario sigue aquí para que puedas reintentar.');
+    }
     finally { setBusy(false); }
   };
 
