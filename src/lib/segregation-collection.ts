@@ -264,11 +264,19 @@ function pendingFamilyFrom(entry: SegregationCode): FamilyCollection {
 export function summarizeFamilyCollections(
   rows: SegregationCollectionRow[],
   codes: SegregationCode[],
-  options: { periodDays?: CollectionPeriod; now?: number } = {},
+  options: {
+    periodDays?: CollectionPeriod;
+    now?: number;
+    /** Inicio inclusivo del rango (ms). */
+    from?: number | null;
+    /** Fin exclusivo del rango (ms). */
+    to?: number | null;
+  } = {},
 ): SegregationCollectionSummary {
   const now = options.now ?? Date.now();
   const periodDays = options.periodDays ?? null;
-  const start = periodDays ? now - periodDays * DAY_MS : null;
+  const from = options.from ?? (periodDays ? now - periodDays * DAY_MS : null);
+  const to = options.to ?? null;
   const registry = uniqueRegistry(codes);
   const byCode = new Map<string, SegregationCode>();
   for (const entry of registry) {
@@ -282,10 +290,9 @@ export function summarizeFamilyCollections(
   const globalMaterials = new Map<MaterialType, { kg: number; deliveries: Set<string> }>();
 
   for (const row of rows) {
-    if (start !== null) {
-      const time = new Date(row.createdAt).getTime();
-      if (!Number.isFinite(time) || time < start) continue;
-    }
+    const time = new Date(row.createdAt).getTime();
+    if (from !== null && (!Number.isFinite(time) || time < from)) continue;
+    if (to !== null && (!Number.isFinite(time) || time >= to)) continue;
     includedRows += 1;
     globalDeliveries.add(row.tipificacionId);
     const material = globalMaterials.get(row.material) ?? { kg: 0, deliveries: new Set<string>() };
@@ -313,7 +320,6 @@ export function summarizeFamilyCollections(
     }
     acc.totalKg += row.kg;
     acc.deliveries.add(row.tipificacionId);
-    const time = new Date(row.createdAt).getTime();
     if (Number.isFinite(time) && time >= acc.lastTime) {
       acc.lastTime = time;
       acc.lastDelivery = row.createdAt;

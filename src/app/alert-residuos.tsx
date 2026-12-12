@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadReportPhoto } from '@/lib/reports';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -110,15 +110,11 @@ export default function AlertResiduosScreen() {
     try {
       let photoUrl = selected.foto_url || null;
       if (imageUri) {
-        const response = await fetch(imageUri);
-        const blob = await response.blob();
-        const mime = await validateImageBlob(blob, 'La foto del punto crítico');
-        const filePath = `alertas/${safeUploadName(profile.id, extensionForMime(mime))}`;
-        const { error: uploadError } = await supabase.storage
-          .from('reportes')
-          .upload(filePath, blob, { contentType: mime, upsert: false });
-        if (uploadError) throw uploadError;
-        photoUrl = supabase.storage.from('reportes').getPublicUrl(filePath).data.publicUrl;
+        const uploaded = await uploadReportPhoto(imageUri, profile.id);
+        if (!uploaded) {
+          throw new Error('No pudimos subir la foto. Revisa tu conexión e intenta con una imagen JPG o PNG de menos de 5 MB.');
+        }
+        photoUrl = uploaded;
       }
 
       // Se actualiza el reporte ya creado, no se crea otro.

@@ -13,6 +13,7 @@ import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
 import { ReportDispatchButton, urgencyMeta } from '@/components/ui/report-dispatch';
 import { FleetMap } from '@/components/fleet-map';
@@ -137,6 +138,14 @@ function reportDate(value?: string) {
   return new Intl.DateTimeFormat('es-PE', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
 }
 
+/** Primer instante del día para un texto AAAA-MM-DD (hora local). */
+function dayStart(value: string): number | null {
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
 function roleLabel(role: string) {
   return ROLES.find((item) => item.id === role)?.label ?? role;
 }
@@ -193,7 +202,29 @@ export default function AdminDashboardScreen() {
   const demoData = (hasPermission(profile, 'usuarios') && team.data.demo)
     || reportData.data.demo
     || fieldData.data.demo;
+  const [dashboardDesde, setDashboardDesde] = useState('');
+  const [dashboardHasta, setDashboardHasta] = useState('');
   const fieldSummary = summarizeFieldRecords(records);
+  const dashboardFrom = dayStart(dashboardDesde);
+  const dashboardTo = dayStart(dashboardHasta);
+  const dashboardHasRange = dashboardFrom !== null || dashboardTo !== null;
+  const dashboardInvalidDates = (dashboardDesde.trim() !== '' && dashboardFrom === null)
+    || (dashboardHasta.trim() !== '' && dashboardTo === null);
+  const dashboardInRange = (value?: string | null) => {
+    if (!dashboardHasRange) return true;
+    const time = value ? new Date(value).getTime() : NaN;
+    if (!Number.isFinite(time)) return false;
+    if (dashboardFrom !== null && time < dashboardFrom) return false;
+    if (dashboardTo !== null && time >= dashboardTo + 86_400_000) return false;
+    return true;
+  };
+  const dashboardRecords = dashboardHasRange
+    ? records.filter((record) => dashboardInRange(record.created_at))
+    : records;
+  const dashboardReports = dashboardHasRange
+    ? reports.filter((report) => dashboardInRange(report.created_at))
+    : reports;
+  const dashboardFieldSummary = summarizeFieldRecords(dashboardRecords);
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const liveFleet = useLiveFleet();
@@ -284,8 +315,8 @@ export default function AdminDashboardScreen() {
     </AppScreen>;
   }
 
-  const reportsList = (limit?: number) => {
-    const items = typeof limit === 'number' ? reports.slice(0, limit) : reports;
+  const reportsList = (limit?: number, source: Report[] = reports) => {
+    const items = typeof limit === 'number' ? source.slice(0, limit) : source;
     if (reportData.loading) return <ActivityIndicator color={UI.primary} />;
     if (!items.length) return <EmptyState title="Sin alertas ciudadanas" description="Los reportes de los vecinos de Pillcomarca aparecerán aquí tras enviar sus alertas." icon="📝" />;
     return items.map((r) => <Card key={r.id} style={styles.reportCard}>
@@ -396,20 +427,32 @@ export default function AdminDashboardScreen() {
         </> : null}
 
         {activeTab === 'Dashboard' ? <>
-          <SectionTitle>KPIs del Distrito · Pillcomarca</SectionTitle>
+          <Card style={{ gap: 10 }}>
+            <DateRangePicker desde={dashboardDesde} hasta={dashboardHasta}
+              onChange={(from, to) => { setDashboardDesde(from); setDashboardHasta(to); }}
+              label="Rango de fechas del tablero"
+              hint="Filtra los KPIs, el control de recolección de segregación y los últimos reportes." />
+            {dashboardInvalidDates ? <Notice error>Escribe las fechas con el formato AAAA-MM-DD, por ejemplo 2026-11-24.</Notice> : null}
+          </Card>
+          <SectionTitle action={<Badge tone={dashboardHasRange ? 'blue' : 'gray'}>
+            {dashboardHasRange ? 'Rango seleccionado' : 'Todo el histórico'}
+          </Badge>}>KPIs del Distrito · Pillcomarca</SectionTitle>
           <View style={styles.grid}>
-            <Stat value={formatTons(fieldSummary.totalKg)} label="t valorizadas" icon="⚖️" />
-            <Stat value={fieldSummary.count} label="Registros operativos" icon="📝" />
-            <Stat value={fieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
-            <Stat value={reports.length} label="Reportes ciudadanía" icon="📈" />
+            <Stat value={formatTons(dashboardFieldSummary.totalKg)} label="t valorizadas" icon="⚖️" />
+            <Stat value={dashboardFieldSummary.count} label="Registros operativos" icon="📝" />
+            <Stat value={dashboardFieldSummary.incidents} label="Incidencias atendidas" icon="⚠️" />
+            <Stat value={dashboardReports.length} label="Reportes ciudadanía" icon="📈" />
           </View>
           {hasPermission(profile, 'segregacion') ? <>
             <SectionTitle action={<Badge tone="green" dot>Por DNI</Badge>}>Control de recolección de segregación</SectionTitle>
-            <SegregationCollectionControl />
+            <SegregationCollectionControl
+              from={dashboardFrom}
+              to={dashboardTo !== null ? dashboardTo + 86_400_000 : null}
+              showPeriodFilter={false} />
           </> : null}
 
-          <SectionTitle action={<Badge tone="gray">{reports.length} en total</Badge>}>Últimos reportes</SectionTitle>
-          {reportsList(5)}
+          <SectionTitle action={<Badge tone="gray">{dashboardReports.length} en total</Badge>}>Últimos reportes</SectionTitle>
+          {reportsList(5, dashboardReports)}
           <AppButton secondary title="Actualizar reportes" disabled={reportData.loading} onPress={reportData.refresh} />
         </> : null}
 

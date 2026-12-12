@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { normalizeRouteId } from '@/lib/route-catalog';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 
 export type WasteType = 'plastico' | 'papel' | 'carton' | 'vidrio' | 'metales';
 export type IncidenceType = 'normal' | 'obstruccion_vial' | 'rechazo_material' | 'problema_operativo';
@@ -214,18 +215,12 @@ export async function resolveFieldRecord(id: string, atendido: boolean): Promise
  * policies are not deployed yet, the record is still saved without the photo.
  */
 export async function uploadEvidence(uri: string, userId: string): Promise<string | null> {
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La evidencia');
-    const path = safeUploadName(userId, extensionForMime(mime));
-    const bucket = supabase.storage.from('evidencias');
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    return null;
-  }
+  return uploadImage({
+    uri,
+    bucket: 'evidencias',
+    label: 'La evidencia',
+    path: (extension) => safeUploadName(userId, extension),
+  });
 }
 
 export type FieldSummary = {

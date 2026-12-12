@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Módulo 7 · Solicitudes de ayuda de los vecinos.
@@ -271,18 +272,21 @@ export async function loadMySupportRequests(usuarioId?: string | null): Promise<
  * se guarda igual (la foto queda solo en el dispositivo).
  */
 export async function uploadSupportPhoto(uri: string, userId?: string | null): Promise<string | null> {
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La foto adjunta');
-    const path = `soporte/${safeUploadName(userId || 'invitado', extensionForMime(mime))}`;
-    const bucket = supabase.storage.from('evidencias');
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    return null;
-  }
+  const uploaded = await uploadImage({
+    uri,
+    bucket: 'evidencias',
+    label: 'La foto adjunta',
+    path: (extension) => `soporte/${safeUploadName(userId || 'invitado', extension)}`,
+  });
+  if (uploaded) return uploaded;
+  // Respaldo para políticas antiguas del bucket: la primera carpeta debe ser el
+  // id del usuario autenticado.
+  return uploadImage({
+    uri,
+    bucket: 'evidencias',
+    label: 'La foto adjunta',
+    path: (extension) => safeUploadName(userId || 'invitado', extension),
+  });
 }
 
 export async function createSupportRequest(input: {

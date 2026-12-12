@@ -4,6 +4,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, Stat,
 } from '@/components/ui/app-ui';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { UI } from '@/constants/theme';
 import { DEMO_FIELD_RECORDS, DEMO_REPORTS } from '@/lib/demo-admin';
 import {
@@ -110,26 +111,30 @@ function dayStart(value: string): number | null {
   return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
-function buildItems(reports: Report[], records: FieldRecord[], requests: SupportRequest[]): Item[] {
-  const alerts = reports.map((report): Item => ({
-    key: `alerta-${report.id}`,
-    group: 'ciudadano',
-    kind: 'alerta',
-    title: report.descripcion,
-    detail: [
-      Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
-        ? `Coordenadas: ${Number(report.lat).toFixed(5)}, ${Number(report.lng).toFixed(5)}`
-        : '',
-      report.tipo_desecho ? `Tipo de desecho: ${report.tipo_desecho}` : '',
-      report.volumen ? `Volumen: ${report.volumen}` : '',
-    ].filter(Boolean).join(' · '),
-    author: 'Vecino de Pillcomarca',
-    contact: '',
-    createdAt: report.created_at || new Date().toISOString(),
-    status: statusFromReport(report),
-    photo: report.foto_url || null,
-    report,
-  }));
+function buildItems(reports: Report[], records: FieldRecord[], requests: SupportRequest[], authorRoles: Record<string, string> = {}): Item[] {
+  const alerts = reports.map((report): Item => {
+    const authorRole = report.usuario_id ? authorRoles[report.usuario_id] : '';
+    const fromDriver = report.rol === 'conductor' || authorRole === 'conductor' || authorRole === 'cuadrilla';
+    return {
+      key: `alerta-${report.id}`,
+      group: fromDriver ? 'conductor' : 'ciudadano',
+      kind: 'alerta',
+      title: report.descripcion,
+      detail: [
+        Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
+          ? `Coordenadas: ${Number(report.lat).toFixed(5)}, ${Number(report.lng).toFixed(5)}`
+          : '',
+        report.tipo_desecho ? `Tipo de desecho: ${report.tipo_desecho}` : '',
+        report.volumen ? `Volumen: ${report.volumen}` : '',
+      ].filter(Boolean).join(' · '),
+      author: fromDriver ? 'Conductor' : 'Vecino de Pillcomarca',
+      contact: '',
+      createdAt: report.created_at || new Date().toISOString(),
+      status: statusFromReport(report),
+      photo: report.foto_url || null,
+      report,
+    };
+  });
 
   const incidents = records
     .filter((record) => record.incidencia !== 'normal')
@@ -262,6 +267,7 @@ export function ReportsCenter() {
   const [reports, setReports] = useState<Report[]>([]);
   const [records, setRecords] = useState<FieldRecord[]>([]);
   const [requests, setRequests] = useState<SupportRequest[]>([]);
+  const [authorRoles, setAuthorRoles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [demo, setDemo] = useState(false);
   const [error, setError] = useState('');
@@ -276,23 +282,42 @@ export function ReportsCenter() {
   useEffect(() => {
     let active = true;
     void Promise.allSettled([fetchReports(), fetchFieldRecords(), loadSupportRequests()])
-      .then(([alertResult, recordResult, supportResult]) => {
+      .then(async ([alertResult, recordResult, supportResult]) => {
         if (!active) return;
         const alertDemo = alertResult.status === 'rejected';
         const recordDemo = recordResult.status === 'rejected';
         const support = supportResult.status === 'fulfilled'
           ? supportResult.value
           : { items: DEMO_SUPPORT_REQUESTS, demo: true };
-        setReports(alertResult.status === 'fulfilled' ? alertResult.value : DEMO_REPORTS);
+        const nextReports = alertResult.status === 'fulfilled' ? alertResult.value : DEMO_REPORTS;
+        setReports(nextReports);
         setRecords(recordResult.status === 'fulfilled' ? recordResult.value : DEMO_FIELD_RECORDS);
         setRequests(support.items);
         setDemo(alertDemo || recordDemo || support.demo);
         setLoading(false);
+
+        // Rol real de quien envió cada alerta: los reportes antiguos no
+        // guardaban `rol`, así que se consulta la tabla de usuarios.
+        const ids = Array.from(new Set(nextReports.map((item) => item.usuario_id).filter(Boolean))) as string[];
+        if (ids.length) {
+          try {
+            const { data } = await supabase.from('usuarios').select('id, rol').in('id', ids);
+            if (!active) return;
+            const map: Record<string, string> = {};
+            (data || []).forEach((row) => {
+              const id = String((row as { id?: string }).id || '');
+              if (id) map[id] = String((row as { rol?: string }).rol || '');
+            });
+            setAuthorRoles(map);
+          } catch {
+            // Sin permiso de lectura se usa el campo `rol` del propio reporte.
+          }
+        }
       });
     return () => { active = false; };
   }, [version]);
 
-  const items = useMemo(() => buildItems(reports, records, requests), [reports, records, requests]);
+  const items = useMemo(() => buildItems(reports, records, requests, authorRoles), [reports, records, requests, authorRoles]);
 
   const updateAlert = async (report: Report, estado: 'validado' | 'atendido') => {
     setBusy(report.id);
@@ -413,19 +438,10 @@ export function ReportsCenter() {
         <Chips values={STATUS_FILTERS} value={statusFilter} onChange={(value) => setStatusFilter(value as StatusFilter)} />
       </View>
 
-      <View style={styles.filterBlock}>
-        <Text type="smallBold" style={styles.filterLabel}>Rango de fechas</Text>
-        <View style={styles.dateRow}>
-          <View style={styles.dateCell}>
-            <Field label="Desde" placeholder="AAAA-MM-DD" icon="📅" maxLength={10}
-              value={desde} onChangeText={setDesde} />
-          </View>
-          <View style={styles.dateCell}>
-            <Field label="Hasta" placeholder="AAAA-MM-DD" icon="📅" maxLength={10}
-              value={hasta} onChangeText={setHasta} />
-          </View>
-        </View>
-      </View>
+      <DateRangePicker desde={desde} hasta={hasta}
+        onChange={(from, to) => { setDesde(from); setHasta(to); }}
+        label="Rango de fechas"
+        hint="Filtra los reportes y solicitudes por el día en que se recibieron." />
 
       {invalidDates ? <Notice error>Escribe las fechas con el formato AAAA-MM-DD, por ejemplo 2026-11-24.</Notice> : null}
 

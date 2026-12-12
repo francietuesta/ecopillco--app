@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session';
 import {
   SUPPORT_CATEGORIES, createSupportRequest,
   formatRequestDate, loadMySupportRequests, supportCategory, supportStatus,
-  uploadSupportPhoto, type SupportCategory, type SupportRequest,
+  syncPendingSupportRequests, uploadSupportPhoto, type SupportCategory, type SupportRequest,
 } from '@/lib/support-requests';
 
 /**
@@ -179,11 +179,15 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
 
   useEffect(() => {
     let active = true;
-    void loadMySupportRequests(profile?.id).then((items) => {
+    void (async () => {
+      // Reintenta enviar al panel las solicitudes que quedaron en el teléfono
+      // (sin conexión o con la subida de la foto pendiente) antes de listarlas.
+      try { await syncPendingSupportRequests(); } catch { /* se reintenta al abrir de nuevo */ }
+      const items = await loadMySupportRequests(profile?.id);
       if (!active) return;
       setMine(items);
       setLoadingMine(false);
-    });
+    })();
     return () => { active = false; };
   }, [profile?.id, version]);
 

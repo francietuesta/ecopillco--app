@@ -357,17 +357,11 @@ export async function loadBenefitCampaigns(): Promise<{ campaigns: BenefitCampai
 
   if (remote) {
     const pendingIds = new Set(pendingList.map((item) => item.id));
-    const remoteIds = new Set(remote.map((item) => item.id));
-    const demos = new Map(seedBenefitCampaigns().map((item) => [item.id, item] as const));
-    for (const item of cache ?? []) {
-      if (item.id.startsWith('55555555-')) demos.set(item.id, item);
-    }
-    const demoList = [...demos.values()].filter((item) =>
-      !hiddenIds.has(item.id) && !remoteIds.has(item.id) && !pendingIds.has(item.id));
+    // Supabase manda: los ejemplos de beneficios no se mezclan cuando ya hay
+    // datos remotos, para que el panel y la app muestren lo mismo.
     const merged = sortBenefitCampaigns([
       ...remote.filter((item) => !pendingIds.has(item.id) && !hiddenIds.has(item.id)),
       ...pendingList,
-      ...demoList,
     ]);
     await writeBenefitList(CACHE_KEY, merged).catch(() => undefined);
     return { campaigns: merged, source: pendingList.length ? 'local' : 'supabase' };

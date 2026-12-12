@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { localImageDataUrl } from '@/lib/image-fallback';
 import { isRemoteImage } from '@/lib/remote-image';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Módulo 4 · Publicidad y Comunicación (Pop-ups).
@@ -586,20 +587,12 @@ export async function loadCampaigns(): Promise<{ campaigns: Campaign[]; source: 
 
   if (remote) {
     const pendingIds = new Set(pendingList.map((item) => item.id));
-    const remoteIds = new Set(remote.map((item) => item.id));
-    // Las campañas de demostración (como la de bienvenida) no viven en
-    // Supabase; se conservan junto a las remotas para que crear una nueva
-    // campaña no haga desaparecer las anteriores. Borrarlas las oculta.
-    const demos = new Map(seedCampaigns().map((item) => [item.id, item] as const));
-    for (const item of cache ?? []) {
-      if (item.id.startsWith('44444444-')) demos.set(item.id, item);
-    }
-    const demoList = [...demos.values()].filter((item) =>
-      !hiddenIds.has(item.id) && !remoteIds.has(item.id) && !pendingIds.has(item.id));
+    // Supabase es la fuente principal: las campañas de demostración solo se
+    // usan cuando no hay datos remotos. Antes se mezclaban siempre y los
+    // teléfonos seguían mostrando pop-ups de ejemplo que el panel no tenía.
     const merged = sortCampaigns([
       ...remote.filter((item) => !pendingIds.has(item.id) && !hiddenIds.has(item.id)),
       ...pendingList,
-      ...demoList,
     ]);
     await writeCampaignList(CACHE_KEY, merged).catch(() => undefined);
     return { campaigns: merged, source: pendingList.length ? 'local' : 'supabase' };
@@ -673,17 +666,13 @@ export async function deleteCampaign(id: string): Promise<{ synced: boolean }> {
  */
 export async function uploadCampaignBanner(uri: string, userId: string): Promise<string | null> {
   if (isRemoteImage(uri)) return uri;
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'El banner');
-    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
-    const bucket = supabase.storage.from(BUCKET);
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    // Se intenta el respaldo embebido.
-  }
+  const uploaded = await uploadImage({
+    uri,
+    bucket: BUCKET,
+    label: 'El banner',
+    path: (extension) => safeUploadName(userId || 'admin', extension),
+  });
+  if (uploaded) return uploaded;
   return localImageDataUrl(uri);
 }
 

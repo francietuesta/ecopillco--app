@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 
 export type Report = {
   id: string;
@@ -13,6 +14,8 @@ export type Report = {
   volumen?: string;
   tipo_desecho?: 'bolsa-domiciliario' | 'montículo-grande' | 'escombros-desmonte' | 'residuos-mixteados';
   estado?: 'pendiente' | 'validado' | 'en_atencion' | 'atendido';
+  /** Quién envió el reporte: un vecino o un conductor en su jornada. */
+  rol?: 'ciudadano' | 'conductor';
   foto_url?: string;
   urgencia?: 'alta' | 'media' | 'baja';
   cuadrilla?: string;
@@ -70,12 +73,13 @@ export async function createReport(
   volumen?: string,
   tipo_desecho?: string,
   fotoUrl?: string | null,
+  rol: 'ciudadano' | 'conductor' = 'ciudadano',
 ): Promise<void> {
   if (!isCoordinate(coordinate)) throw new Error('Selecciona una ubicación válida en el mapa.');
   if (description.trim().length < 10 || description.trim().length > 600) throw new Error('Describe el problema usando entre 10 y 600 caracteres.');
   const payload: Record<string, unknown> = {
     descripcion: description.trim(), lat: coordinate.latitude, lng: coordinate.longitude,
-    usuario_id: userId, estado: 'pendiente', volumen, tipo_desecho,
+    usuario_id: userId, estado: 'pendiente', volumen, tipo_desecho, rol,
     ...(fotoUrl ? { foto_url: fotoUrl } : {}),
   };
   let { error } = await supabase.from('reportes').insert(payload);
@@ -95,26 +99,22 @@ export async function createReport(
 
 /** Sube la foto de una alerta ciudadana al bucket público `reportes`. */
 export async function uploadReportPhoto(uri: string, userId: string): Promise<string | null> {
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La foto del reporte');
-    const extension = extensionForMime(mime);
-    const path = `alertas/${safeUploadName(userId, extension)}`;
-    const bucket = supabase.storage.from('reportes');
-    let { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
+  const uploaded = await uploadImage({
+    uri,
+    bucket: 'reportes',
+    label: 'La foto del reporte',
+    path: (extension) => `alertas/${safeUploadName(userId, extension)}`,
+  });
+  if (uploaded) return uploaded;
 
-    // Algunas instalaciones no tienen el bucket `reportes`; se usa el bucket
-    // de evidencias que ya existe en las migraciones.
-    const fallback = supabase.storage.from('evidencias');
-    const fallbackPath = `reportes/${safeUploadName(userId, extension)}`;
-    ({ error } = await fallback.upload(fallbackPath, blob, { contentType: mime, upsert: false }));
-    if (error) return null;
-    return fallback.getPublicUrl(fallbackPath).data.publicUrl;
-  } catch {
-    return null;
-  }
+  // Algunas instalaciones no tienen el bucket `reportes`; se usa el bucket
+  // de evidencias que ya existe en las migraciones.
+  return uploadImage({
+    uri,
+    bucket: 'evidencias',
+    label: 'La foto del reporte',
+    path: (extension) => safeUploadName(userId, extension),
+  });
 }
 
 export type FieldAccount = { id: string; nombre: string; rol: string };

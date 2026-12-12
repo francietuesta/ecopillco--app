@@ -181,7 +181,10 @@ export function CampaignManager() {
 
   const visible = campaigns.filter((item) =>
     (filter === 'todas' || campaignStatus(item) === filter)
-    && (audienceFilter === 'todas' || item.audience === audienceFilter));
+    && (audienceFilter === 'todas'
+      || item.audience === audienceFilter
+      // Un pop-up para "todos" también llega a ciudadanos y conductores.
+      || item.audience === 'todos'));
   const counts = {
     actividad: campaigns.filter((item) => campaignStatus(item) === 'activa').length,
     programadas: campaigns.filter((item) => campaignStatus(item) === 'programada').length,

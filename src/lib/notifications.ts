@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { localImageDataUrl } from '@/lib/image-fallback';
-import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
  * Módulo 7 · Avisos masivos y notificaciones.
@@ -172,17 +173,13 @@ const NOTICE_BUCKET = 'avisos';
  */
 export async function uploadNoticeImage(uri: string, userId?: string | null): Promise<string | null> {
   if (/^https?:\/\//i.test(uri) || /^data:image\//i.test(uri)) return uri;
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La imagen del aviso');
-    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
-    const bucket = supabase.storage.from(NOTICE_BUCKET);
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    // Se intenta el respaldo embebido.
-  }
+  const uploaded = await uploadImage({
+    uri,
+    bucket: NOTICE_BUCKET,
+    label: 'La imagen del aviso',
+    path: (extension) => safeUploadName(userId || 'admin', extension),
+  });
+  if (uploaded) return uploaded;
   return localImageDataUrl(uri);
 }
 

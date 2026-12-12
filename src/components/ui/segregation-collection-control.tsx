@@ -48,15 +48,27 @@ const PERIODS: { label: string; days: CollectionPeriod }[] = [
  * además del desglose por material. El detalle por vecino se muestra en el
  * padrón (`SegregationRegistry`), donde cada tarjeta suma sus kg y eco-puntos.
  */
-export function SegregationCollectionControl() {
+export function SegregationCollectionControl({ from = null, to = null, showPeriodFilter = true }: {
+  /** Inicio inclusivo del rango (ms). */
+  from?: number | null;
+  /** Fin exclusivo del rango (ms). */
+  to?: number | null;
+  /** En el Dashboard el rango lo controla el selector compartido. */
+  showPeriodFilter?: boolean;
+} = {}) {
   const { data, loading, error, refresh } = useRemoteData(loadCollectionData, {
     codes: [] as SegregationCode[], rows: [] as SegregationCollectionRow[], demo: false,
   });
   const [period, setPeriod] = useState<CollectionPeriod>(null);
+  const rangeActive = from !== null || to !== null;
 
   const summary = useMemo(
-    () => summarizeFamilyCollections(data.rows, data.codes, { periodDays: period }),
-    [data.rows, data.codes, period],
+    () => summarizeFamilyCollections(data.rows, data.codes, {
+      periodDays: rangeActive ? null : period,
+      from,
+      to,
+    }),
+    [data.rows, data.codes, period, from, to, rangeActive],
   );
 
   const maxMaterialKg = Math.max(1, ...summary.byMaterial.map((item) => item.kg));
@@ -77,13 +89,15 @@ export function SegregationCollectionControl() {
     </Notice> : null}
 
     <View style={styles.tools}>
-      <Chips values={PERIODS.map((item) => item.label)} value={period ? `${period} días` : 'Todo'}
-        onChange={(label) => setPeriod(PERIODS.find((item) => item.label === label)?.days ?? null)} />
+      {showPeriodFilter ? <Chips values={PERIODS.map((item) => item.label)} value={period ? `${period} días` : 'Todo'}
+        onChange={(label) => setPeriod(PERIODS.find((item) => item.label === label)?.days ?? null)} /> : null}
       <AppButton compact variant="secondary" title="Actualizar recolección" disabled={loading} onPress={refresh} />
     </View>
 
     <View style={styles.stats}>
-      <Stat value={formatTons(summary.totalKg)} label={period ? `toneladas en ${period} días` : 'toneladas acumuladas'} icon="⚖️" />
+      <Stat value={formatTons(summary.totalKg)} label={rangeActive
+        ? 'toneladas en el rango'
+        : period ? `toneladas en ${period} días` : 'toneladas acumuladas'} icon="⚖️" />
       <Stat value={`${formatKg(summary.totalKg)} kg`} label="acumulado total" icon="♻️" />
       <Stat value={formatPoints(summary.totalPoints)} label="eco-puntos" icon="⭐" />
       <Stat value={summary.families.length} label="vecinos con entregas" icon="🏠" />

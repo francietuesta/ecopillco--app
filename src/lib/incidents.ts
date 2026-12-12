@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { extensionForMime, validateImageBlob } from '@/lib/upload-guard';
+import { uploadImage } from '@/lib/storage-upload';
 
 /**
  * Módulo 3 · Evidencia Fotográfica e Incidencias.
@@ -17,7 +17,7 @@ import { extensionForMime, validateImageBlob } from '@/lib/upload-guard';
 
 export type IncidentType = 'obstruccion_vial' | 'rechazo_material' | 'falla_mecanica' | 'otro';
 
-export const INCIDENT_BUCKET = 'evidencias-incidencias';
+export const INCIDENT_BUCKET = 'incidencias';
 
 export const INCIDENT_TYPES: {
   id: IncidentType;
@@ -217,20 +217,25 @@ export async function deleteIncidentPhoto(uri: string | null): Promise<void> {
 }
 
 async function uploadIncidentPhoto(uri: string, conductorId: string, incidentId: string): Promise<string | null> {
-  try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const mime = await validateImageBlob(blob, 'La evidencia de la incidencia');
-    const extension = extensionForMime(mime);
-    const safeIncidentId = String(incidentId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || Date.now().toString(36);
-    const path = `${String(conductorId).replace(/[^a-zA-Z0-9_-]/g, '')}/${safeIncidentId}.${extension}`;
-    const bucket = supabase.storage.from(INCIDENT_BUCKET);
-    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: true });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
-  } catch {
-    return null;
-  }
+  const safeIncidentId = String(incidentId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || Date.now().toString(36);
+  const safeConductorId = String(conductorId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'conductor';
+  const uploaded = await uploadImage({
+    uri,
+    bucket: INCIDENT_BUCKET,
+    label: 'La evidencia de la incidencia',
+    upsert: true,
+    path: (extension) => `${safeConductorId}/${safeIncidentId}.${extension}`,
+  });
+  if (uploaded) return uploaded;
+  // El bucket `incidencias` puede no existir si no se aplicó la migración de
+  // seguridad; `evidencias` sí viene desde las migraciones base.
+  return uploadImage({
+    uri,
+    bucket: 'evidencias',
+    label: 'La evidencia de la incidencia',
+    upsert: true,
+    path: (extension) => `${safeConductorId}/${safeIncidentId}.${extension}`,
+  });
 }
 
 async function readPending(): Promise<IncidentReport[]> {

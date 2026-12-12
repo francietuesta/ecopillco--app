@@ -18,8 +18,6 @@ type NewsFilter = NewsStatus | 'todas';
 const FILTERS: { id: NewsFilter; label: string }[] = [
   { id: 'todas', label: 'Todas' },
   { id: 'publicada', label: 'Publicadas' },
-  { id: 'programada', label: 'Programadas' },
-  { id: 'oculta', label: 'Ocultas' },
 ];
 
 /** Atajos para la fecha de publicación. */

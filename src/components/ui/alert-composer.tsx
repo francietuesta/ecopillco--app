@@ -132,6 +132,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         volume.trim(),
         wasteType,
         photoUrl,
+        profile.role === 'conductor' || profile.role === 'cuadrilla' ? 'conductor' : 'ciudadano',
       );
       setSuccess(photoUrl
         ? 'Alerta enviada con foto. El equipo de limpieza ya puede verla.'

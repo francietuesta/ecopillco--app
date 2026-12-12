@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import * as XLSX from 'xlsx';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, Notice, SearchBar } from '@/components/ui/app-ui';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { UI } from '@/constants/theme';
 import { DEMO_MANAGED_USERS, fetchManagedUsers, roleMeta, type ManagedUser } from '@/lib/admin-users';
 import {
@@ -117,6 +118,14 @@ function stamp(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Primer instante del día para un texto AAAA-MM-DD (hora local). */
+function dayStart(value: string): number | null {
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
 async function safe<T>(loader: () => Promise<T>, fallback: T): Promise<{ value: T; ok: boolean }> {
   try {
     return { value: await loader(), ok: true };
@@ -205,6 +214,8 @@ export function ExportsCenter() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -271,14 +282,34 @@ export function ExportsCenter() {
     { periodDays: null },
   ), [collectionRows, codes]);
 
-  const datasets = useMemo<Dataset[]>(() => [
+  const datasets = useMemo<Dataset[]>(() => {
+    const from = dayStart(desde);
+    const to = dayStart(hasta);
+    const hasRange = (desde.trim() !== '' && from !== null) || (hasta.trim() !== '' && to !== null);
+    const inRange = (value?: string | Date | null) => {
+      if (!hasRange) return true;
+      if (!value) return false;
+      const time = new Date(value).getTime();
+      if (!Number.isFinite(time)) return false;
+      if (from !== null && time < from) return false;
+      if (to !== null && time >= to + 86_400_000) return false;
+      return true;
+    };
+    const rangedReports = reports.filter((report) => inRange(report.created_at));
+    const rangedRecords = records.filter((record) => inRange(record.created_at));
+    const rangedWeighings = weighings.filter((row) => inRange(row.created_at));
+    const rangedWasteTyping = wasteTyping.filter((row) => inRange(row.created_at));
+    const rangedIncidents = incidents.filter((row) => inRange(row.created_at));
+    const rangedRequests = requests.filter((row) => inRange(row.created_at));
+    const rangedNotices = notices.filter((row) => inRange(row.created_at));
+    return [
     {
       id: 'reportes-ciudadanos', title: 'Reportes ciudadanos', short: 'Reportes',
       description: 'Alertas de puntos críticos enviadas desde la app ciudadana, con estado y ubicación.',
       icon: '⚑', category: 'Ciudadanía', source: sources.reports ?? 'empty',
       headers: ['ID', 'Fecha', 'Descripción', 'Estado', 'Tipo de residuo', 'Volumen', 'Latitud', 'Longitud', 'Foto', 'Usuario ID'],
       widths: [38, 20, 55, 16, 22, 14, 12, 12, 42, 38],
-      rows: reports.map((report) => [
+      rows: rangedReports.map((report) => [
         report.id, dateText(report.created_at), report.descripcion,
         REPORT_STATES[report.estado ?? 'pendiente'] ?? text(report.estado),
         WASTE_KINDS[report.tipo_desecho ?? ''] ?? text(report.tipo_desecho),
@@ -292,7 +323,7 @@ export function ExportsCenter() {
       icon: '📝', category: 'Operación', source: sources.records ?? 'empty',
       headers: ['ID', 'Fecha', 'Conductor', 'ID conductor', 'Ruta', 'Sector', 'Material', 'Kg', 'Incidencia', 'Observación', 'Evidencia', 'Atendido', 'Pendiente'],
       widths: [38, 20, 24, 38, 18, 28, 14, 10, 22, 50, 42, 10, 12],
-      rows: records.map((record) => [
+      rows: rangedRecords.map((record) => [
         record.id, dateText(record.created_at), record.conductor_nombre, record.conductor_id,
         record.ruta_id, record.sector, wasteLabel(record.tipo_residuo), numberOrBlank(record.kg),
         incidenceLabel(record.incidencia), record.observacion, text(record.evidencia_url),
@@ -305,7 +336,7 @@ export function ExportsCenter() {
       icon: '⚖️', category: 'Operación', source: sources.weighings ?? 'empty',
       headers: ['ID', 'Fecha', 'Conductor', 'Ruta', 'Sector', 'Código de usuario', 'Usuario', 'Peso ingresado', 'Unidad', 'Peso (kg)', 'Pendiente'],
       widths: [38, 20, 24, 24, 28, 18, 24, 15, 10, 12, 12],
-      rows: weighings.map((row) => [
+      rows: rangedWeighings.map((row) => [
         row.id, dateText(row.created_at), row.conductor_nombre, row.ruta_nombre, row.sector,
         row.usuario_codigo, row.usuario_nombre, numberOrBlank(row.peso_ingresado),
         unitLabel(row.unidad), numberOrBlank(row.peso_kg), bool(row.pending),
@@ -317,7 +348,7 @@ export function ExportsCenter() {
       icon: '♻️', category: 'Operación', source: sources.wasteTyping ?? 'empty',
       headers: ['ID', 'Fecha', 'Conductor', 'Ruta', 'Sector', 'Registro', 'DNI del vecino', 'Material', 'Kg', 'Estado', 'Observación', 'Evidencia', 'Pendiente'],
       widths: [38, 20, 24, 18, 28, 18, 22, 14, 10, 14, 45, 42, 12],
-      rows: wasteTyping.map((row) => [
+      rows: rangedWasteTyping.map((row) => [
         row.id, dateText(row.created_at), row.conductor_nombre, row.ruta_id, row.sector,
         typingKindLabel(row.tipo_registro), row.codigo_segregacion, materialLabel(row.material),
         numberOrBlank(row.kg), stateLabel(row.state), row.observacion, text(row.evidencia_url),
@@ -345,7 +376,7 @@ export function ExportsCenter() {
       icon: '⚠️', category: 'Operación', source: sources.incidents ?? 'empty',
       headers: ['ID', 'Fecha', 'Conductor', 'Tipo', 'Descripción', 'Latitud', 'Longitud', 'Precisión GPS', 'Foto', 'Pendiente'],
       widths: [38, 20, 24, 24, 55, 12, 12, 15, 42, 12],
-      rows: incidents.map((row) => [
+      rows: rangedIncidents.map((row) => [
         row.id, dateText(row.created_at), row.conductor_nombre, incidentLabel(row.tipo),
         row.descripcion, numberOrBlank(row.latitud), numberOrBlank(row.longitud),
         numberOrBlank(row.precision_gps), text(row.foto_url), bool(row.pending),
@@ -395,7 +426,7 @@ export function ExportsCenter() {
       icon: '💡', category: 'Comunicación', source: sources.requests ?? 'empty',
       headers: ['ID', 'Fecha', 'Autor', 'Nombre', 'Contacto', 'Categoría', 'Estado', 'Mensaje', 'Respuesta', 'Foto', 'Latitud', 'Longitud'],
       widths: [38, 20, 14, 26, 24, 18, 16, 55, 55, 42, 12, 12],
-      rows: requests.map((row) => [
+      rows: rangedRequests.map((row) => [
         row.id, dateText(row.created_at), row.rol === 'conductor' ? 'Conductor' : 'Ciudadano',
         row.nombre, row.contacto, supportCategory(row.categoria).label,
         supportStatus(row.estado).label, row.mensaje, row.respuesta, text(row.imagen_url),
@@ -408,7 +439,7 @@ export function ExportsCenter() {
       icon: '🔔', category: 'Comunicación', source: sources.notices ?? 'empty',
       headers: ['ID', 'Fecha', 'Título', 'Tipo', 'Audiencia', 'Sector', 'Mensaje', 'Banner', 'Ubicación del banner', 'Imagen', 'Enviado'],
       widths: [38, 20, 32, 16, 24, 18, 55, 10, 20, 42, 20],
-      rows: notices.map((row) => [
+      rows: rangedNotices.map((row) => [
         row.id, dateText(row.created_at), row.titulo, noticeTypeMeta(row.tipo).label,
         noticeAudienceLabel(row), text(row.sector), row.contenido, bool(row.banner),
         bannerLocationLabel(row.banner_ubicacion), text(row.imagen_url), dateText(row.fecha_enviado),
@@ -448,7 +479,8 @@ export function ExportsCenter() {
         row.sector, serviceLabel(row.service), row.notes,
       ]),
     },
-  ], [assignments, campaigns, codes, familySummary, incidents, notices, records, reports, requests, sources, team, users, wasteTyping, weighings]);
+  ];
+  }, [assignments, campaigns, codes, desde, familySummary, hasta, incidents, notices, records, reports, requests, sources, team, users, wasteTyping, weighings]);
 
   const visible = datasets.filter((dataset) => {
     if (category !== 'Todos' && dataset.category !== category) return false;
@@ -457,6 +489,9 @@ export function ExportsCenter() {
     return [dataset.title, dataset.description, dataset.category, ...dataset.headers]
       .join(' ').toLowerCase().includes(needle);
   });
+
+  const invalidDates = (desde.trim() !== '' && dayStart(desde) === null)
+    || (hasta.trim() !== '' && dayStart(hasta) === null);
 
   const totalRecords = datasets.reduce((total, dataset) => total + dataset.rows.length, 0);
   const demoCount = datasets.filter((dataset) => dataset.source === 'demo').length;
@@ -490,6 +525,9 @@ export function ExportsCenter() {
       const index = [
         ['EcoPillco — Exportación completa'],
         ['Generado', dateText(new Date())],
+        ['Rango de fechas', desde || hasta
+          ? `${desde ? `desde ${desde}` : 'desde el inicio'} ${hasta ? `hasta ${hasta}` : 'hasta hoy'}`
+          : 'Todos los registros'],
         ['Secciones', datasets.length],
         ['Registros totales', totalRecords],
         [],
@@ -545,6 +583,11 @@ export function ExportsCenter() {
     <View style={styles.toolbar}>
       <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar sección, columna o dato…" />
       <Chips values={CATEGORIES} value={category} onChange={setCategory} />
+      <DateRangePicker desde={desde} hasta={hasta}
+        onChange={(from, to) => { setDesde(from); setHasta(to); }}
+        label="Rango de fechas para exportar"
+        hint="Se aplica a reportes ciudadanos, registros, pesajes, tipificación, incidencias, solicitudes y avisos." />
+      {invalidDates ? <Notice error>Escribe las fechas con el formato AAAA-MM-DD, por ejemplo 2026-11-24.</Notice> : null}
     </View>
 
     {loading ? <Card style={styles.loadingCard}>
