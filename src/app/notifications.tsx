@@ -118,6 +118,7 @@ export function AdminNotificationsScreen() {
   const [contenido, setContenido] = useState('');
   const [tipo] = useState<NoticeType>('horario');
   const [para, setPara] = useState<NoticeAudience>('todos');
+  const [inboxFilter, setInboxFilter] = useState('Todos');
   const [imagen, setImagen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -292,14 +293,18 @@ export function AdminNotificationsScreen() {
     <AppButton title={sending ? 'Enviando…' : 'Enviar aviso de recolección'} loading={sending}
       disabled={sending || picking || !titulo.trim() || !contenido.trim()} onPress={() => void send()} />
 
-    <SectionTitle action={<Badge tone="gray">{notifications.length} en total</Badge>}>Bandeja de avisos</SectionTitle>
+    <SectionTitle action={<Badge tone="gray">{visibleNotices.length} de {notifications.length}</Badge>}>Bandeja de avisos</SectionTitle>
+    <Chips values={['Todos', 'Ciudadanos', 'Conductores']} value={inboxFilter} onChange={setInboxFilter} />
     {demo ? <Notice>Avisos de demostración: aplica la migración del Módulo 7 para persistirlos en Supabase y compartirlos con los demás dispositivos.</Notice> : null}
     {loading ? <ActivityIndicator color={UI.primary} />
-      : notifications.length ? notifications.map((item) => <NoticeCard key={item.id} notification={item}
+      : visibleNotices.length ? visibleNotices.map((item) => <NoticeCard key={item.id} notification={item}
         onRead={() => void markAsRead(item.id)}
         onDelete={() => void deleteNotice(item.id)}
         deleting={deletingId === item.id} />)
-        : <EmptyState icon="📣" title="Sin avisos enviados" description="Redacta el primer aviso para que aparezca en esta bandeja." />}
+        : <EmptyState icon="📣" title="Sin avisos en esta vista"
+          description={notifications.length
+            ? 'No hay avisos dirigidos a este público. Cambia el filtro para ver los demás.'
+            : 'Redacta el primer aviso para que aparezca en esta bandeja.'} />}
     <AppButton secondary title="Actualizar bandeja" loading={loading} onPress={refresh} />
   </AppScreen>;
 }

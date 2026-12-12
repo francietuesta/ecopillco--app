@@ -48,7 +48,10 @@ export async function uploadImage({
       const objectPath = path(extensionForMime(mime));
       const storage = supabase.storage.from(bucket);
       const { error } = await storage.upload(objectPath, blob, { contentType: mime, upsert });
-      if (error) return null;
+      if (error) {
+        console.error('No se pudo subir la imagen a Supabase Storage', { bucket, objectPath, message: error.message });
+        return null;
+      }
       return storage.getPublicUrl(objectPath).data.publicUrl;
     }
 
@@ -67,9 +70,13 @@ export async function uploadImage({
         'x-upsert': upsert ? 'true' : 'false',
       },
     });
-    if (result.status < 200 || result.status >= 300) return null;
+    if (result.status < 200 || result.status >= 300) {
+      console.error('No se pudo subir la imagen a Supabase Storage', { bucket, objectPath, status: result.status, body: result.body });
+      return null;
+    }
     return `${supabaseUrl}/storage/v1/object/public/${bucket}/${encodePath(objectPath)}`;
-  } catch {
+  } catch (error) {
+    console.error('No se pudo preparar la imagen para Supabase Storage', error);
     return null;
   }
 }

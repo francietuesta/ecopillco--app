@@ -24,7 +24,16 @@ drop policy if exists ecopillco_photos_read on storage.objects;
 create policy ecopillco_photos_read on storage.objects for select
   using (bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias'));
 
+-- Elimina las políticas de subida anteriores que puedan estar bloqueando.
 drop policy if exists ecopillco_photos_insert on storage.objects;
+drop policy if exists ecopillco_evidence_insert on storage.objects;
+drop policy if exists ecopillco_campaign_banner_insert on storage.objects;
+drop policy if exists ecopillco_notice_image_insert on storage.objects;
+drop policy if exists ecopillco_news_image_insert on storage.objects;
+drop policy if exists ecopillco_dashboard_images_insert on storage.objects;
+drop policy if exists ecopillco_storage_insert_own on storage.objects;
+drop policy if exists ecopillco_support_photo_insert on storage.objects;
+
 create policy ecopillco_photos_insert on storage.objects for insert to authenticated
   with check (bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias'));
 
@@ -38,7 +47,6 @@ create policy ecopillco_photos_delete on storage.objects for delete to authentic
   using (bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias'));
 
 -- Centro de ayuda: permite la carpeta soporte/ incluso sin sesión.
-drop policy if exists ecopillco_support_photo_insert on storage.objects;
 create policy ecopillco_support_photo_insert on storage.objects for insert to anon, authenticated
   with check (
     bucket_id = 'evidencias'
