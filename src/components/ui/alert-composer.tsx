@@ -124,7 +124,14 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
 
     setSubmitting(true);
     try {
-      const photoUrl = imageUri ? await uploadReportPhoto(imageUri, profile.id) : null;
+      let photoUrl: string | null = null;
+      if (imageUri) {
+        photoUrl = await uploadReportPhoto(imageUri, profile.id);
+        if (!photoUrl) {
+          setError('No pudimos subir la foto. Usa una imagen JPG o PNG de menos de 5 MB. Si estás en el celular, actualiza a la versión 1.0.9 e inténtalo otra vez.');
+          return;
+        }
+      }
       await createReport(
         description,
         coordinate,

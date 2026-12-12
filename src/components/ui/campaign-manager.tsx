@@ -119,11 +119,13 @@ export function CampaignManager() {
     setSaving(true); setError(''); setNotice('');
     try {
       let imageUrl = draft.imageUrl?.trim() || null;
-      let imageNote = '';
       if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
         const uploaded = await uploadCampaignBanner(imageUrl, profile?.id || 'admin');
-        if (uploaded) imageUrl = uploaded;
-        else imageNote = ' La imagen quedó solo en este dispositivo; aplica el bucket campanas para sincronizarla.';
+        if (!uploaded) {
+          setError('No pudimos subir la imagen. Usa un JPG o PNG de menos de 5 MB e inténtalo otra vez.');
+          return;
+        }
+        imageUrl = uploaded;
       }
       const result = await saveCampaign({ ...draft, imageUrl });
       setCampaigns((list) => sortCampaigns([
@@ -133,8 +135,8 @@ export function CampaignManager() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Pop-up "${result.campaign.title}" guardado y sincronizado con Supabase.${imageNote}`
-        : `Pop-up "${result.campaign.title}" guardado en este dispositivo. Aplica la migración del Módulo 4 para sincronizarlo con Supabase.${imageNote}`);
+        ? `Pop-up "${result.campaign.title}" guardado y sincronizado con Supabase.`
+        : `Pop-up "${result.campaign.title}" guardado en este dispositivo. Aplica la migración del Módulo 4 para sincronizarlo con Supabase.`);
     } catch {
       setError('No pudimos guardar la campaña. Inténtalo otra vez.');
     } finally {

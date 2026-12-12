@@ -103,11 +103,13 @@ export function BenefitManager() {
     setSaving(true); setError(''); setNotice('');
     try {
       let imageUrl = draft.imageUrl?.trim() || null;
-      let imageNote = '';
       if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
         const uploaded = await uploadCampaignBanner(imageUrl, profile?.id || 'admin');
-        if (uploaded) imageUrl = uploaded;
-        else imageNote = ' La imagen quedó solo en este dispositivo; aplica el bucket campanas para sincronizarla.';
+        if (!uploaded) {
+          setError('No pudimos subir la imagen. Usa un JPG o PNG de menos de 5 MB e inténtalo otra vez.');
+          return;
+        }
+        imageUrl = uploaded;
       }
       const result = await saveBenefitCampaign({ ...draft, imageUrl });
       setCampaigns((list) => sortBenefitCampaigns([
@@ -117,8 +119,8 @@ export function BenefitManager() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Campaña "${result.campaign.store}" guardada y publicada en Beneficios.${imageNote}`
-        : `Campaña "${result.campaign.store}" guardada en este dispositivo. Aplica la migración de campañas de beneficios para sincronizarla con Supabase.${imageNote}`);
+        ? `Campaña "${result.campaign.store}" guardada y publicada en Beneficios.`
+        : `Campaña "${result.campaign.store}" guardada en este dispositivo. Aplica la migración de campañas de beneficios para sincronizarla con Supabase.`);
     } catch {
       setError('No pudimos guardar la campaña. Inténtalo otra vez.');
     } finally {
