@@ -228,6 +228,12 @@ export function AdminNotificationsScreen() {
     }
   };
 
+  const visibleNotices = notifications.filter((item) => {
+    if (inboxFilter === 'Todos') return true;
+    if (inboxFilter === 'Conductores') return item.para === 'conductor' || item.para === 'personal';
+    return item.para === 'ciudadano' || item.para === 'zona';
+  });
+
   return <AppScreen title="Avisos de recolección" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
       <View style={{ flex: 1, gap: 4 }}>
