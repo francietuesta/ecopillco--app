@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { isRemoteImage } from '@/lib/remote-image';
+import { localImageDataUrl } from '@/lib/image-fallback';
 import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
@@ -425,15 +426,19 @@ export async function deleteNews(id: string): Promise<{ synced: boolean }> {
  * stores a temporary `blob:`/`file:` URL that other devices cannot open.
  */
 export async function uploadNewsImage(uri: string, userId: string): Promise<string> {
-  if (/^https?:\/\//i.test(uri)) return uri;
-  const response = await fetch(uri);
-  const blob = await response.blob();
-  const mime = await validateImageBlob(blob, 'La portada');
-  const path = safeUploadName(userId || 'admin', extensionForMime(mime));
-  const bucket = supabase.storage.from(BUCKET);
-  const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-  if (error) {
-    throw new Error(error.message || 'No pudimos subir la imagen a Supabase Storage.');
+  if (isRemoteImage(uri)) return uri;
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    const mime = await validateImageBlob(blob, 'La portada');
+    const path = safeUploadName(userId || 'admin', extensionForMime(mime));
+    const bucket = supabase.storage.from(BUCKET);
+    const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
+    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
+  } catch {
+    // Se intenta el respaldo embebido antes de fallar.
   }
-  return bucket.getPublicUrl(path).data.publicUrl;
+  const fallback = await localImageDataUrl(uri);
+  if (fallback) return fallback;
+  throw new Error('No pudimos guardar la imagen en Supabase ni incrustarla en la novedad.');
 }

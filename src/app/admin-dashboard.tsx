@@ -11,7 +11,6 @@ import { SegregationRegistry } from '@/components/ui/segregation-registry';
 import { SegregationCollectionControl } from '@/components/ui/segregation-collection-control';
 import { OperationsTeam } from '@/components/ui/operations-team';
 import { UserManager } from '@/components/ui/user-manager';
-import { SecurityLog } from '@/components/ui/security-log';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
 import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
@@ -56,7 +55,6 @@ const TABS = [
   { label: 'Novedades', icon: '📰', permission: 'novedades' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
   { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
-  { label: 'Seguridad', icon: '🛡️', permission: 'monitoreo' },
 ] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
 
 type TabId = typeof TABS[number]['label'];
@@ -84,11 +82,6 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Rutas y horarios',
     title: 'Programa el distrito,\nturno por turno.',
     subtitle: 'Asigna rutas, cuadrillas y horarios que verán los conductores y el cronograma distrital.',
-  },
-  Seguridad: {
-    badge: 'Auditoría y vigilancia',
-    title: 'Actividad de seguridad',
-    subtitle: 'Revisa cambios de rol, suspensiones, vinculaciones de saldo y bloqueos automáticos.',
   },
   'Usuarios y Roles': {
     badge: 'Gestión de usuarios',
@@ -344,7 +337,6 @@ export default function AdminDashboardScreen() {
             <Text style={[styles.navItemText, activeTab === item.label && styles.navItemTextActive]}>{item.label}</Text>
           </Pressable>)}
         <View style={styles.sidebarFoot}>
-          <Text style={styles.sidebarTitle}>MÓDULO 7</Text>
           <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')}
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
             <Text style={styles.navItemIcon}>📣</Text>
@@ -427,8 +419,6 @@ export default function AdminDashboardScreen() {
 
         {activeTab === 'Reportes y Ayuda' ? <ReportsCenter /> : null}
         {activeTab === 'Exportaciones' ? <ExportsCenter /> : null}
-
-        {activeTab === 'Seguridad' ? <SecurityLog /> : null}
 
         {activeTab === 'Registros' ? <>
           <Notice>{fieldData.data.demo

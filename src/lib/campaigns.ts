@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { localImageDataUrl } from '@/lib/image-fallback';
 import { isRemoteImage } from '@/lib/remote-image';
 import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
@@ -667,11 +668,11 @@ export async function deleteCampaign(id: string): Promise<{ synced: boolean }> {
 
 /**
  * Upload the banner to the public `campanas` bucket. When the bucket or the
- * admin policies are not deployed, the local URI is kept so the preview and the
- * campaign still work on this device.
+ * admin policies are not deployed, the image is embedded as a data URL so the
+ * campaign still displays on other devices.
  */
 export async function uploadCampaignBanner(uri: string, userId: string): Promise<string | null> {
-  if (/^https?:\/\//i.test(uri)) return uri;
+  if (isRemoteImage(uri)) return uri;
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
@@ -679,11 +680,11 @@ export async function uploadCampaignBanner(uri: string, userId: string): Promise
     const path = safeUploadName(userId || 'admin', extensionForMime(mime));
     const bucket = supabase.storage.from(BUCKET);
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
+    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
   } catch {
-    return null;
+    // Se intenta el respaldo embebido.
   }
+  return localImageDataUrl(uri);
 }
 
 /* -------------------------- Citizen frequency gate ------------------------ */

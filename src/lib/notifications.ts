@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { localImageDataUrl } from '@/lib/image-fallback';
 import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
@@ -166,11 +167,11 @@ const NOTICE_BUCKET = 'avisos';
 
 /**
  * Sube la imagen adjunta al aviso al bucket público `avisos`. Si el bucket o
- * las políticas administrativas aún no están desplegados, devuelve null y el
- * aviso se guarda igual (la imagen queda solo en este dispositivo).
+ * las políticas administrativas aún no están desplegados, la guarda como data
+ * URL dentro del propio aviso para que se vea en todos los dispositivos.
  */
 export async function uploadNoticeImage(uri: string, userId?: string | null): Promise<string | null> {
-  if (/^https?:\/\//i.test(uri)) return uri;
+  if (/^https?:\/\//i.test(uri) || /^data:image\//i.test(uri)) return uri;
   try {
     const response = await fetch(uri);
     const blob = await response.blob();
@@ -178,11 +179,11 @@ export async function uploadNoticeImage(uri: string, userId?: string | null): Pr
     const path = safeUploadName(userId || 'admin', extensionForMime(mime));
     const bucket = supabase.storage.from(NOTICE_BUCKET);
     const { error } = await bucket.upload(path, blob, { contentType: mime, upsert: false });
-    if (error) return null;
-    return bucket.getPublicUrl(path).data.publicUrl;
+    if (!error) return bucket.getPublicUrl(path).data.publicUrl;
   } catch {
-    return null;
+    // Se intenta el respaldo embebido.
   }
+  return localImageDataUrl(uri);
 }
 
 /**

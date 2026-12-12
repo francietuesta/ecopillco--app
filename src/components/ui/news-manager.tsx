@@ -7,7 +7,7 @@ import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 import { useSession } from '@/lib/session';
 import { UI } from '@/constants/theme';
 import {
-  NEWS_CATEGORIES, addDaysToNewsDate, deleteNews, draftFromNews, emptyNewsDraft,
+  addDaysToNewsDate, deleteNews, draftFromNews, emptyNewsDraft,
   formatNewsDate, loadNews, newsCategoryMeta, newsDateStamp, newsStatus, newsStatusMeta,
   saveNews, sortNews, uploadNewsImage, validateNewsDraft,
   type NewsDraft, type NewsPost, type NewsSource, type NewsStatus,
@@ -173,7 +173,6 @@ export function NewsManager() {
     programadas: posts.filter((item) => newsStatus(item) === 'programada').length,
     ocultas: posts.filter((item) => newsStatus(item) === 'oculta').length,
   };
-  const selectedCategory = newsCategoryMeta(draft.category);
   const localImage = !!draft.imageUrl && !/^https?:\/\//i.test(draft.imageUrl);
 
   return <View style={styles.wrap}>
@@ -296,16 +295,6 @@ export function NewsManager() {
             <Field multiline icon="📝" placeholder="Escribe la novedad que verá el ciudadano…" maxLength={2000}
               value={draft.description} onChangeText={(description) => patch({ description })} editable={!saving} />
             <Text type="small" style={styles.hint}>Máximo 2000 caracteres. Usa un lenguaje claro y cercano.</Text>
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Categoría</Text>
-            <Chips values={NEWS_CATEGORIES.map((item) => item.id)} value={selectedCategory.id}
-              onChange={(label) => {
-                const match = NEWS_CATEGORIES.find((item) => item.id === label);
-                if (match) patch({ category: match.id });
-              }} />
-            <Text type="small" style={styles.hint}>{selectedCategory.detail}</Text>
           </View>
 
           <View style={styles.formGroup}>
