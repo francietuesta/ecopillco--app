@@ -29,6 +29,35 @@ async function bearerToken(): Promise<string> {
 }
 
 /**
+ * Reduce y recomprime la imagen en el navegador. Muchas fotos de celular pesan
+ * más de 5 MB y el bucket las rechaza; al pasarlas a JPEG de 1600 px entran
+ * siempre y se ven bien.
+ */
+async function compressWebImage(blob: Blob): Promise<Blob> {
+  const createBitmap = (globalThis as {
+    createImageBitmap?: (source: Blob) => Promise<ImageBitmap>;
+  }).createImageBitmap;
+  if (typeof document === 'undefined' || !createBitmap) return blob;
+  try {
+    const bitmap = await createBitmap(blob);
+    const maxSide = 1600;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return blob;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const compressed = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((result) => resolve(result), 'image/jpeg', 0.82);
+    });
+    return compressed && compressed.size < blob.size ? compressed : blob;
+  } catch {
+    return blob;
+  }
+}
+
+/**
  * Sube una imagen local a un bucket público de Supabase Storage.
  *
  * En web se usa el `Blob` del navegador con el cliente de Supabase. En
@@ -43,7 +72,7 @@ export async function uploadImage({
   try {
     if (Platform.OS === 'web') {
       const response = await fetch(uri);
-      const blob = await response.blob();
+      const blob = await compressWebImage(await response.blob());
       const mime = await validateImageBlob(blob, label);
       const objectPath = path(extensionForMime(mime));
       const storage = supabase.storage.from(bucket);

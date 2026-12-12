@@ -207,7 +207,7 @@ drop policy if exists ecopillco_dashboard_images_insert on storage.objects;
 drop policy if exists ecopillco_storage_insert_own on storage.objects;
 drop policy if exists ecopillco_support_photo_insert on storage.objects;
 
-create policy ecopillco_photos_insert on storage.objects for insert to authenticated
+create policy ecopillco_photos_insert on storage.objects for insert to anon, authenticated
   with check (bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias'));
 
 drop policy if exists ecopillco_photos_update on storage.objects;
