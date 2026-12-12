@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, CitizenNav, EmptyState, HeroCard, Notice } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
+import { RemoteImage } from '@/components/ui/remote-image';
 import { UI } from '@/constants/theme';
 import {
-  formatNewsDate, isNewsLive, isRemoteImage, loadNews, newsCategoryMeta,
+  formatNewsDate, isNewsLive, loadNews, newsCategoryMeta,
   type NewsPost,
 } from '@/lib/news';
 
@@ -48,8 +49,8 @@ export default function NewsScreen() {
     {!loading && visible.length ? visible.map((item) => {
       const meta = newsCategoryMeta(item.category);
       return <Card key={item.id} style={styles.card}>
-        {isRemoteImage(item.imageUrl) ? <Image source={{ uri: item.imageUrl }} style={styles.banner}
-          accessibilityLabel={`Imagen de la novedad: ${item.title}`} resizeMode="cover" /> : null}
+        <RemoteImage uri={item.imageUrl} style={styles.banner}
+          accessibilityLabel={`Imagen de la novedad: ${item.title}`} />
         <View style={styles.cardTop}>
           <View style={[styles.icon, { backgroundColor: meta.tint }]}><Text style={styles.iconText}>{meta.icon}</Text></View>
           <View style={{ flex: 1, gap: 5 }}>

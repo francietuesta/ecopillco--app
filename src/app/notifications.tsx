@@ -6,16 +6,21 @@ import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { isRemoteImage } from '@/lib/remote-image';
+import { RemoteImage } from '@/components/ui/remote-image';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import {
-  NOTICE_AUDIENCES, NOTICE_BANNER_LOCATIONS, NOTICE_TYPES, bannerLocationLabel, formatNoticeDate,
+  NOTICE_AUDIENCES, bannerLocationLabel, formatNoticeDate,
   noticeAudienceLabel, noticeTypeMeta, uploadNoticeImage,
-  useNotifications, type AppNotification, type NoticeAudience, type NoticeBannerLocation, type NoticeType,
+  useNotifications, type AppNotification, type NoticeAudience, type NoticeType,
 } from '@/lib/notifications';
 
+/** Audiencias del formulario; "Zona / sector" ya no se ofrece. */
+const AUDIENCES = NOTICE_AUDIENCES.filter((item) => item.id !== 'zona');
+
 /**
- * Módulo 7 · Centro de Notificaciones y Avisos Masivos.
+ * Módulo 7 · Centro de Notificaciones y Avisos de recolección.
  *
  * Ciudadanos y conductores ven su bandeja; el administrador redacta y envía
  * avisos para todos los vecinos, una zona o el personal operativo. También se
@@ -49,10 +54,8 @@ function NoticeCard({ notification, onRead, onDelete, deleting = false }: {
       </View>
     </View>
     <Text type="small" themeColor="textSecondary" style={styles.noticeBody}>{notification.contenido}</Text>
-    {notification.imagen_url
-      ? <Image source={{ uri: notification.imagen_url }} style={styles.noticeImage}
-        accessibilityLabel={`Imagen del aviso: ${notification.titulo}`} resizeMode="cover" />
-      : null}
+    <RemoteImage uri={notification.imagen_url} style={styles.noticeImage}
+      accessibilityLabel={`Imagen del aviso: ${notification.titulo}`} />
     <View style={styles.noticeFoot}>
       <Text type="small" themeColor="textSecondary">{formatNoticeDate(notification.fecha_enviado || notification.created_at)}</Text>
       <View style={styles.noticeActions}>
@@ -113,13 +116,10 @@ export function AdminNotificationsScreen() {
   const { profile } = useSession();
   const [titulo, setTitulo] = useState('');
   const [contenido, setContenido] = useState('');
-  const [tipo, setTipo] = useState<NoticeType>('horario');
+  const [tipo] = useState<NoticeType>('horario');
   const [para, setPara] = useState<NoticeAudience>('todos');
-  const [sector, setSector] = useState('');
   const [imagen, setImagen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [banner, setBanner] = useState(false);
-  const [bannerLocation, setBannerLocation] = useState<NoticeBannerLocation>('inicio');
   const [sending, setSending] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -147,7 +147,6 @@ export function AdminNotificationsScreen() {
     setFeedback(''); setFeedbackError('');
     if (titulo.trim().length < 5) { setFeedbackError('El título debe tener al menos 5 caracteres.'); return; }
     if (contenido.trim().length < 10) { setFeedbackError('El contenido debe tener al menos 10 caracteres.'); return; }
-    if (para === 'zona' && !sector.trim()) { setFeedbackError('Indica el sector o zona al que va dirigido el aviso.'); return; }
 
     const now = new Date().toISOString();
     setSending(true);
@@ -157,8 +156,12 @@ export function AdminNotificationsScreen() {
     if (imagen && !/^https?:\/\//i.test(imagen)) {
       const uploaded = await uploadNoticeImage(imagen, profile?.id);
       if (uploaded) imagenUrl = uploaded;
-      else imageNote = ' La imagen quedó solo en este dispositivo; aplica la migración del Módulo 7 (bucket avisos) para compartirla.';
+      else {
+        imagenUrl = null;
+        imageNote = ' La imagen no se pudo subir; el aviso se guardó sin imagen. Revisa el bucket avisos y sus permisos.';
+      }
     }
+    const storedImageUrl = isRemoteImage(imagenUrl) ? imagenUrl : null;
 
     const optimistic: AppNotification = {
       id: `local-${Date.now()}`,
@@ -166,13 +169,13 @@ export function AdminNotificationsScreen() {
       contenido: contenido.trim(),
       tipo,
       para,
-      sector: para === 'zona' ? sector.trim() : null,
+      sector: null,
       fecha_enviado: now,
       leido: false,
       created_at: now,
-      banner: para !== 'conductor' && banner,
-      banner_ubicacion: para !== 'conductor' && banner ? bannerLocation : null,
-      imagen_url: imagenUrl,
+      banner: false,
+      banner_ubicacion: null,
+      imagen_url: storedImageUrl,
     };
 
     const base = {
@@ -188,7 +191,7 @@ export function AdminNotificationsScreen() {
       banner: optimistic.banner,
       banner_ubicacion: optimistic.banner_ubicacion,
     };
-    let { error } = await supabase.from('notificaciones').insert({ ...base, imagen_url: imagenUrl });
+    let { error } = await supabase.from('notificaciones').insert({ ...base, imagen_url: storedImageUrl });
     if (error && /imagen_url/i.test(`${error.message} ${error.details || ''}`)) {
       // La migración que agrega la imagen aún no se aplicó: guarda el aviso sin ella.
       const retry = await supabase.from('notificaciones').insert(base);
@@ -199,8 +202,7 @@ export function AdminNotificationsScreen() {
     }
     setSending(false);
     addLocal(optimistic);
-    setTitulo(''); setContenido(''); setSector(''); setImagen(null);
-    setBanner(false); setBannerLocation('inicio');
+    setTitulo(''); setContenido(''); setImagen(null);
     setFeedback(error
       ? 'El aviso quedó en esta bandeja, pero no se pudo guardar en Supabase. Aplica la migración del Módulo 7 para enviarlo a todos los dispositivos.'
       : `Aviso enviado a los destinatarios seleccionados.${imageNote}`);
@@ -209,8 +211,8 @@ export function AdminNotificationsScreen() {
 
   /** Deja el formulario en blanco para redactar un aviso nuevo. */
   const resetForm = () => {
-    setTitulo(''); setContenido(''); setSector(''); setImagen(null);
-    setBanner(false); setBannerLocation('inicio'); setTipo('horario'); setPara('todos');
+    setTitulo(''); setContenido(''); setImagen(null);
+    setPara('todos');
     setFeedback('Formulario listo: redacta arriba el nuevo aviso y envíalo.'); setFeedbackError('');
   };
 
@@ -225,10 +227,7 @@ export function AdminNotificationsScreen() {
     }
   };
 
-  const selectedBannerLocation = NOTICE_BANNER_LOCATIONS.find((item) => item.id === bannerLocation)
-    ?? NOTICE_BANNER_LOCATIONS[0];
-
-  return <AppScreen title="Avisos masivos" subtitle="Pillcomarca · EcoPillco">
+  return <AppScreen title="Avisos de recolección" subtitle="Pillcomarca · EcoPillco">
     <View style={styles.topRow}>
       <View style={{ flex: 1, gap: 4 }}>
         <Text type="subtitle">Centro de avisos</Text>
@@ -278,52 +277,19 @@ export function AdminNotificationsScreen() {
     </View>
 
     <View style={styles.formGroup}>
-      <Text type="smallBold" style={styles.formLabel}>Tipo de aviso</Text>
-      <Chips values={NOTICE_TYPES.map((item) => item.label)} value={noticeTypeMeta(tipo).label}
-        onChange={(label) => {
-          const next = NOTICE_TYPES.find((item) => item.label === label);
-          if (next) setTipo(next.id);
-        }} />
-    </View>
-
-    <View style={styles.formGroup}>
       <Text type="smallBold" style={styles.formLabel}>Dirigido a</Text>
-      <Chips values={NOTICE_AUDIENCES.map((item) => item.label)}
-        value={NOTICE_AUDIENCES.find((item) => item.id === para)?.label ?? 'Todos'}
+      <Chips values={AUDIENCES.map((item) => item.label)}
+        value={AUDIENCES.find((item) => item.id === para)?.label ?? 'Todos'}
         onChange={(label) => {
-          const next = NOTICE_AUDIENCES.find((item) => item.label === label);
-          if (next) {
-            setPara(next.id);
-            if (next.id === 'conductor') setBanner(false);
-          }
+          const next = AUDIENCES.find((item) => item.label === label);
+          if (next) setPara(next.id);
         }} />
       <Text type="small" themeColor="textSecondary" style={styles.hint}>
-        {NOTICE_AUDIENCES.find((item) => item.id === para)?.detail}
+        {AUDIENCES.find((item) => item.id === para)?.detail}
       </Text>
-      {para === 'zona' ? <Field label="Sector o zona" icon="📍" placeholder="Ej. Sector 2, Urbanización Las Palmeras"
-        value={sector} onChangeText={setSector} /> : null}
     </View>
 
-    {para !== 'conductor' ? <View style={styles.formGroup}>
-      <Text type="smallBold" style={styles.formLabel}>Banner en la app del ciudadano</Text>
-      <Chips values={['Sin banner', 'Mostrar como banner']}
-        value={banner ? 'Mostrar como banner' : 'Sin banner'}
-        onChange={(label) => setBanner(label === 'Mostrar como banner')} />
-      <Text type="small" themeColor="textSecondary" style={styles.hint}>
-        El banner es una franja discreta que se agrega al inicio de la pantalla elegida. No tapa el encabezado ni cambia la navegación existente; al tocarlo se abre la bandeja de avisos.
-      </Text>
-      {banner ? <>
-        <Chips values={NOTICE_BANNER_LOCATIONS.map((item) => item.label)}
-          value={selectedBannerLocation.label}
-          onChange={(label) => {
-            const next = NOTICE_BANNER_LOCATIONS.find((item) => item.label === label);
-            if (next) setBannerLocation(next.id);
-          }} />
-        <Text type="small" themeColor="textSecondary" style={styles.hint}>{selectedBannerLocation.detail}</Text>
-      </> : null}
-    </View> : null}
-
-    <AppButton title={sending ? 'Enviando…' : 'Enviar aviso masivo'} loading={sending}
+    <AppButton title={sending ? 'Enviando…' : 'Enviar aviso de recolección'} loading={sending}
       disabled={sending || picking || !titulo.trim() || !contenido.trim()} onPress={() => void send()} />
 
     <SectionTitle action={<Badge tone="gray">{notifications.length} en total</Badge>}>Bandeja de avisos</SectionTitle>

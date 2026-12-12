@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { isRemoteImage } from '@/lib/remote-image';
 import {
   addDaysToStamp, campaignDateStamp, formatCampaignDate, isValidCampaignDate, type CampaignStatus,
 } from '@/lib/campaigns';
@@ -197,7 +198,7 @@ function toRow(campaign: BenefitCampaign) {
     vigencia_inicio: campaign.startDate,
     vigencia_fin: campaign.endDate,
     codigo: campaign.code,
-    imagen_url: campaign.imageUrl,
+    imagen_url: isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
     activa: campaign.active,
     created_at: campaign.createdAt,
     updated_at: campaign.updatedAt,

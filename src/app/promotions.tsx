@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, CitizenNav, EmptyState, HeroCard, SearchBar, SectionTitle } from '@/components/ui/app-ui';
 import { NoticeBanner } from '@/components/ui/notice-banner';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
+import { RemoteImage } from '@/components/ui/remote-image';
 import { formatPoints, loadCitizenBalance, type CitizenBalance } from '@/lib/citizen-balance';
 import {
   BENEFIT_CATEGORIES, BENEFIT_DISTRICTS,
@@ -99,8 +100,8 @@ export default function PromotionsScreen() {
     {loadingCampaigns ? <ActivityIndicator color={UI.primary} /> : visible.length ? <View style={styles.grid}>{visible.map((campaign) => {
       const category = benefitCategoryMeta(campaign.category);
       return <Card key={campaign.id} style={styles.card}>
-        {campaign.imageUrl ? <Image source={{ uri: campaign.imageUrl }} style={styles.cardBanner}
-          accessibilityLabel={`Banner de ${campaign.store}`} resizeMode="cover" /> : null}
+        <RemoteImage uri={campaign.imageUrl} style={styles.cardBanner}
+          accessibilityLabel={`Banner de ${campaign.store}`} />
         <View style={styles.cardTop}>
           <View style={[styles.icon, { backgroundColor: category.tint }]}>
             <Text style={styles.iconText}>{category.icon}</Text>
@@ -125,8 +126,8 @@ export default function PromotionsScreen() {
     <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
       <View style={styles.overlay}><ScrollView contentContainerStyle={styles.modalScroll}>
         <Card style={styles.modal}>
-          {selected?.imageUrl ? <Image source={{ uri: selected.imageUrl }} style={styles.modalBanner}
-            accessibilityLabel={`Banner de ${selected.store}`} resizeMode="cover" /> : null}
+          <RemoteImage uri={selected?.imageUrl} style={styles.modalBanner}
+            accessibilityLabel={selected ? `Banner de ${selected.store}` : 'Banner del beneficio'} />
           <View style={styles.modalIcon}>
             <Text style={styles.modalIconText}>{selected ? benefitCategoryMeta(selected.category).icon : '🎁'}</Text>
           </View>

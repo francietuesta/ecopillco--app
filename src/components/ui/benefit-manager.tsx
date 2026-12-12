@@ -117,7 +117,7 @@ export function BenefitManager() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Campaña "${result.campaign.store}" guardada y publicada en Beneficios.`
+        ? `Campaña "${result.campaign.store}" guardada y publicada en Beneficios.${imageNote}`
         : `Campaña "${result.campaign.store}" guardada en este dispositivo. Aplica la migración de campañas de beneficios para sincronizarla con Supabase.${imageNote}`);
     } catch {
       setError('No pudimos guardar la campaña. Inténtalo otra vez.');

@@ -51,7 +51,7 @@ const TABS = [
   { label: 'Reportes y Ayuda', icon: '⚑', permission: 'reportes' },
   { label: 'Registros', icon: '▤', permission: 'reportes' },
   { label: 'Segregación', icon: '♻️', permission: 'segregacion' },
-  { label: 'Campañas', icon: '🎁', permission: 'campanas' },
+  { label: 'Campañas (beneficios)', icon: '🎁', permission: 'campanas' },
   { label: 'Pop-ups', icon: '📣', permission: 'campanas' },
   { label: 'Novedades', icon: '📰', permission: 'novedades' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
@@ -110,7 +110,7 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     title: 'Vecinos empadronados',
     subtitle: 'Acumulado total en toneladas y por cada vecino empadronado. Agrega, da de baja o quita a los vecinos que separan residuos en casa: su DNI es el QR que escanea el conductor.',
   },
-  'Campañas': {
+  'Campañas (beneficios)': {
     badge: 'Beneficios para la comunidad',
     title: 'Campañas que premian\ntu compromiso.',
     subtitle: 'Crea y programa promociones de comercios aliados. Las campañas activas aparecen en la sección Beneficios de la app del ciudadano.',
@@ -282,7 +282,7 @@ export default function AdminDashboardScreen() {
           <View style={styles.restrictedIcon}><Text style={styles.restrictedEmoji}>🔒</Text></View>
           <Text type="title" style={styles.restrictedTitle}>Acceso restringido</Text>
           <Text type="small" style={styles.restrictedSub}>El Panel de Administración solo está disponible desde una computadora de escritorio.</Text>
-          <AppButton icon="🔔" title="Avisos masivos" onPress={() => router.push('/notifications')} />
+          <AppButton icon="🔔" title="Avisos de recolección" onPress={() => router.push('/notifications')} />
           <AppButton icon="⚑" variant="outline" title="Reportes y ayuda" onPress={() => router.push('/help-tutorials')} />
           <AppButton icon="🛡️" variant="outline" title="Política de privacidad" onPress={() => router.push('/privacy')} />
           <AppButton title="Cerrar sesión" variant="secondary" onPress={() => void signOut()} />
@@ -348,7 +348,7 @@ export default function AdminDashboardScreen() {
           <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')}
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
             <Text style={styles.navItemIcon}>📣</Text>
-            <Text style={styles.navItemText}>Avisos masivos</Text>
+            <Text style={styles.navItemText}>Avisos de recolección</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push('/privacy')}
             style={({ pressed }) => [styles.navItem, pressed && { opacity: 0.85 }]}>
@@ -496,7 +496,7 @@ export default function AdminDashboardScreen() {
           <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
         </> : null}
 
-        {activeTab === 'Campañas' ? <BenefitManager /> : null}
+        {activeTab === 'Campañas (beneficios)' ? <BenefitManager /> : null}
 
         {activeTab === 'Pop-ups' ? <CampaignManager /> : null}
 

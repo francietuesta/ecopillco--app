@@ -133,7 +133,7 @@ export function CampaignManager() {
       setEditing(false);
       setSource(result.synced ? 'supabase' : 'local');
       setNotice(result.synced
-        ? `Pop-up "${result.campaign.title}" guardado y sincronizado con Supabase.`
+        ? `Pop-up "${result.campaign.title}" guardado y sincronizado con Supabase.${imageNote}`
         : `Pop-up "${result.campaign.title}" guardado en este dispositivo. Aplica la migración del Módulo 4 para sincronizarlo con Supabase.${imageNote}`);
     } catch {
       setError('No pudimos guardar la campaña. Inténtalo otra vez.');

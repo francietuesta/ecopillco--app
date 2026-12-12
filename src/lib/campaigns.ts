@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { isRemoteImage } from '@/lib/remote-image';
 import { extensionForMime, safeUploadName, validateImageBlob } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
@@ -392,7 +393,7 @@ function toRow(campaign: Campaign) {
     contenido: campaign.content,
     tipo: campaign.type,
     audiencia: campaign.audience,
-    imagen_url: campaign.imageUrl,
+    imagen_url: isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
     frecuencia: campaign.frequency,
     intervalo_minutos: campaign.intervalMinutes,
     fecha_inicio: campaign.startDate,

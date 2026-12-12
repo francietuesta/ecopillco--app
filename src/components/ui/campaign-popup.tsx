@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { cardShadow } from '@/constants/theme';
+import { RemoteImage } from '@/components/ui/remote-image';
 import {
   CAMPAIGN_UI, campaignTypeMeta,
   listCampaignsForUser, loadCampaigns, markCampaignShown, resetCampaignSession,
@@ -121,8 +122,8 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
             </Pressable>
           </View>
 
-          {campaign.imageUrl ? <Image source={{ uri: campaign.imageUrl }} style={styles.banner}
-            resizeMode="cover" accessibilityLabel="Imagen de la campaña" /> : null}
+          <RemoteImage uri={campaign.imageUrl} style={styles.banner}
+            accessibilityLabel="Imagen de la campaña" />
 
           <View style={styles.body}>
             <Text style={styles.title}>{campaign.title}</Text>

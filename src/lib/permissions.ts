@@ -28,7 +28,7 @@ export const PERMISSION_META: { id: Permission; label: string; detail: string }[
   { id: 'segregacion', label: 'Segregación', detail: 'Padrón de vecinos identificados por DNI.' },
   { id: 'equipo', label: 'Equipo', detail: 'Titulares, auxiliares y vehículos.' },
   { id: 'exportaciones', label: 'Exportaciones', detail: 'Descargar la información en Excel.' },
-  { id: 'avisos', label: 'Avisos', detail: 'Enviar notificaciones masivas.' },
+  { id: 'avisos', label: 'Avisos', detail: 'Enviar avisos de recolección.' },
   { id: 'puntos', label: 'Puntos', detail: 'Puntos de reciclaje y acopio.' },
 ];
 
