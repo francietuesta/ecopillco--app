@@ -133,7 +133,7 @@ export function draftFromBenefit(campaign: BenefitCampaign): BenefitDraft {
     startDate: campaign.startDate,
     endDate: campaign.endDate,
     code: campaign.code,
-    imageUrl: campaign.imageUrl,
+    imageUrl: campaign.imageUrl && isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
     active: campaign.active,
     createdAt: campaign.createdAt,
   };
@@ -168,6 +168,7 @@ function normalizeDate(value: unknown): string {
 
 function normalizeBenefit(row: Record<string, unknown>): BenefitCampaign {
   const createdAt = text(row.created_at ?? row.createdAt, new Date().toISOString());
+  const image = row.imagen_url ?? row.imageUrl;
   return {
     id: text(row.id) || localId(),
     store: text(row.comercio ?? row.store, 'Comercio aliado'),
@@ -178,9 +179,7 @@ function normalizeBenefit(row: Record<string, unknown>): BenefitCampaign {
     startDate: normalizeDate(row.vigencia_inicio ?? row.startDate),
     endDate: normalizeDate(row.vigencia_fin ?? row.endDate),
     code: text(row.codigo ?? row.code),
-    imageUrl: typeof (row.imagen_url ?? row.imageUrl) === 'string' && (row.imagen_url ?? row.imageUrl)
-      ? String(row.imagen_url ?? row.imageUrl)
-      : null,
+    imageUrl: typeof image === 'string' && isRemoteImage(image) ? image : null,
     active: row.activa === undefined && row.active === undefined ? true : Boolean(row.activa ?? row.active),
     createdAt,
     updatedAt: text(row.updated_at ?? row.updatedAt, createdAt),
