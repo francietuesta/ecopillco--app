@@ -160,7 +160,9 @@ export function draftFromNews(post: NewsPost): NewsDraft {
     title: post.title,
     description: post.description,
     category: post.category,
-    imageUrl: post.imageUrl,
+    // Una URL blob:/file: solo existe en la pestaña que la creó. Si quedó
+    // guardada, hay que descartarla para no intentar subir una imagen muerta.
+    imageUrl: post.imageUrl && isRemoteImage(post.imageUrl) ? post.imageUrl : null,
     publishedAt: post.publishedAt,
     active: post.active,
     createdAt: post.createdAt,
@@ -204,7 +206,7 @@ function normalizePost(row: Record<string, unknown>): NewsPost {
     title: text(row.titulo ?? row.title, 'Novedad del distrito'),
     description: text(row.descripcion ?? row.description),
     category: normalizeCategory(row.categoria ?? row.category),
-    imageUrl: typeof image === 'string' && image ? image : null,
+    imageUrl: typeof image === 'string' && isRemoteImage(image) ? image : null,
     publishedAt: normalizeDate(row.fecha_publicacion ?? row.publishedAt ?? row.fecha),
     active: row.activa === undefined && row.active === undefined ? true : Boolean(row.activa ?? row.active),
     createdAt,

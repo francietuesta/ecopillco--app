@@ -302,7 +302,7 @@ export function draftFromCampaign(campaign: Campaign): CampaignDraft {
     content: campaign.content,
     type: campaign.type,
     audience: campaign.audience,
-    imageUrl: campaign.imageUrl,
+    imageUrl: campaign.imageUrl && isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
     frequency: campaign.frequency,
     intervalMinutes: campaign.intervalMinutes,
     startDate: campaign.startDate,
@@ -367,15 +367,14 @@ function normalizeDate(value: unknown): string {
 
 function normalizeCampaign(row: Record<string, unknown>): Campaign {
   const createdAt = text(row.created_at ?? row.createdAt, new Date().toISOString());
+  const image = row.imagen_url ?? row.imageUrl;
   return {
     id: text(row.id) || localId(),
     title: text(row.titulo ?? row.title, 'Campaña del distrito'),
     content: text(row.contenido ?? row.content),
     type: normalizeType(row.tipo ?? row.type),
     audience: normalizeAudience(row.audiencia ?? row.audience),
-    imageUrl: typeof (row.imagen_url ?? row.imageUrl) === 'string' && (row.imagen_url ?? row.imageUrl)
-      ? String(row.imagen_url ?? row.imageUrl)
-      : null,
+    imageUrl: typeof image === 'string' && isRemoteImage(image) ? image : null,
     frequency: normalizeFrequency(row.frecuencia ?? row.frequency),
     intervalMinutes: normalizeInterval(row.intervalo_minutos ?? row.intervalMinutes ?? row.frequency_minutes),
     startDate: normalizeDate(row.fecha_inicio ?? row.startDate),

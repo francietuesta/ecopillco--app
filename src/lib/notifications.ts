@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { localImageDataUrl } from '@/lib/image-fallback';
+import { isRemoteImage } from '@/lib/remote-image';
 import { uploadImage } from '@/lib/storage-upload';
 import { safeUploadName } from '@/lib/upload-guard';
 
@@ -159,7 +160,7 @@ export function normalizeNotification(row: Record<string, unknown>): AppNotifica
     created_at: String(row.created_at || new Date().toISOString()),
     banner: row.banner === true,
     banner_ubicacion: normalizeBannerLocation(row.banner_ubicacion),
-    imagen_url: typeof row.imagen_url === 'string' && row.imagen_url.trim() ? row.imagen_url : null,
+    imagen_url: typeof row.imagen_url === 'string' && isRemoteImage(row.imagen_url) ? row.imagen_url : null,
     usuario_id: typeof row.usuario_id === 'string' ? row.usuario_id : null,
   };
 }
