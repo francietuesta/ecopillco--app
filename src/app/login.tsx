@@ -69,9 +69,6 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
-  // La vista de conductor solo vive en la app móvil nativa. En la web
-  // (computadora o navegador) únicamente se ofrece el acceso ciudadano.
-  const isWeb = Platform.OS === 'web';
   const [mode, setMode] = useState<AuthMode>('login');
   const [step, setStep] = useState<'credentials' | 'code'>('credentials');
   const [code, setCode] = useState('');
@@ -90,12 +87,14 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const registering = !isDesktop && mode === 'register';
-  // Cuando la sesión está lista, abrir el panel o la vista de conductor.
+  // Al quedar la sesión lista: panel en escritorio, vista de conductor en móvil.
   useEffect(() => {
-    if (!isDesktop) return;
-    if (profile?.role === 'administrativo' || profile?.role === 'supervisor') {
-      router.replace('/admin-dashboard');
-    } else if (profile?.role === 'conductor') {
+    if (!profile) return;
+    if (profile.role === 'administrativo' || profile.role === 'supervisor') {
+      if (isDesktop) router.replace('/admin-dashboard');
+      return;
+    }
+    if (profile.role === 'conductor' || profile.role === 'cuadrilla') {
       router.replace('/collector-route');
     }
   }, [isDesktop, profile, router]);
@@ -382,7 +381,7 @@ export default function LoginScreen() {
               </View>
             ) : (
               <View style={styles.roleButtons}>
-                {(registering ? registrationRoles : accessRoles.filter((option) => !isWeb || option.id !== 'conductor')).map((option) => <AppButton key={option.id}
+                {(registering ? registrationRoles : accessRoles).map((option) => <AppButton key={option.id}
                   title={`${registering ? 'Crear cuenta' : 'Iniciar sesión'} como ${option.title}`}
                   icon={option.icon}
                   variant={option.id === 'conductor' ? 'secondary' : 'primary'}
@@ -397,9 +396,7 @@ export default function LoginScreen() {
               {isDesktop
                 ? 'Acceso exclusivo del panel administrativo. La vista de conductor solo está disponible en la app del celular; el código de 6 dígitos llega al correo de la cuenta.'
                 : registering ? 'La cuenta se creará como ciudadano y solo en ese momento se envía la confirmación a tu correo. Después podrás ingresar directo con tu contraseña.' :
-                  isWeb
-                    ? 'Entra como ciudadano directamente con tu correo y contraseña. Las cuentas de conductor solo ingresan desde la app del celular y confirman con un código.'
-                    : 'El ciudadano entra directo con su correo y contraseña. El conductor confirma con un código enviado a su correo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
+                  'El ciudadano entra directo con su correo y contraseña. El conductor confirma con un código de 6 dígitos enviado a su correo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>
             </>}
           </View>
