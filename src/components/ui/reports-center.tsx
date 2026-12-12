@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, Stat,
@@ -207,9 +207,10 @@ function RequestActions({ request, busy, onPatch }: {
   </View>;
 }
 
-function ItemCard({ item, busy, onAlert, onRecord, onPatch }: {
+function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch }: {
   item: Item;
   busy: boolean;
+  onDetail: (item: Item) => void;
   onAlert: (report: Report, estado: 'validado' | 'atendido') => Promise<void>;
   onRecord: (record: FieldRecord, atendido: boolean) => Promise<void>;
   onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
@@ -233,6 +234,7 @@ function ItemCard({ item, busy, onAlert, onRecord, onPatch }: {
       <Badge tone="gray">{kind.label}</Badge>
       <Badge tone={item.group === 'conductor' ? 'amber' : 'blue'}>{group.short}</Badge>
       {item.contact ? <Text type="small" themeColor="textSecondary">📞 {item.contact}</Text> : null}
+      <AppButton compact variant="outline" title="Ver detalle" onPress={() => onDetail(item)} />
     </View>
 
     {item.detail ? <Text type="small" style={styles.itemText}>{item.detail}</Text> : null}
@@ -263,6 +265,113 @@ function ItemCard({ item, busy, onAlert, onRecord, onPatch }: {
   </Card>;
 }
 
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return <View style={styles.detailRow}>
+    <Text type="smallBold" themeColor="textSecondary" style={styles.detailLabel}>{label}</Text>
+    <Text type="small" style={styles.detailValue}>{value}</Text>
+  </View>;
+}
+
+function DetailModal({ item, busy, onClose, onAlert, onRecord, onPatch }: {
+  item: Item | null;
+  busy: boolean;
+  onClose: () => void;
+  onAlert: (report: Report, estado: 'validado' | 'atendido') => Promise<void>;
+  onRecord: (record: FieldRecord, atendido: boolean) => Promise<void>;
+  onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
+}) {
+  if (!item) return null;
+  const kind = KIND[item.kind];
+  const group = GROUPS.find((entry) => entry.id === item.group) ?? GROUPS[0];
+  const report = item.report;
+  const request = item.request;
+  const record = item.record;
+  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <View style={styles.modalOverlay}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cerrar detalle"
+        style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={styles.sheet}>
+        <View style={styles.sheetHandle} />
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
+          <View style={styles.detailHead}>
+            <View style={[styles.kindIcon, { backgroundColor: `${kind.color}14` }]}>
+              <Text style={styles.kindEmoji}>{kind.icon}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text type="subtitle">{item.title}</Text>
+              <Text type="small" themeColor="textSecondary">{formatCenterDate(item.createdAt)} · {item.author}</Text>
+            </View>
+            <Badge tone={STATUS_TONE[item.status]} dot>{statusLabel(item.status)}</Badge>
+          </View>
+
+          <View style={styles.metaRow}>
+            <Badge tone="gray">{kind.label}</Badge>
+            <Badge tone={item.group === 'conductor' ? 'amber' : 'blue'}>{group.short}</Badge>
+          </View>
+
+          {item.detail ? <View style={styles.detailTextBox}>
+            <Text type="small" style={styles.itemText}>{item.detail}</Text>
+          </View> : null}
+
+          {report ? <View style={styles.detailGrid}>
+            {report.volumen ? <DetailRow label="Volumen" value={report.volumen} /> : null}
+            {report.tipo_desecho ? <DetailRow label="Tipo de desecho" value={report.tipo_desecho} /> : null}
+            {report.rol ? <DetailRow label="Enviado por" value={report.rol === 'conductor' ? 'Conductor' : 'Ciudadano'} /> : null}
+            <DetailRow label="Estado" value={statusLabel(item.status)} />
+            {Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
+              ? <DetailRow label="Coordenadas" value={`${Number(report.lat).toFixed(5)}, ${Number(report.lng).toFixed(5)}`} /> : null}
+          </View> : null}
+
+          {request ? <View style={styles.detailGrid}>
+            <DetailRow label="Categoría" value={supportCategory(request.categoria).label} />
+            <DetailRow label="Estado" value={statusLabel(item.status)} />
+            {request.contacto ? <DetailRow label="Contacto" value={request.contacto} /> : null}
+            {request.latitud !== null && request.longitud !== null
+              ? <DetailRow label="Coordenadas" value={`${request.latitud.toFixed(5)}, ${request.longitud.toFixed(5)}`} /> : null}
+            {request.respuesta ? <DetailRow label="Respuesta" value={request.respuesta} /> : null}
+          </View> : null}
+
+          {record ? <View style={styles.detailGrid}>
+            <DetailRow label="Material" value={wasteLabel(record.tipo_residuo)} />
+            <DetailRow label="Peso" value={`${formatKg(record.kg)} kg`} />
+            <DetailRow label="Incidencia" value={incidenceLabel(record.incidencia)} />
+            <DetailRow label="Atendido" value={record.atendido ? 'Sí' : 'No'} />
+            {record.sector ? <DetailRow label="Sector" value={record.sector} /> : null}
+            {record.observacion ? <DetailRow label="Observación" value={record.observacion} /> : null}
+          </View> : null}
+
+          {item.photo
+            ? <Image source={{ uri: item.photo }} style={styles.detailPhoto} accessibilityLabel="Foto adjunta al reporte" />
+            : <View style={styles.detailNoPhoto}>
+              <Text type="small" themeColor="textSecondary">Sin foto adjunta</Text>
+            </View>}
+
+          {item.kind === 'alerta' && report ? <View style={styles.detailActions}>
+            {item.status !== 'resuelto' && item.status !== 'revision'
+              ? <AppButton compact variant="outline" title="Validar" disabled={busy}
+                onPress={() => void onAlert(report, 'validado')} /> : null}
+            {item.status !== 'resuelto'
+              ? <AppButton compact title="Marcar resuelto" color={UI.accent} loading={busy}
+                onPress={() => void onAlert(report, 'atendido')} /> : null}
+          </View> : null}
+
+          {item.kind === 'incidencia' && record ? <View style={styles.detailActions}>
+            <AppButton compact variant={record.atendido ? 'outline' : 'primary'} disabled={busy}
+              title={record.atendido ? 'Reabrir incidencia' : 'Marcar atendida'}
+              onPress={() => void onRecord(record, !record.atendido)} />
+          </View> : null}
+
+          {item.kind === 'solicitud' && request
+            ? <RequestActions request={request} busy={busy} onPatch={onPatch} />
+            : null}
+
+          <AppButton variant="secondary" title="Cerrar" onPress={onClose} />
+        </ScrollView>
+      </View>
+    </View>
+  </Modal>;
+}
+
 export function ReportsCenter() {
   const [reports, setReports] = useState<Report[]>([]);
   const [records, setRecords] = useState<FieldRecord[]>([]);
@@ -278,6 +387,7 @@ export function ReportsCenter() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('Todos');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [detailKey, setDetailKey] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -318,6 +428,7 @@ export function ReportsCenter() {
   }, [version]);
 
   const items = useMemo(() => buildItems(reports, records, requests, authorRoles), [reports, records, requests, authorRoles]);
+  const detail = detailKey ? items.find((item) => item.key === detailKey) ?? null : null;
 
   const updateAlert = async (report: Report, estado: 'validado' | 'atendido') => {
     setBusy(report.id);
@@ -472,11 +583,17 @@ export function ReportsCenter() {
       </View>
       {group.items.map((item) => <ItemCard key={item.key} item={item}
         busy={busy === (item.report?.id ?? item.record?.id ?? item.request?.id)}
+        onDetail={(value) => setDetailKey(value.key)}
         onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} />)}
     </View>) : null}
 
     <AppButton secondary title="Actualizar bandeja" loading={loading}
       onPress={() => { setLoading(true); setVersion((value) => value + 1); }} />
+
+    <DetailModal item={detail}
+      busy={busy === (detail?.report?.id ?? detail?.record?.id ?? detail?.request?.id)}
+      onClose={() => setDetailKey(null)}
+      onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} />
   </View>;
 }
 
@@ -507,4 +624,24 @@ const styles = StyleSheet.create({
   replyBox: { gap: 3, backgroundColor: UI.tint, borderRadius: 12, padding: 11 },
   replyTitle: { color: UI.primaryDark, fontSize: 12 },
   replyText: { fontSize: 12.5, lineHeight: 18, color: UI.primaryDark },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '92%', backgroundColor: UI.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    borderWidth: 1, borderColor: UI.border, paddingTop: 8,
+  },
+  sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: UI.border, marginBottom: 6 },
+  sheetContent: { paddingHorizontal: 18, paddingBottom: 18, gap: 12 },
+  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  detailTextBox: { backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
+  detailGrid: { gap: 8, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
+  detailRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  detailLabel: { minWidth: 110, color: UI.muted },
+  detailValue: { flex: 1, textAlign: 'right', color: UI.ink },
+  detailPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  detailNoPhoto: {
+    alignItems: 'center', paddingVertical: 24, backgroundColor: UI.input,
+    borderRadius: 14, borderWidth: 1, borderColor: UI.border,
+  },
+  detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
 });

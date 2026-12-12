@@ -127,25 +127,21 @@ drop policy if exists ecopillco_photos_insert on storage.objects;
 create policy ecopillco_photos_insert on storage.objects for insert to authenticated
   with check (
     bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias')
-    and owner = auth.uid()
   );
 
 drop policy if exists ecopillco_photos_update on storage.objects;
 create policy ecopillco_photos_update on storage.objects for update to authenticated
   using (
     bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias')
-    and (owner = auth.uid() or public.ecopillco_is_admin())
   )
   with check (
     bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias')
-    and (owner = auth.uid() or public.ecopillco_is_admin())
   );
 
 drop policy if exists ecopillco_photos_delete on storage.objects;
 create policy ecopillco_photos_delete on storage.objects for delete to authenticated
   using (
     bucket_id in ('reportes', 'evidencias', 'campanas', 'novedades', 'avisos', 'incidencias')
-    and (owner = auth.uid() or public.ecopillco_is_admin())
   );
 
 /* ---------------------------------------------------------------------------
