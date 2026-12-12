@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
+import { pickImageFromLibrary } from '@/lib/pick-image';
 import { supabase } from '@/lib/supabase';
 import { uploadReportPhoto } from '@/lib/reports';
 import { useRemoteData } from '@/hooks/use-remote-data';
@@ -71,30 +71,8 @@ export default function AlertResiduosScreen() {
 
   const pickImage = async (source: 'camera' | 'library') => {
     try {
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          setError('Permite el acceso a la cámara para tomar la foto.');
-          return;
-        }
-        const result = await ImagePicker.launchCameraAsync({
-          quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
-        });
-        if (!result.canceled && result.assets?.[0]) { setImageUri(result.assets[0].uri); setError(''); }
-        return;
-      }
-
-      if (Platform.OS !== 'web') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) {
-          setError('Permite el acceso a tus fotos para adjuntar la evidencia.');
-          return;
-        }
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        quality: 0.45, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
-      });
-      if (!result.canceled && result.assets?.[0]) { setImageUri(result.assets[0].uri); setError(''); }
+      const picked = await pickImageFromLibrary({ source, aspect: [4, 3] });
+      if (picked) { setImageUri(picked.uri); setError(''); }
     } catch {
       setError(source === 'camera' ? 'No pudimos abrir la cámara.' : 'No pudimos abrir la galería.');
     }

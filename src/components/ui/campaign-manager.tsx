@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { pickImageFromLibrary } from '@/lib/pick-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
@@ -97,14 +97,8 @@ export function CampaignManager() {
     setPicking(true);
     setError('');
     try {
-      if (Platform.OS !== 'web') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) throw new Error('Permite el acceso a tus fotos para elegir el banner de la campaña.');
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        quality: 0.7, allowsEditing: true, aspect: [16, 9], mediaTypes: ['images'],
-      });
-      if (!result.canceled && result.assets?.[0]) patch({ imageUrl: result.assets[0].uri });
+      const picked = await pickImageFromLibrary({ aspect: [16, 9] });
+      if (picked) patch({ imageUrl: picked.uri });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No pudimos abrir la galería de imágenes.');
     } finally {

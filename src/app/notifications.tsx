@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { pickImageFromLibrary } from '@/lib/pick-image';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
@@ -131,12 +131,8 @@ export function AdminNotificationsScreen() {
     if (picking || sending) return;
     setPicking(true); setFeedback(''); setFeedbackError('');
     try {
-      if (Platform.OS !== 'web') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) throw new Error('Permite el acceso a tus fotos para elegir la imagen del aviso.');
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
-      if (!result.canceled && result.assets?.[0]) setImagen(result.assets[0].uri);
+      const picked = await pickImageFromLibrary({ aspect: [16, 9] });
+      if (picked) setImagen(picked.uri);
     } catch (caught) {
       setFeedbackError(caught instanceof Error ? caught.message : 'No pudimos abrir la galería de imágenes.');
     } finally {

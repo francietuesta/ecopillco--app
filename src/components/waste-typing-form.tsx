@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { pickImageFromLibrary } from '@/lib/pick-image';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { QrScannerModal } from '@/components/qr-scanner';
@@ -144,21 +144,8 @@ export function WasteTypingForm({ onSaved, onCancel }: Props) {
     if (picking || busy) return;
     setPicking(true); setError(''); setStatus('');
     try {
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) throw new Error('Permite el acceso a la cámara para adjuntar la evidencia.');
-        const result = await ImagePicker.launchCameraAsync({ quality: 0.5, allowsEditing: true, aspect: [4, 3] });
-        if (!result.canceled && result.assets?.[0]) setEvidence(result.assets[0].uri);
-      } else {
-        if (Platform.OS !== 'web') {
-          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (!permission.granted) throw new Error('Permite el acceso a tus fotos para adjuntar la evidencia.');
-        }
-        const result = await ImagePicker.launchImageLibraryAsync({
-          quality: 0.5, allowsEditing: true, aspect: [4, 3], mediaTypes: ['images'],
-        });
-        if (!result.canceled && result.assets?.[0]) setEvidence(result.assets[0].uri);
-      }
+      const picked = await pickImageFromLibrary({ source, aspect: [4, 3] });
+      if (picked) setEvidence(picked.uri);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No pudimos abrir la cámara o la galería.');
     } finally {
