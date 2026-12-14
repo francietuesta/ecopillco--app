@@ -10,7 +10,7 @@ import { DEMO_FIELD_RECORDS, DEMO_REPORTS } from '@/lib/demo-admin';
 import {
   fetchFieldRecords, formatKg, incidenceLabel, resolveFieldRecord, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
-import { fetchReports, type Report } from '@/lib/reports';
+import { deleteReport, fetchReports, type Report } from '@/lib/reports';
 import {
   DEMO_SUPPORT_REQUESTS, loadSupportRequests, supportCategory, updateSupportRequest,
   type SupportRequest, type SupportStatus,
@@ -207,14 +207,16 @@ function RequestActions({ request, busy, onPatch }: {
   </View>;
 }
 
-function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch }: {
+function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch, onDelete }: {
   item: Item;
   busy: boolean;
   onDetail: (item: Item) => void;
   onAlert: (report: Report, estado: 'validado' | 'atendido') => Promise<void>;
   onRecord: (record: FieldRecord, atendido: boolean) => Promise<void>;
   onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
+  onDelete: (report: Report) => Promise<void>;
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const kind = KIND[item.kind];
   const group = GROUPS.find((entry) => entry.id === item.group) ?? GROUPS[0];
 
@@ -248,6 +250,23 @@ function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch }: {
           onPress={() => void onAlert(item.report!, 'validado')} /> : null}
         <AppButton compact title="Marcar resuelto" color={UI.accent} loading={busy}
           onPress={() => void onAlert(item.report!, 'atendido')} />
+      </View>
+      : null}
+
+    {item.kind === 'alerta' && item.report
+      ? <View style={styles.actions}>
+        {confirmDelete
+          ? <>
+            <Text type="small" themeColor="textSecondary" style={styles.confirmText}>
+              ¿Eliminar esta alerta ciudadana? No se puede deshacer.
+            </Text>
+            <AppButton compact variant="danger" title="Sí, eliminar" loading={busy}
+              onPress={() => void onDelete(item.report!)} />
+            <AppButton compact variant="secondary" title="Cancelar" disabled={busy}
+              onPress={() => setConfirmDelete(false)} />
+          </>
+          : <AppButton compact variant="danger" icon="🗑" title="Eliminar" disabled={busy}
+            onPress={() => setConfirmDelete(true)} />}
       </View>
       : null}
 
@@ -449,6 +468,24 @@ export function ReportsCenter() {
     }
   };
 
+  const deleteAlert = async (report: Report) => {
+    setBusy(report.id);
+    setError('');
+    if (report.id.startsWith('demo-')) {
+      setReports((current) => current.filter((item) => item.id !== report.id));
+      setBusy(null);
+      return;
+    }
+    try {
+      await deleteReport(report.id);
+      setReports((current) => current.filter((item) => item.id !== report.id));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo eliminar el reporte. Revisa la conexión y los permisos del panel.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const updateRecord = async (record: FieldRecord, atendido: boolean) => {
     setBusy(record.id);
     setError('');
@@ -584,7 +621,7 @@ export function ReportsCenter() {
       {group.items.map((item) => <ItemCard key={item.key} item={item}
         busy={busy === (item.report?.id ?? item.record?.id ?? item.request?.id)}
         onDetail={(value) => setDetailKey(value.key)}
-        onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} />)}
+        onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} onDelete={deleteAlert} />)}
     </View>) : null}
 
     <AppButton secondary title="Actualizar bandeja" loading={loading}
@@ -621,6 +658,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', maxWidth: 360, aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: '#E6EBF3' },
   actionsColumn: { gap: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+  confirmText: { flex: 1, minWidth: 160, lineHeight: 17 },
   replyBox: { gap: 3, backgroundColor: UI.tint, borderRadius: 12, padding: 11 },
   replyTitle: { color: UI.primaryDark, fontSize: 12 },
   replyText: { fontSize: 12.5, lineHeight: 18, color: UI.primaryDark },

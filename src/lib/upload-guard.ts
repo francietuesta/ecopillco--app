@@ -23,14 +23,30 @@ function formatMegabytes(bytes: number): string {
   return `${Math.max(0.1, bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Lee los primeros bytes del archivo y devuelve el tipo real, o null. */
-async function sniffImageMime(blob: Blob): Promise<ImageMime | null> {
-  let bytes: Uint8Array;
+/**
+ * Lee los primeros bytes del archivo de forma compatible con web y celular.
+ *
+ * En el celular `blob` es un `File` de expo-file-system (expone `bytes()`); en
+ * la web es un `Blob` del navegador (expone `arrayBuffer()`). No se usa
+ * `blob.slice(0, n).arrayBuffer()` porque en React Native `slice()` devuelve un
+ * `Blob` que no implementa `arrayBuffer()`, y la detección fallaba siempre.
+ */
+async function readFirstBytes(blob: Blob, length: number): Promise<Uint8Array | null> {
   try {
-    bytes = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    const source = blob as Blob & { bytes?: () => Promise<Uint8Array> };
+    if (typeof source.bytes === 'function') {
+      return (await source.bytes()).slice(0, length);
+    }
+    return new Uint8Array(await blob.arrayBuffer()).slice(0, length);
   } catch {
     return null;
   }
+}
+
+/** Lee los primeros bytes del archivo y devuelve el tipo real, o null. */
+async function sniffImageMime(blob: Blob): Promise<ImageMime | null> {
+  const bytes = await readFirstBytes(blob, 16);
+  if (!bytes) return null;
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
   if (bytes.length >= 12
@@ -55,10 +71,9 @@ export async function validateImageBlob(blob: Blob, label = 'La imagen'): Promis
   if (blob.size > MAX_IMAGE_BYTES) {
     throw new UnsafeUploadError(`${label} pesa ${formatMegabytes(blob.size)}. El máximo permitido es 5 MB.`);
   }
-  const declared = (blob.type || '').toLowerCase();
-  if (declared && !(ALLOWED_IMAGE_MIME as readonly string[]).includes(declared)) {
-    throw new UnsafeUploadError(`${label} debe ser JPG, PNG o WebP.`);
-  }
+  // El tipo declarado (`blob.type`) no es fiable en el celular: puede venir
+  // vacío o con variantes como "image/jpg". La firma binaria de los primeros
+  // bytes es la fuente de verdad para saber si es una imagen admitida.
   const detected = await sniffImageMime(blob);
   if (!detected) {
     throw new UnsafeUploadError(`${label} no es una imagen válida (JPG, PNG o WebP).`);

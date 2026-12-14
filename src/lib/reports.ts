@@ -117,6 +117,20 @@ export async function uploadReportPhoto(uri: string, userId: string): Promise<st
   });
 }
 
+/** Elimina una alerta de residuos desde el panel administrativo. */
+export async function deleteReport(id: string): Promise<void> {
+  const { error } = await supabase.from('reportes').delete().eq('id', id);
+  if (error) {
+    if (error.code === '42501') {
+      throw new Error('Tu cuenta no tiene permiso para eliminar reportes. Aplica la migración 202612140001_delete_reports.sql en Supabase.');
+    }
+    if (error.code === 'PGRST204') {
+      throw new Error('La tabla de reportes aún no está disponible.');
+    }
+    throw new Error('No se pudo eliminar el reporte. Revisa la conexión y tus permisos.');
+  }
+}
+
 export type FieldAccount = { id: string; nombre: string; rol: string };
 
 /** Cuentas de conductor/cuadrilla que el panel puede asignar a un despacho. */
