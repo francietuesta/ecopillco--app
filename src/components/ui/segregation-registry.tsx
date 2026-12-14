@@ -119,8 +119,11 @@ export function SegregationRegistry() {
     if (filter === 'Sin DNI' && item.dni) return false;
     if (filter === 'En el mapa' && !item.latitude) return false;
     if (!query) return true;
-    return [item.dni, item.codigo, item.titular, item.sector, item.direccion, item.codigoVivienda, item.zona]
-      .some((value) => (value || '').toLowerCase().includes(query));
+    return [item.dni, item.codigo, item.titular, item.sector, item.direccion, item.codigoVivienda, item.zona,
+      item.dniDeclarado, item.celular, item.tipoResiduos, item.tipoEstablecimiento,
+      item.habitantes != null ? String(item.habitantes) : '',
+      item.numeroPadron != null ? String(item.numeroPadron) : '',
+    ].some((value) => (value || '').toLowerCase().includes(query));
   });
   const shown = visible.slice(0, limit);
 
@@ -322,6 +325,14 @@ export function SegregationRegistry() {
         const coordinate = segregationCodeCoordinate(entry);
         const route = entry.routeId ? REAL_ROUTES.find((item) => item.id === entry.routeId) : null;
         const family = familyFor(entry);
+        const details = [
+          entry.numeroPadron != null ? `N° ${entry.numeroPadron}` : '',
+          entry.habitantes != null ? `👥 ${entry.habitantes} hab.` : '',
+          entry.celular ? `📞 ${entry.celular}` : '',
+          entry.tipoResiduos ? `♻️ ${entry.tipoResiduos}` : '',
+          entry.tipoEstablecimiento ? `🏪 ${entry.tipoEstablecimiento}` : '',
+          entry.participoAntes != null ? `Participó antes: ${entry.participoAntes ? 'Sí' : 'No'}` : '',
+        ].filter(Boolean).join(' · ');
         return <Card key={entry.dni || entry.codigo} style={styles.entryCard}>
           <View style={styles.entryHead}>
             <View style={[styles.entryIcon, !entry.activo && styles.entryIconMuted]}>
@@ -335,6 +346,10 @@ export function SegregationRegistry() {
               </View>
               <Text type="smallBold">{entry.titular || 'Sin nombre registrado'}</Text>
               <Text type="small" themeColor="textSecondary">{entry.direccion || entry.sector}</Text>
+              {entry.dniDeclarado && !entry.dni ? <Text type="small" themeColor="textSecondary">
+                🪪 DNI registrado: {entry.dniDeclarado} (por revisar)
+              </Text> : null}
+              {details ? <Text type="small" themeColor="textSecondary">{details}</Text> : null}
               <Text type="small" themeColor="textSecondary">
                 {entry.codigoVivienda ? `Vivienda ${entry.codigoVivienda} · ` : ''}
                 {coordinate

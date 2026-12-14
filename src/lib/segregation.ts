@@ -42,6 +42,15 @@ export type SegregationCode = {
   longitude?: number;
   /** Procedencia del registro para distinguir el padrón de las altas manuales. */
   origen?: 'padron' | 'manual' | 'demo';
+  /** Datos completos del padrón general 2026. */
+  habitantes?: number;
+  celular?: string;
+  tipoResiduos?: string;
+  tipoEstablecimiento?: string;
+  participoAntes?: boolean;
+  /** DNI tal como figura en el padrón cuando no es válido o está repetido. */
+  dniDeclarado?: string;
+  numeroPadron?: number;
 };
 
 export type SegregationCatalog = {
@@ -84,6 +93,22 @@ function entryKeys(entry: SegregationCode): string[] {
   return keys;
 }
 
+function optionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function optionalBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (value === null || value === undefined || value === '') return undefined;
+  const text = String(value).trim().toLowerCase();
+  if (!text) return undefined;
+  if (text.startsWith('s')) return true;
+  if (text.startsWith('n')) return false;
+  return undefined;
+}
+
 function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
   const rawDni = normalizeDni(String(row.dni ?? row.DNI ?? ''));
   const rawCode = String(row.codigo ?? row.code ?? '').trim();
@@ -97,6 +122,13 @@ function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
   const rawRouteId = String(row.ruta_id ?? row.routeId ?? '').trim();
   const codigoVivienda = String(row.codigo_vivienda ?? row.codigoVivienda ?? '').trim();
   const direccion = String(row.direccion ?? row.sector ?? '').trim();
+  const habitantes = optionalNumber(row.habitantes);
+  const numeroPadron = optionalNumber(row.numero_padron ?? row.numeroPadron);
+  const celular = String(row.celular ?? '').trim();
+  const tipoResiduos = String(row.tipo_residuos ?? row.tipoResiduos ?? '').trim();
+  const tipoEstablecimiento = String(row.tipo_establecimiento ?? row.tipoEstablecimiento ?? '').trim();
+  const dniDeclarado = String(row.dni_declarado ?? row.dniDeclarado ?? '').trim();
+  const participoAntes = optionalBoolean(row.participo_antes ?? row.participoAntes);
   return {
     codigo,
     ...(rawDni ? { dni: rawDni } : {}),
@@ -108,6 +140,13 @@ function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
     ...(row.zona != null && String(row.zona).trim() ? { zona: String(row.zona).trim() } : {}),
     ...(hasCoordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
     ...(rawRouteId ? { routeId: normalizeRouteId(rawRouteId) } : {}),
+    ...(habitantes !== undefined ? { habitantes } : {}),
+    ...(celular ? { celular } : {}),
+    ...(tipoResiduos ? { tipoResiduos } : {}),
+    ...(tipoEstablecimiento ? { tipoEstablecimiento } : {}),
+    ...(participoAntes !== undefined ? { participoAntes } : {}),
+    ...(dniDeclarado ? { dniDeclarado } : {}),
+    ...(numeroPadron !== undefined ? { numeroPadron } : {}),
     origen: 'manual' as const,
   };
 }
@@ -360,6 +399,13 @@ function remoteRow(entry: SegregationCode): Record<string, unknown> {
     activo: entry.activo,
   };
   if (entry.routeId) row.ruta_id = entry.routeId;
+  if (entry.habitantes != null) row.habitantes = entry.habitantes;
+  if (entry.celular) row.celular = entry.celular;
+  if (entry.tipoResiduos) row.tipo_residuos = entry.tipoResiduos;
+  if (entry.tipoEstablecimiento) row.tipo_establecimiento = entry.tipoEstablecimiento;
+  if (entry.participoAntes != null) row.participo_antes = entry.participoAntes;
+  if (entry.dniDeclarado) row.dni_declarado = entry.dniDeclarado;
+  if (entry.numeroPadron != null) row.numero_padron = entry.numeroPadron;
   if (coordinate) {
     row.latitud = coordinate.latitude;
     row.longitud = coordinate.longitude;
