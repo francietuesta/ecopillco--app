@@ -2,7 +2,7 @@
   "expo": {
     "name": "EcoPillco",
     "slug": "ecopillco-app",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ecopillcoapp",
@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ecopillco.app",
-      "versionCode": 12,
+      "versionCode": 13,
       "allowBackup": false,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
