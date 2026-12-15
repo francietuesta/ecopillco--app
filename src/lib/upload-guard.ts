@@ -72,8 +72,21 @@ async function sniffImageMime(blob: Blob): Promise<ImageMime | null> {
 }
 
 /**
- * Valida tamaño, tipo declarado y firma binaria. Devuelve el MIME real que debe
- * enviarse a Storage. Lanza `UnsafeUploadError` con un mensaje para el usuario.
+ * Normaliza alias de MIME que algunos navegadores y cámaras reportan para una
+ * misma imagen, para que un JPG/PNG válido nunca se rechace por el `type`.
+ */
+function normalizeDeclaredMime(value: string): string {
+  const v = value.trim().toLowerCase();
+  if (v === 'image/jpg' || v === 'image/pjpeg' || v === 'image/jpe' || v === 'image/jpeg_2000') return 'image/jpeg';
+  if (v === 'image/x-png') return 'image/png';
+  return v;
+}
+
+/**
+ * Valida tamaño y formato. La firma binaria es la fuente de verdad; si no se
+ * puede leer (o el formato es nuevo), se acepta el `type` declarado por el
+ * navegador/sistema siempre que sea una imagen admitida. Lanza
+ * `UnsafeUploadError` con un mensaje para el usuario.
  */
 export async function validateImageBlob(blob: Blob, label = 'La imagen', fallbackMime?: string): Promise<ImageMime> {
   if (!blob || !blob.size) {
@@ -82,14 +95,11 @@ export async function validateImageBlob(blob: Blob, label = 'La imagen', fallbac
   if (blob.size > MAX_IMAGE_BYTES) {
     throw new UnsafeUploadError(`${label} pesa ${formatMegabytes(blob.size)}. El máximo permitido es 5 MB.`);
   }
-  // El tipo declarado (`blob.type`) no es fiable en la web: puede venir vacío o
-  // falsificado. La firma binaria de los primeros bytes es la fuente de verdad
-  // para saber si es una imagen admitida. En el celular, si la firma no se
-  // reconoce, se admite el tipo declarado por el sistema operativo
-  // (`fallbackMime`) como red de seguridad para fotos en formatos recientes.
   const detected = await sniffImageMime(blob);
   if (detected) return detected;
-  const declared = String(fallbackMime || '').toLowerCase();
+  // Si la firma no se reconoce, se admite el tipo declarado (o el que envía el
+  // sistema en el celular) para no rechazar fotos válidas por una lectura fallida.
+  const declared = normalizeDeclaredMime(String(fallbackMime || (blob as Blob).type || '').toLowerCase());
   if ((ALLOWED_IMAGE_MIME as readonly string[]).includes(declared)) {
     return declared as ImageMime;
   }
