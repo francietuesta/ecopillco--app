@@ -239,6 +239,25 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       return;
     }
     setSending(true);
+    let punto = coordenadas;
+    if (role === 'conductor' && !punto) {
+      // Las alertas del conductor se muestran en el mapa del ciudadano: si no
+      // escribió coordenadas, intentamos tomarlas del GPS antes de enviar.
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status === 'granted') {
+          const coords = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })).coords;
+          punto = { latitude: coords.latitude, longitude: coords.longitude };
+          setLat(coords.latitude.toFixed(6));
+          setLng(coords.longitude.toFixed(6));
+        }
+      } catch { /* se muestra el mensaje de abajo */ }
+      if (!punto) {
+        setSending(false);
+        setError('Indica la ubicación del incidente con «Usar mi ubicación actual» o escribe latitud y longitud. Así los vecinos podrán verlo en el mapa.');
+        return;
+      }
+    }
     // La foto es opcional: si falla la subida, la solicitud se envía igual.
     const imagenUrl = imagen ? await uploadSupportPhoto(imagen, profile?.id) : null;
     const result = await createSupportRequest({
@@ -250,7 +269,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
       mensaje,
       imagenUrl,
       imagenLocal: imagen,
-      coordenadas: role === 'conductor' ? coordenadas : null,
+      coordenadas: role === 'conductor' ? punto : null,
     });
     setSending(false);
     setMensaje('');
@@ -313,9 +332,9 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
         onChangeText={setContacto} placeholder="Ej. 987 654 321" maxLength={120} />
 
       {role === 'conductor' ? <View style={styles.coordsGroup}>
-        <Text type="smallBold" style={styles.formLabel}>Coordenadas del punto (opcional)</Text>
+        <Text type="smallBold" style={styles.formLabel}>Coordenadas del punto (para el mapa)</Text>
         <Text type="small" themeColor="textSecondary">
-          Adjunta la ubicación exacta del lugar que reportas. Puedes tomarla con el GPS del celular o escribirla manualmente.
+          Adjunta la ubicación exacta del lugar que reportas; aparecerá en el mapa de los ciudadanos. Puedes tomarla con el GPS del celular o escribirla manualmente.
         </Text>
         <View style={styles.coordsRow}>
           <View style={styles.coordCell}>

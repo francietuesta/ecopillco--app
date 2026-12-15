@@ -11,6 +11,7 @@ import {
 } from '@/lib/segregation';
 import { useSimulation } from '@/lib/simulation';
 import type { Report } from '@/lib/models';
+import { fetchDriverIncidents, supportCategory, type DriverIncident } from '@/lib/support-requests';
 import type { MapType } from '@/lib/map-scene';
 
 type FleetMapProps = {
@@ -45,6 +46,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
   const { positions, alerts, connected } = useLiveFleet();
   const { data: recyclingPoints } = useRemoteData(loadRecyclingPoints, DEMO_RECYCLING_POINTS);
   const { data: segregationHouses } = useRemoteData(loadSegregationHouses, LOCAL_SEGREGATION_HOUSES);
+  const { data: driverIncidents } = useRemoteData(fetchDriverIncidents, [] as DriverIncident[]);
   const routes = DEMO_ROUTES.filter((r) =>
     (!routeId || r.id === routeId) && (service === 'all' || r.service === service));
   const routeIds = new Set(routes.map((route) => route.id));
@@ -68,6 +70,19 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
       stale,
     };
   });
+  const driverAlerts: MapPoint[] = driverIncidents.flatMap((incident) => {
+    if (incident.estado === 'atendida') return [];
+    if (incident.latitud === null || incident.longitud === null) return [];
+    const coordinate = { latitude: incident.latitud, longitude: incident.longitud };
+    if (!isCoordinate(coordinate)) return [];
+    const label = supportCategory(incident.categoria).label;
+    return [{
+      id: `conductor-${incident.id}`,
+      kind: 'critical' as const,
+      title: `Alerta del conductor · ${label}: ${incident.mensaje}`,
+      coordinate,
+    }];
+  });
   const markers: MapPoint[] = [
     ...DEMO_POINTS.filter((point) => point.kind !== 'recycling' && point.kind !== 'critical'),
     ...recyclingPoints.filter((point) => point.activo).map((point) => ({
@@ -77,6 +92,7 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
       coordinate: recyclingPointCoordinate(point),
     })),
     ...(showSegregationHouses ? segregationMarkers(segregationHouses) : []),
+    ...driverAlerts,
     ...extraMarkers,
     ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
     // Cada reporte (ciudadano o conductor) se dibuja como punto crítico rojo.

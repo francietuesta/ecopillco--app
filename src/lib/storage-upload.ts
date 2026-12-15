@@ -130,7 +130,10 @@ export async function uploadImage({
 
     const token = await ensureAccessToken();
     const file = new File(uri);
-    const mime = await validateImageBlob(file, label);
+    // En el celular, si la firma binaria no se reconoce, se admite el tipo que
+    // declara el sistema operativo (no lo elige el usuario) para no rechazar
+    // fotos en formatos recientes (HEIF/AVIF).
+    const mime = await validateImageBlob(file, label, file.type || undefined);
     const objectPath = path(extensionForMime(mime));
     const result = await file.upload(`${supabaseUrl}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
       httpMethod: 'POST',

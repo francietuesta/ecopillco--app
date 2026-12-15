@@ -266,6 +266,7 @@ export default function CitizenLiveMapScreen() {
             <Text type="subtitle">Información del mapa</Text>
             <Text type="small" themeColor="textSecondary">
               Vista de calles y satélite del distrito de Pillcomarca. Los camiones y rutas se muestran como referencia del servicio.
+              Los reportes ciudadanos y las alertas enviadas por los conductores aparecen como puntos rojos en el mapa.
             </Text>
 
             <View style={styles.infoRow}>
@@ -296,7 +297,7 @@ export default function CitizenLiveMapScreen() {
             </View>
 
             <View style={styles.legend}>
-              {['🚛 Camión', '🔴 Punto crítico', '🏠 Casa de segregación', '♻️ Punto de acopio', '📍 Mi punto', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '🔴 Punto crítico / alerta', '🏠 Casa de segregación', '♻️ Punto de acopio', '📍 Mi punto', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>

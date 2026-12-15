@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as XLSX from 'xlsx';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import {
   AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SearchBar, SectionTitle, Stat,
@@ -14,14 +15,37 @@ import { REAL_ROUTES } from '@/lib/route-catalog';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
 import { fetchSegregationCollectionRows, summarizeFamilyCollections, type FamilyCollection } from '@/lib/segregation-collection';
 import {
-  addSegregationEntry, isValidDni, loadSegregationRegistry, normalizeDni, removeSegregationEntry,
-  segregationCodeCoordinate, setSegregationActive, setSegregationLocation, type SegregationCode,
+  addSegregationEntry, findPadronHouseByCode, importSegregationEntries, isValidDni,
+  loadSegregationRegistry, normalizeDni, removeSegregationEntry, segregationCodeCoordinate,
+  setSegregationActive, setSegregationLocation, type SegregationCode,
 } from '@/lib/segregation';
+import { parseSegregationWorkbook, type ParsedSegregationImport } from '@/lib/segregation-import';
+import { pickSpreadsheetFile } from '@/lib/pick-file';
 
 const ALL = 'Todos';
 const FILTERS = [ALL, 'Activos', 'Con DNI', 'Sin DNI', 'En el mapa', 'Dados de baja'];
 const SECTORS = Array.from(new Set(REAL_ROUTES.map((route) => route.sector)));
 const PAGE_SIZE = 40;
+
+type DraftState = {
+  dni: string;
+  titular: string;
+  sector: string;
+  coordinate: Coordinate | null;
+  codigoVivienda: string;
+  zona: string;
+  habitantes: string;
+  celular: string;
+  tipoResiduos: string;
+  tipoEstablecimiento: string;
+  participoAntes: boolean | null;
+};
+
+const emptyDraft = (): DraftState => ({
+  dni: '', titular: '', sector: '', coordinate: null,
+  codigoVivienda: '', zona: '', habitantes: '', celular: '',
+  tipoResiduos: '', tipoEstablecimiento: '', participoAntes: null,
+});
 
 type RegistryWithCollections = Awaited<ReturnType<typeof loadSegregationRegistry>> & {
   families: FamilyCollection[];
@@ -62,9 +86,9 @@ export function SegregationRegistry() {
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmCode, setConfirmCode] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ dni: string; titular: string; sector: string; coordinate: Coordinate | null }>({
-    dni: '', titular: '', sector: '', coordinate: null,
-  });
+  const [importing, setImporting] = useState(false);
+  const [importDraft, setImportDraft] = useState<ParsedSegregationImport | null>(null);
+  const [draft, setDraft] = useState<DraftState>(() => emptyDraft());
   /** `codigo: null` ubica la casa del formulario; con código, corrige una ya empadronada. */
   const [locator, setLocator] = useState<{ codigo: string | null; coordinate: Coordinate | null } | null>(null);
 
@@ -105,7 +129,10 @@ export function SegregationRegistry() {
     const codigo = (entry.codigo || '').trim().toUpperCase();
     return (dni ? collectionByCode.get(dni) : undefined) ?? (codigo ? collectionByCode.get(codigo) : undefined);
   };
-  const draftCoordinate = draft.coordinate && isCoordinate(draft.coordinate) ? draft.coordinate : null;
+  const draftHouse = findPadronHouseByCode(draft.codigoVivienda);
+  const draftCoordinate = draft.coordinate && isCoordinate(draft.coordinate)
+    ? draft.coordinate
+    : draftHouse?.coordinate ?? null;
   const draftRoute = draftCoordinate ? nearestRouteForCoordinate(draftCoordinate) : null;
   const draftDni = normalizeDni(draft.dni);
   const existing = draftDni.length === 8
@@ -140,10 +167,22 @@ export function SegregationRegistry() {
     setError(''); setNotice('');
     setSaving(true);
     try {
-      const result = await addSegregationEntry(draft, codes);
+      const result = await addSegregationEntry({
+        dni: draft.dni,
+        titular: draft.titular,
+        sector: draft.sector,
+        coordinate: draft.coordinate,
+        codigoVivienda: draft.codigoVivienda,
+        zona: draft.zona,
+        habitantes: draft.habitantes.trim() ? Number(draft.habitantes) : undefined,
+        celular: draft.celular,
+        tipoResiduos: draft.tipoResiduos,
+        tipoEstablecimiento: draft.tipoEstablecimiento,
+        participoAntes: draft.participoAntes ?? undefined,
+      }, codes);
       setCodes(result.codes);
       setSource(result.mode === 'supabase' ? 'supabase' : 'local');
-      setDraft({ dni: '', titular: '', sector: '', coordinate: null });
+      setDraft(emptyDraft());
       resetLimit();
       setNotice(`Vecino con DNI ${result.entry.dni} agregado al padrón.${result.entry.latitude != null ? ' Su casa ya aparece en el mapa de la ruta.' : ' Aún no tiene un punto en el mapa; puedes ubicarla desde la lista.'}${result.mode === 'local' ? ' Se guardó en este dispositivo.' : ''}`);
     } catch (caught) {
@@ -151,6 +190,78 @@ export function SegregationRegistry() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const chooseImportFile = async () => {
+    if (importing || saving) return;
+    setError(''); setNotice('');
+    setImporting(true);
+    try {
+      const picked = await pickSpreadsheetFile();
+      if (!picked) return;
+      const parsed = parseSegregationWorkbook(picked.data, picked.name);
+      if (!parsed.people.length) {
+        throw new Error('El archivo no tiene personas para importar. Revisa que tenga columnas de DNI y Nombre.');
+      }
+      setImportDraft(parsed);
+      setNotice(`Archivo «${parsed.fileName}»: ${parsed.people.length} persona(s) detectadas en la hoja «${parsed.sheetName}». Revisa la vista previa y pulsa «Importar al padrón».`);
+    } catch (caught) {
+      setImportDraft(null);
+      setError(caught instanceof Error ? caught.message : 'No se pudo leer el archivo. Usa un Excel (.xlsx/.xls) o CSV.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importDraft || importing || saving) return;
+    setImporting(true); setError(''); setNotice('');
+    try {
+      const result = await importSegregationEntries(importDraft.people, codes);
+      setCodes(result.codes);
+      setSource(result.mode === 'supabase' ? 'supabase' : 'local');
+      resetLimit();
+      const summary = [`Se agregaron ${result.added} persona(s) al padrón.`];
+      if (result.skipped) {
+        summary.push(`${result.skipped} fila(s) omitidas${result.issues[0]?.reason ? `: ${result.issues[0].reason}` : '.'}`);
+      }
+      if (result.mode === 'local') {
+        summary.push('No se pudo sincronizar con Supabase; se guardaron en este dispositivo.');
+      }
+      setNotice(summary.join(' '));
+      setImportDraft(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo importar el archivo.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadTemplate = () => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      setError('La plantilla se descarga desde la versión web del panel.');
+      return;
+    }
+    const headers = [
+      'DNI', 'Nombre y Apellidos', 'Dirección', 'Código de vivienda', 'Zona', 'Ruta',
+      'N° de habitantes', 'N° de Celular', 'Tipo de residuos',
+      '¿Participó anteriormente?', 'Tipo de Establecimiento', 'Latitud', 'Longitud',
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+    worksheet['!cols'] = headers.map((header) => ({ wch: Math.max(14, Math.min(36, header.length + 4)) }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Padrón');
+    const data = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+    const blob = new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'plantilla_padron_segregacion.xlsx';
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   const openLocator = (codigo: string | null, coordinate: Coordinate | null) => {
@@ -271,6 +382,50 @@ export function SegregationRegistry() {
         </View>
       </View>
 
+      <View style={styles.fieldsRow}>
+        <View style={styles.fieldWide}>
+          <Field label="Código de vivienda (opcional)" icon="🏠" value={draft.codigoVivienda} maxLength={30}
+            placeholder="Ej. Z1I-V0001"
+            hint={draftHouse
+              ? `Casa del padrón: ${draftHouse.routeId ? draftHouse.routeId.replace('ruta-', 'RUTA ') : ''} · Zona ${draftHouse.zona || '—'} (se ubica sola en el mapa).`
+              : 'Si coincide con una casa del padrón, se asigna su ruta, zona y punto.'}
+            onChangeText={(value) => setDraft((current) => ({ ...current, codigoVivienda: value }))} />
+        </View>
+        <View style={styles.fieldSmall}>
+          <Field label="Zona (opcional)" icon="🗺️" value={draft.zona} maxLength={10}
+            keyboardType="number-pad" placeholder="Ej. 1"
+            onChangeText={(value) => setDraft((current) => ({ ...current, zona: value }))} />
+        </View>
+        <View style={styles.fieldSmall}>
+          <Field label="Habitantes (opcional)" icon="👥" value={draft.habitantes} maxLength={3}
+            keyboardType="number-pad" placeholder="Ej. 4"
+            onChangeText={(value) => setDraft((current) => ({ ...current, habitantes: value.replace(/\D/g, '') }))} />
+        </View>
+      </View>
+      <View style={styles.fieldsRow}>
+        <View style={styles.fieldWide}>
+          <Field label="Celular (opcional)" icon="📞" value={draft.celular} maxLength={20}
+            keyboardType="phone-pad" placeholder="Ej. 987 654 321"
+            onChangeText={(value) => setDraft((current) => ({ ...current, celular: value }))} />
+        </View>
+        <View style={styles.fieldWide}>
+          <Field label="Tipo de establecimiento (opcional)" icon="🏪" value={draft.tipoEstablecimiento} maxLength={60}
+            placeholder="Ej. Vivienda, Bodega, Ferretería"
+            onChangeText={(value) => setDraft((current) => ({ ...current, tipoEstablecimiento: value }))} />
+        </View>
+      </View>
+      <View style={styles.sectorChips}>
+        <Text type="small" themeColor="textSecondary">Tipo de residuos (opcional):</Text>
+        <Chips values={['Inorgánico', 'Inorgánico y Orgánico', 'Orgánico']} value={draft.tipoResiduos}
+          onChange={(value) => setDraft((current) => ({ ...current, tipoResiduos: value }))} />
+      </View>
+      <View style={styles.sectorChips}>
+        <Text type="small" themeColor="textSecondary">¿Participó antes? (opcional):</Text>
+        <Chips values={['Sí', 'No']}
+          value={draft.participoAntes === true ? 'Sí' : draft.participoAntes === false ? 'No' : ''}
+          onChange={(value) => setDraft((current) => ({ ...current, participoAntes: value === 'Sí' }))} />
+      </View>
+
       {draftDni.length === 8 && existing ? <Notice error>
         El DNI {draftDni} ya pertenece a {existing.titular || 'un vecino del padrón'}
         {existing.codigoVivienda ? ` (vivienda ${existing.codigoVivienda})` : ''}.
@@ -304,6 +459,43 @@ export function SegregationRegistry() {
       <AppButton icon="➕" title={saving ? 'Agregando…' : 'Agregar al padrón'}
         loading={saving} disabled={!isValidDni(draft.dni) || !!existing || saving}
         onPress={() => void add()} />
+    </Card>
+
+    <SectionTitle action={<Badge tone="blue">Excel / CSV</Badge>}>Importar personas desde Excel</SectionTitle>
+    <Card style={styles.importCard}>
+      <Text type="small" themeColor="textSecondary">
+        Sube un Excel (.xlsx/.xls) o CSV con columnas DNI y Nombre (obligatorias) y, si las tienes, Dirección,
+        Código de vivienda, Zona, Ruta, N° de habitantes, N° de Celular, Tipo de residuos,
+        ¿Participó anteriormente?, Tipo de Establecimiento, Latitud y Longitud. Los DNI que ya existen se omiten;
+        las filas sin DNI válido se agregan como «Sin DNI».
+      </Text>
+      <View style={styles.importActions}>
+        <AppButton compact icon="📥" variant="secondary"
+          title={importing && !importDraft ? 'Leyendo…' : 'Elegir Excel o CSV'}
+          loading={importing && !importDraft} disabled={saving || importing}
+          onPress={() => void chooseImportFile()} />
+        {Platform.OS === 'web' ? <AppButton compact variant="outline" icon="⬇️" title="Descargar plantilla"
+          disabled={importing} onPress={downloadTemplate} /> : null}
+      </View>
+      {importDraft ? <View style={styles.importPreview}>
+        <Text type="smallBold">{importDraft.fileName}</Text>
+        <Text type="small" themeColor="textSecondary">
+          Hoja «{importDraft.sheetName}» · {importDraft.people.length} persona(s) detectadas
+          {importDraft.skippedRows ? ` · ${importDraft.skippedRows} fila(s) ignoradas` : ''}
+        </Text>
+        <Text type="small" themeColor="textSecondary">
+          Vista previa: {importDraft.people.slice(0, 3).map((person) => `${person.titular}${person.dni ? ` (${person.dni})` : ' (sin DNI)'}`).join(' · ')}
+          {importDraft.people.length > 3 ? ` · +${importDraft.people.length - 3} más` : ''}
+        </Text>
+        {importDraft.warnings.map((warning) => <Text key={warning} type="small" themeColor="textSecondary">{warning}</Text>)}
+        <View style={styles.importActions}>
+          <AppButton compact icon="✅"
+            title={importing ? 'Importando…' : `Importar ${importDraft.people.length} al padrón`}
+            loading={importing} disabled={importing || saving} onPress={() => void confirmImport()} />
+          <AppButton compact variant="outline" title="Cancelar" disabled={importing}
+            onPress={() => setImportDraft(null)} />
+        </View>
+      </View> : null}
     </Card>
 
     <SectionTitle action={<Badge tone="gray">{visible.length.toLocaleString('es-PE')} de {codes.length.toLocaleString('es-PE')}</Badge>}>
@@ -451,8 +643,15 @@ const styles = StyleSheet.create({
   fieldsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fieldWide: { flex: 1, minWidth: 220 },
   fieldDni: { flex: 1, minWidth: 170, maxWidth: 220 },
+  fieldSmall: { flex: 1, minWidth: 130 },
   hint: { color: UI.muted, fontSize: 11, lineHeight: 16 },
   sectorChips: { gap: 6 },
+  importCard: { gap: 12 },
+  importActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  importPreview: {
+    gap: 6, backgroundColor: UI.input, borderRadius: 14,
+    borderWidth: 1, borderColor: UI.border, padding: 11,
+  },
   locationBox: {
     flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input,
     borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 12,

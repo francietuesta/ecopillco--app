@@ -7,6 +7,7 @@ import {
   DNI_PATTERN, isScannableSegregationEntry, normalizeDni, normalizeSegregationCode,
   SEGREGATION_CODE_PREFIX,
 } from '@/lib/segregation-code';
+import type { ImportedPerson } from '@/lib/segregation-import';
 
 export * from '@/lib/segregation-code';
 
@@ -165,6 +166,34 @@ export function segregationCodeRoute(code: SegregationCode): string | null {
   return coordinate ? nearestRouteForCoordinate(coordinate).id : null;
 }
 
+export type PadronHouseMatch = {
+  codigoVivienda: string;
+  zona?: string;
+  routeId?: string;
+  coordinate: Coordinate;
+};
+
+/**
+ * Busca una casa conocida del padrón por su código de vivienda. Sirve para
+ * ubicar automáticamente (ruta, zona y punto) a un vecino agregado a mano o
+ * importado desde Excel cuando su código coincide con el catálogo de casas.
+ */
+export function findPadronHouseByCode(code: string | null | undefined): PadronHouseMatch | null {
+  const normalized = String(code ?? '').toUpperCase().replace(/\s+/g, '');
+  if (!normalized) return null;
+  const match = PADRON_HOUSES.find(([houseCode]) => houseCode.toUpperCase().replace(/\s+/g, '') === normalized);
+  if (!match) return null;
+  const [codigoVivienda, zona, routeId, latitude, longitude] = match;
+  const coordinate = { latitude, longitude };
+  if (!isCoordinate(coordinate)) return null;
+  return {
+    codigoVivienda,
+    ...(zona ? { zona } : {}),
+    ...(routeId ? { routeId } : {}),
+    coordinate,
+  };
+}
+
 /* ------------------------- Cambios locales (overlay) ------------------------ */
 
 /**
@@ -248,16 +277,32 @@ function applyOverlay(base: SegregationCode[], overlay: SegregationOverlay): Seg
 
 /* ------------------------------ Supabase ---------------------------------- */
 
+const REGISTRY_PAGE_SIZE = 1000;
+const REGISTRY_MAX_ROWS = 10000;
+
 async function fetchRemoteRegistry(): Promise<SegregationCode[] | null> {
   try {
-    const { data, error } = await supabase
-      .from(TABLE)
-      .select('*')
-      .order('codigo', { ascending: true })
-      .limit(5000);
-    if (error || !data) return null;
-    return data
-      .map((row) => normalizeEntry(row as Record<string, unknown>))
+    // PostgREST corta cada respuesta en `max-rows` (1000 por defecto en
+    // Supabase), aunque se pida `.limit(5000)`. Se pagina con `range` hasta
+    // recibir una página vacía para traer el padrón completo.
+    const rows: Record<string, unknown>[] = [];
+    let from = 0;
+    while (from < REGISTRY_MAX_ROWS) {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select('*')
+        .order('codigo', { ascending: true })
+        .range(from, from + REGISTRY_PAGE_SIZE - 1);
+      if (error || !data) {
+        if (!rows.length) return null;
+        break;
+      }
+      if (!data.length) break;
+      rows.push(...(data as Record<string, unknown>[]));
+      from += data.length;
+    }
+    return rows
+      .map((row) => normalizeEntry(row))
       .filter((item): item is SegregationCode => !!item);
   } catch {
     return null;
@@ -384,6 +429,13 @@ export type SegregationEntryInput = {
   sector: string;
   /** Punto de la casa elegido en el mapa; opcional, pero necesario para verla en el mapa. */
   coordinate?: Coordinate | null;
+  codigoVivienda?: string;
+  zona?: string;
+  habitantes?: number;
+  celular?: string;
+  tipoResiduos?: string;
+  tipoEstablecimiento?: string;
+  participoAntes?: boolean;
 };
 
 function remoteRow(entry: SegregationCode): Record<string, unknown> {
@@ -455,7 +507,18 @@ export async function addSegregationEntry(
     throw new Error('El punto de la casa no es válido. Vuelve a marcarlo en el mapa.');
   }
 
-  const coordinate = input.coordinate && isCoordinate(input.coordinate) ? input.coordinate : null;
+  const codigoVivienda = (input.codigoVivienda || '').trim().toUpperCase().replace(/\s+/g, '');
+  const house = findPadronHouseByCode(codigoVivienda);
+  const coordinate = input.coordinate && isCoordinate(input.coordinate)
+    ? input.coordinate
+    : house?.coordinate ?? null;
+  const zona = (input.zona || '').trim() || house?.zona || undefined;
+  const habitantes = input.habitantes != null && Number.isFinite(input.habitantes) && input.habitantes >= 0
+    ? Math.trunc(input.habitantes)
+    : undefined;
+  const celular = (input.celular || '').trim();
+  const tipoResiduos = (input.tipoResiduos || '').trim();
+  const tipoEstablecimiento = (input.tipoEstablecimiento || '').trim();
   const entry: SegregationCode = {
     codigo: dni,
     dni,
@@ -464,9 +527,16 @@ export async function addSegregationEntry(
     direccion: sector,
     activo: true,
     origen: 'manual',
+    ...(codigoVivienda ? { codigoVivienda } : {}),
+    ...(zona ? { zona } : {}),
     ...(coordinate
       ? { latitude: coordinate.latitude, longitude: coordinate.longitude, routeId: nearestRouteForCoordinate(coordinate).id }
       : {}),
+    ...(habitantes !== undefined ? { habitantes } : {}),
+    ...(celular ? { celular } : {}),
+    ...(tipoResiduos ? { tipoResiduos } : {}),
+    ...(tipoEstablecimiento ? { tipoEstablecimiento } : {}),
+    ...(input.participoAntes != null ? { participoAntes: input.participoAntes } : {}),
   };
   const codes = sortCodes([...current, entry]);
   const synced = await pushRemote(entry);
@@ -478,6 +548,190 @@ export async function addSegregationEntry(
     removed: overlay.removed.filter((key) => key !== dni),
   });
   return { codes, mode: synced ? 'supabase' : 'local', entry };
+}
+
+export type SegregationImportResult = SegregationMutationResult & {
+  added: number;
+  skipped: number;
+  issues: { row: number; name: string; reason: string }[];
+};
+
+/** Fila completa para un upsert masivo con las mismas columnas en cada registro. */
+function completeRemoteRow(entry: SegregationCode): Record<string, unknown> {
+  const coordinate = segregationCodeCoordinate(entry);
+  return {
+    codigo: entry.codigo,
+    dni: entry.dni ?? (DNI_PATTERN.test(entry.codigo) ? entry.codigo : null),
+    dni_declarado: entry.dniDeclarado ?? null,
+    numero_padron: entry.numeroPadron ?? null,
+    titular: entry.titular,
+    sector: entry.sector,
+    direccion: entry.direccion ?? entry.sector,
+    codigo_vivienda: entry.codigoVivienda ?? null,
+    zona: entry.zona ?? null,
+    ruta_id: entry.routeId ?? null,
+    latitud: coordinate ? coordinate.latitude : null,
+    longitud: coordinate ? coordinate.longitude : null,
+    tipo_residuos: entry.tipoResiduos ?? null,
+    habitantes: entry.habitantes ?? null,
+    celular: entry.celular ?? null,
+    tipo_establecimiento: entry.tipoEstablecimiento ?? null,
+    participo_antes: entry.participoAntes ?? null,
+    activo: entry.activo,
+  };
+}
+
+function maxEcoSegregationNumber(codes: SegregationCode[]): number {
+  const max = codes.reduce((acc, item) => {
+    const match = /^ECO-SEG-(\d{4})$/.exec(item.codigo);
+    return match ? Math.max(acc, Number(match[1])) : acc;
+  }, 0);
+  return Math.max(5000, max);
+}
+
+/**
+ * Importa personas a la padrón desde Excel/CSV. Las filas con un DNI que ya
+ * existe se omiten; las filas sin DNI válido se agregan como «Sin DNI» con un
+ * código ECO-SEG libre. Si el código de vivienda coincide con una casa del
+ * padrón, se asigna su ruta, zona y coordenadas automáticamente.
+ */
+export async function importSegregationEntries(
+  people: ImportedPerson[],
+  current: SegregationCode[],
+): Promise<SegregationImportResult> {
+  const existing = new Set<string>();
+  const existingPeople = new Set<string>();
+  const personKey = (titular: string, codigoVivienda: string | undefined, direccion: string | undefined) => {
+    const clean = (value: string | undefined) => (value || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/\s+/g, ' ').trim();
+    const name = clean(titular);
+    const code = clean(codigoVivienda);
+    const address = clean(direccion);
+    return code ? `${name}|${code}` : `${name}|${address}`;
+  };
+  for (const item of current) {
+    for (const key of entryKeys(item)) existing.add(key);
+    existingPeople.add(personKey(item.titular, item.codigoVivienda, item.direccion ?? item.sector));
+  }
+  const seen = new Set<string>();
+  const seenPeople = new Set<string>();
+  const issues: { row: number; name: string; reason: string }[] = [];
+  const added: SegregationCode[] = [];
+  let skipped = 0;
+  let ecoCounter = maxEcoSegregationNumber(current);
+
+  for (const person of people) {
+    const titular = person.titular.trim().slice(0, 120);
+    if (!titular) {
+      skipped += 1;
+      issues.push({ row: person.rowNumber, name: person.titular, reason: 'Sin nombre' });
+      continue;
+    }
+    const codigoVivienda = (person.codigoVivienda || '').trim().toUpperCase().replace(/\s+/g, '');
+    const personIdentity = personKey(titular, codigoVivienda, person.direccion);
+    let dni = person.dni && DNI_PATTERN.test(person.dni) ? person.dni : '';
+    let dniDeclarado = !dni && person.dniRaw ? person.dniRaw : undefined;
+    let codigo = '';
+    if (dni) {
+      if (existing.has(dni)) {
+        skipped += 1;
+        issues.push({ row: person.rowNumber, name: titular, reason: `El DNI ${dni} ya está en el padrón` });
+        continue;
+      }
+      if (seen.has(dni)) {
+        // DNI repetido dentro del archivo (dos personas con el mismo número):
+        // la segunda se conserva como «Sin DNI» guardando el DNI declarado.
+        dniDeclarado = dni;
+        dni = '';
+      } else {
+        codigo = dni;
+      }
+    }
+    if (!dni) {
+      if (existingPeople.has(personIdentity) || seenPeople.has(personIdentity)) {
+        skipped += 1;
+        issues.push({ row: person.rowNumber, name: titular, reason: 'Ya existe una persona con ese nombre y vivienda/dirección' });
+        continue;
+      }
+      do {
+        ecoCounter += 1;
+        codigo = `${SEGREGATION_CODE_PREFIX}${String(ecoCounter).padStart(4, '0')}`;
+      } while (existing.has(codigo) || seen.has(codigo));
+    }
+    seen.add(codigo);
+    if (dni) seen.add(dni);
+    seenPeople.add(personIdentity);
+
+    const house = findPadronHouseByCode(codigoVivienda);
+    const explicitCoordinate = person.latitude != null && person.longitude != null
+      && isCoordinate({ latitude: person.latitude, longitude: person.longitude })
+      ? { latitude: person.latitude, longitude: person.longitude }
+      : null;
+    const coordinate = explicitCoordinate ?? house?.coordinate ?? null;
+    const explicitRoute = person.routeId ? normalizeRouteId(person.routeId) : '';
+    const routeId = /^ruta-[1-6]$/.test(explicitRoute)
+      ? explicitRoute
+      : house?.routeId || (coordinate ? nearestRouteForCoordinate(coordinate).id : '');
+    const zona = (person.zona || '').trim() || house?.zona || undefined;
+    const direccion = (person.direccion.trim() || 'Pillcomarca').slice(0, 120);
+
+    const entry: SegregationCode = {
+      codigo,
+      ...(dni ? { dni } : {}),
+      ...(dniDeclarado ? { dniDeclarado } : {}),
+      titular,
+      sector: direccion,
+      direccion,
+      activo: true,
+      origen: 'manual',
+      ...(codigoVivienda ? { codigoVivienda } : {}),
+      ...(zona ? { zona } : {}),
+      ...(routeId ? { routeId } : {}),
+      ...(coordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
+      ...(person.habitantes != null ? { habitantes: person.habitantes } : {}),
+      ...(person.celular ? { celular: person.celular } : {}),
+      ...(person.tipoResiduos ? { tipoResiduos: person.tipoResiduos } : {}),
+      ...(person.tipoEstablecimiento ? { tipoEstablecimiento: person.tipoEstablecimiento } : {}),
+      ...(person.participoAntes != null ? { participoAntes: person.participoAntes } : {}),
+      ...(person.numeroPadron != null ? { numeroPadron: person.numeroPadron } : {}),
+    };
+    added.push(entry);
+  }
+
+  if (!added.length) {
+    return { codes: sortCodes(current), mode: 'supabase', added: 0, skipped, issues };
+  }
+
+  let synced = true;
+  for (let index = 0; index < added.length; index += 200) {
+    const batch = added.slice(index, index + 200);
+    let batchOk = false;
+    try {
+      const { error } = await supabase
+        .from(TABLE)
+        .upsert(batch.map(completeRemoteRow), { onConflict: 'codigo' });
+      batchOk = !error;
+    } catch {
+      batchOk = false;
+    }
+    if (!batchOk) {
+      for (const entry of batch) {
+        const ok = await pushRemote(entry);
+        if (!ok) synced = false;
+      }
+    }
+  }
+
+  const overlay = await readOverlay();
+  const newKeys = new Set(added.map(keyOf));
+  await writeOverlay({
+    ...overlay,
+    added: [...overlay.added.filter((item) => !newKeys.has(keyOf(item))), ...added],
+    removed: overlay.removed.filter((key) => !newKeys.has(key)),
+  });
+
+  return { codes: sortCodes([...current, ...added]), mode: synced ? 'supabase' : 'local', added: added.length, skipped, issues };
 }
 
 /** Ubica (o corrige) la casa de un vecino ya empadronado sobre el mapa. */

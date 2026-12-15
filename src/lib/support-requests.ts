@@ -209,6 +209,49 @@ async function fetchRemote(): Promise<SupportRequest[]> {
 }
 
 /**
+ * Alerta/incidente enviado por un conductor, tal como lo expone la función
+ * pública `ecopillco_driver_incidents` (sin contacto ni usuario_id).
+ */
+export type DriverIncident = {
+  id: string;
+  nombre: string;
+  categoria: SupportCategory;
+  mensaje: string;
+  imagen_url: string;
+  latitud: number | null;
+  longitud: number | null;
+  estado: SupportStatus;
+  respuesta: string;
+  created_at: string;
+};
+
+/** Lee las alertas de conductores para mostrarlas en el mapa ciudadano. */
+export async function fetchDriverIncidents(): Promise<DriverIncident[]> {
+  const { data, error } = await supabase.rpc('ecopillco_driver_incidents');
+  if (error) throw error;
+  const rows = Array.isArray(data) ? data as Record<string, unknown>[] : [];
+  return rows.flatMap((row) => {
+    const id = String(row.id || '');
+    if (!id) return [];
+    const estado = row.estado === 'atendida' || row.estado === 'en_revision'
+      ? row.estado
+      : 'pendiente';
+    return [{
+      id,
+      nombre: String(row.nombre || 'Equipo de recolección'),
+      categoria: supportCategory(String(row.categoria || 'otro')).id,
+      mensaje: String(row.mensaje || ''),
+      imagen_url: String(row.imagen_url || ''),
+      latitud: coordinate(row.latitud, 90),
+      longitud: coordinate(row.longitud, 180),
+      estado: estado as SupportStatus,
+      respuesta: String(row.respuesta || ''),
+      created_at: String(row.created_at || new Date().toISOString()),
+    }];
+  });
+}
+
+/**
  * Combina la base remota (o las semillas demo) con los cambios guardados en
  * este dispositivo. Lo local gana, así una respuesta o un estado recién
  * aplicado no desaparece al refrescar.

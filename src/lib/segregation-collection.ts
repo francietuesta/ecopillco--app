@@ -121,14 +121,25 @@ export function collectionRowFromTyping(row: WasteTypingRow): SegregationCollect
  * administrativo puede leer las filas de todos los conductores.
  */
 export async function fetchSegregationCollectionRows(): Promise<SegregationCollectionRow[]> {
-  const { data, error } = await supabase
-    .from('registros_residuos')
-    .select('id, tipificacion_id, conductor_nombre, ruta_id, sector, tipo_material, peso_kg, estado_material, tipo_registro, codigo_segregacion, created_at')
-    .eq('tipo_registro', 'segregacion')
-    .order('created_at', { ascending: false })
-    .limit(5000);
-  if (error) throw error;
-  return (data || [])
+  // PostgREST limita cada respuesta a `max-rows` (1000 en Supabase): se pagina
+  // con `range` para no perder entregas cuando el historial supera ese tope.
+  const PAGE = 1000;
+  const MAX_ROWS = 10000;
+  const data: Record<string, unknown>[] = [];
+  let from = 0;
+  while (from < MAX_ROWS) {
+    const result = await supabase
+      .from('registros_residuos')
+      .select('id, tipificacion_id, conductor_nombre, ruta_id, sector, tipo_material, peso_kg, estado_material, tipo_registro, codigo_segregacion, created_at')
+      .eq('tipo_registro', 'segregacion')
+      .order('created_at', { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (result.error) throw result.error;
+    if (!result.data || !result.data.length) break;
+    data.push(...(result.data as Record<string, unknown>[]));
+    from += result.data.length;
+  }
+  return data
     .map((row) => {
       const source = row as Record<string, unknown>;
       const codigo = normalizeCodigo(source.codigo_segregacion);
