@@ -39,7 +39,12 @@ export default function CitizenLiveMapScreen() {
   const { profile } = useSession();
   const { fleet, assignedRouteId } = useSimulation();
   const { data: reports, refresh: refreshReports } = useRemoteData(fetchReports, []);
-  const route = DEMO_ROUTES.find((r) => r.id === params.routeId) ?? DEMO_ROUTES.find((r) => r.id === assignedRouteId) ?? DEMO_ROUTES[0];
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const activeRouteId = selectedRouteId
+    ?? DEMO_ROUTES.find((r) => r.id === params.routeId)?.id
+    ?? DEMO_ROUTES.find((r) => r.id === assignedRouteId)?.id
+    ?? DEMO_ROUTES[0].id;
+  const route = DEMO_ROUTES.find((r) => r.id === activeRouteId) ?? DEMO_ROUTES[0];
   const truck = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
   const { positions } = useLiveFleet();
   const liveCandidate = positions[route.id];
@@ -64,6 +69,7 @@ export default function CitizenLiveMapScreen() {
   const [destLocating, setDestLocating] = useState(false);
   const [destError, setDestError] = useState('');
   const [infoOpen, setInfoOpen] = useState(false);
+  const [routesOpen, setRoutesOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [cardHeight, setCardHeight] = useState(0);
   const [cardCollapsed, setCardCollapsed] = useState(false);
@@ -72,11 +78,11 @@ export default function CitizenLiveMapScreen() {
   const collapsePan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
     onPanResponderRelease: (_, gesture) => { if (gesture.dy > 26) setCardCollapsed(true); },
-  }), []);
+  }), [setCardCollapsed]);
   const expandPan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => gesture.dy < -6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
     onPanResponderRelease: (_, gesture) => { if (gesture.dy < -26) setCardCollapsed(false); },
-  }), []);
+  }), [setCardCollapsed]);
 
   const loadHome = useCallback(() => {
     if (!profile?.id) return () => {};
@@ -225,6 +231,17 @@ export default function CitizenLiveMapScreen() {
             </View>
             <Text type="small" themeColor="textSecondary" numberOfLines={1}>{route.name} · {route.sector}</Text>
 
+            <Pressable accessibilityRole="button" accessibilityLabel="Elegir otra ruta para ver en el mapa"
+              onPress={() => setRoutesOpen(true)}
+              style={({ pressed }) => [styles.routePickerRow, pressed && styles.pressed]}>
+              <View style={[styles.routePickerDot, { backgroundColor: route.color }]} />
+              <View style={styles.routePickerText}>
+                <Text style={styles.routePickerLabel}>Ruta que estás viendo</Text>
+                <Text style={styles.routePickerValue} numberOfLines={1}>{route.name} · {route.truck}</Text>
+              </View>
+              <Text style={styles.routePickerAction}>Cambiar ruta</Text>
+            </Pressable>
+
             <Pressable accessibilityRole="button" onPress={openDestination}
               accessibilityLabel={home ? 'Cambiar mi punto de recolección' : 'Definir mi punto de recolección'}
               style={({ pressed }) => [styles.destinationRow, pressed && styles.pressed]}>
@@ -310,6 +327,8 @@ export default function CitizenLiveMapScreen() {
 
             <AppButton icon="⌖" title="Centrar el mapa" variant="secondary"
               onPress={() => { setInfoOpen(false); setRecenterSignal((n) => n + 1); }} />
+            <AppButton icon="🛣️" title="Ver otras rutas" variant="secondary"
+              onPress={() => { setInfoOpen(false); setRoutesOpen(true); }} />
             <AppButton icon="📍" title="Reportar un punto crítico"
               onPress={() => { setInfoOpen(false); router.push('/alert-residuos'); }} />
             <AppButton title="Cerrar" variant="outline" onPress={() => setInfoOpen(false)} />
@@ -368,6 +387,48 @@ export default function CitizenLiveMapScreen() {
       home={home ? homeCoordinate(home) : null}
       onClose={() => { setPickerOpen(false); setDestOpen(true); }}
       onConfirm={(coordinate) => { setDestPoint(coordinate); setPickerOpen(false); setDestOpen(true); }} />
+
+    <Modal visible={routesOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setRoutesOpen(false)}>
+      <View style={styles.modalOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar rutas" style={StyleSheet.absoluteFill}
+          onPress={() => setRoutesOpen(false)} />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={styles.sheetHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+            <Text type="subtitle">Elige la ruta que quieres ver</Text>
+            <Text type="small" themeColor="textSecondary">
+              Toca una ruta para ver su recorrido, su camión y su horario en el mapa.
+            </Text>
+            {DEMO_ROUTES.map((item) => {
+              const active = item.id === route.id;
+              const itemVehicle = fleet.find((v) => v.routeId === item.id);
+              const itemLive = positions[item.id];
+              const status = itemLive && isLivePositionFresh(itemLive) ? itemLive.status : itemVehicle?.status;
+              return <Pressable key={item.id} accessibilityRole="button"
+                accessibilityLabel={`Ver ${item.name}, ${item.sector}`}
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  setSelectedRouteId(item.id);
+                  setRoutesOpen(false);
+                  setCardCollapsed(false);
+                }}
+                style={({ pressed }) => [styles.routeOption, active && styles.routeOptionActive, pressed && styles.pressed]}>
+                <View style={[styles.routeDot, { backgroundColor: item.color }]} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text type="smallBold">{item.name} · {item.truck}</Text>
+                  <Text type="small" themeColor="textSecondary" numberOfLines={2}>{item.sector}</Text>
+                  <Text style={styles.routeOptionMeta}>
+                    {item.days} · {item.schedule}{status ? ` · ${routeStatus(status)}` : ''}
+                  </Text>
+                </View>
+                <Text style={[styles.routeCheck, !active && styles.routeCheckIdle]}>{active ? '✓' : '›'}</Text>
+              </Pressable>;
+            })}
+            <AppButton title="Cerrar" variant="outline" onPress={() => setRoutesOpen(false)} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   </View>;
 }
 
@@ -410,6 +471,13 @@ const styles = StyleSheet.create({
   connectionDot: { width: 7, height: 7, borderRadius: 4 },
   connectionText: { color: UI.muted, fontSize: 12, lineHeight: 17, fontWeight: '700' },
 
+  routePickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.tint, borderRadius: 14, borderWidth: 1, borderColor: UI.tintStrong, paddingHorizontal: 11, paddingVertical: 9 },
+  routePickerDot: { width: 12, height: 12, borderRadius: 6 },
+  routePickerText: { flex: 1, minWidth: 0, gap: 1 },
+  routePickerLabel: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  routePickerValue: { color: UI.ink, fontSize: 12.5, lineHeight: 17, fontWeight: '800' },
+  routePickerAction: { color: UI.primaryDark, fontSize: 11.5, lineHeight: 16, fontWeight: '800' },
+
   destinationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 10, paddingVertical: 9 },
   destinationIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   destinationEmoji: { fontSize: 16, lineHeight: 22 },
@@ -432,6 +500,12 @@ const styles = StyleSheet.create({
   sheetScroll: { flexShrink: 1 },
   sheetContent: { paddingHorizontal: 18, paddingBottom: 8, gap: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  routeOption: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
+  routeOptionActive: { borderColor: UI.primary, backgroundColor: UI.tint, borderWidth: 2 },
+  routeDot: { width: 14, height: 14, borderRadius: 7 },
+  routeOptionMeta: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
+  routeCheck: { color: UI.primaryDark, fontSize: 18, lineHeight: 22, fontWeight: '800' },
+  routeCheckIdle: { color: UI.muted },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   legendItem: { backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   legendText: { fontSize: 10.5, lineHeight: 15, color: UI.muted, fontWeight: '700' },
