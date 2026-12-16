@@ -19,7 +19,7 @@ import { supabase } from '@/lib/supabase';
  * ------------------------------------------------------------------------- */
 
 export type ServiceType = 'general' | 'segregacion';
-export type ShiftId = 'manana' | 'tarde' | 'noche';
+export type ShiftId = 'manana' | 'tarde';
 export type DayId = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom';
 
 export type RouteAssignment = {
@@ -70,7 +70,6 @@ export const SERVICE_TYPES: { id: ServiceType; label: string; short: string; ico
 export const SHIFTS: { id: ShiftId; label: string; icon: string; range: string }[] = [
   { id: 'manana', label: 'Mañana', icon: '🌅', range: '06:00–12:00' },
   { id: 'tarde', label: 'Tarde', icon: '🌤️', range: '12:00–18:00' },
-  { id: 'noche', label: 'Noche', icon: '🌙', range: '18:00–22:00' },
 ];
 
 /** Zonas referenciales del distrito de Pillcomarca usadas por los filtros. */
@@ -83,7 +82,7 @@ export const ZONES = [
   'San Luis',
 ];
 
-const SHIFT_ORDER: Record<ShiftId, number> = { manana: 0, tarde: 1, noche: 2 };
+const SHIFT_ORDER: Record<ShiftId, number> = { manana: 0, tarde: 1 };
 const STORAGE_KEY = 'ecopillco.route-assignments';
 const REMOTE_TABLE = 'asignaciones_rutas';
 
@@ -346,7 +345,9 @@ function normalizeService(value: unknown): ServiceType {
 }
 
 function normalizeShift(value: unknown): ShiftId {
-  return value === 'tarde' || value === 'noche' ? value : 'manana';
+  // El turno de noche se retiró de la programación; los registros históricos
+  // se muestran como turno de tarde.
+  return value === 'tarde' || value === 'noche' ? 'tarde' : 'manana';
 }
 
 function normalizeHelpers(value: unknown): string[] {

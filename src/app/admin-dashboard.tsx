@@ -216,6 +216,10 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
   const firstRoute = DEMO_ROUTES.find((route) => route.id === fleet[0]?.routeId) ?? DEMO_ROUTES[0];
 
   return <>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+      <AppButton compact variant="secondary" icon="⛶" title="Ver mapa en pantalla completa"
+        onPress={() => router.push('/admin-live-map')} />
+    </View>
     <FleetMap reports={reports} />
     <GeofenceAlerts />
     <View style={styles.grid}>

@@ -56,6 +56,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       </Stack.Protected>
       <Stack.Protected guard={profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
         <Stack.Screen name="admin-dashboard" />
+        <Stack.Screen name="admin-live-map" />
       </Stack.Protected>
       <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
         <Stack.Screen name="field-registro" />
@@ -96,8 +97,9 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Protected guard={profile?.role === 'conductor' || profile?.role === 'administrativo'}>
       <Stack.Screen name="field-registro" /><Stack.Screen name="waste-typing" />
     </Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'administrativo'}>
+    <Stack.Protected guard={profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
       <Stack.Screen name="admin-dashboard" />
+      <Stack.Screen name="admin-live-map" />
     </Stack.Protected>
   </Stack>;
 
