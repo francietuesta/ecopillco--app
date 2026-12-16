@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Field, Notice } from '@/components/ui/app-ui';
 import { SelectField } from '@/components/ui/select-field';
@@ -66,11 +67,14 @@ const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadan
 export default function LoginScreen() {
   const { profile, signIn, signInAsAdmin, verifyCode, cancelCode, pendingEmail } = useSession();
   const router = useRouter();
+  const params = useLocalSearchParams<{ recuperar?: string }>();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
   const [mode, setMode] = useState<AuthMode>('login');
   const [step, setStep] = useState<'credentials' | 'code'>('credentials');
+  const [recovering, setRecovering] = useState(params.recuperar === '1');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -122,6 +126,58 @@ export default function LoginScreen() {
     setLoading(true);
     try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
     finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
+  };
+  const openRecovery = () => {
+    if (loading) return;
+    setRecovering(true);
+    setMode('login');
+    setRecoveryEmail(email.trim());
+    setError('');
+    setSuccess('');
+    setPassword('');
+    setVisible(false);
+  };
+  const backToLogin = () => {
+    if (loading) return;
+    setRecovering(false);
+    setRecoveryEmail('');
+    setError('');
+    setSuccess('');
+    setPassword('');
+  };
+  const sendRecovery = async () => {
+    if (loading) return;
+    setError('');
+    setSuccess('');
+    const cleanEmail = recoveryEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Escribe un correo electrónico válido.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined'
+        ? `${window.location.origin}/reset-password`
+        : Linking.createURL('/reset-password');
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+      if (resetError) throw resetError;
+      setSuccess(`Si existe una cuenta con ${cleanEmail}, te enviamos un enlace para crear una nueva contraseña. Revisa tu correo y la carpeta de spam.`);
+    } catch (caught) {
+      const resetError = caught as { code?: string; status?: number; message?: string } | null;
+      let message = 'No pudimos enviar el correo de recuperación. Inténtalo de nuevo en unos minutos.';
+      if (resetError?.status === 429 || resetError?.code === 'over_email_send_rate_limit' || resetError?.code === 'over_request_rate_limit') {
+        message = 'Se enviaron demasiados correos en poco tiempo. Espera unos minutos antes de volver a intentarlo.';
+      } else if (resetError?.code === 'email_provider_disabled') {
+        message = 'El envío de correos está deshabilitado en Supabase. Contacta a la administración.';
+      } else if (resetError?.code === 'email_address_not_authorized') {
+        message = 'El servidor de correo no tiene autorizada esta dirección. La administración debe revisar el SMTP de Supabase.';
+      } else if (/failed to fetch|network request failed|fetch failed/i.test(resetError?.message || '')) {
+        message = 'No pudimos comunicarnos con el servidor de cuentas. Revisa tu conexión e inténtalo de nuevo.';
+      }
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
   };
   const submit = async (selectedRole: 'ciudadano' | 'conductor' = 'ciudadano') => {
     if (loading) return;
@@ -266,7 +322,7 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.sheet}>
-            {!isDesktop && <View accessibilityRole="tablist" style={styles.tabs}>
+            {!isDesktop && !recovering && <View accessibilityRole="tablist" style={styles.tabs}>
               {([{ id: 'login', title: 'Iniciar Sesión' }, { id: 'register', title: 'Crear Cuenta' }] as const).map((tab) =>
                 <Pressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.id, disabled: loading }}
                   aria-selected={mode === tab.id} disabled={loading} onPress={() => changeMode(tab.id)}
@@ -277,7 +333,27 @@ export default function LoginScreen() {
 
             {success ? <Notice success>{success}</Notice> : null}
 
-            {step === 'code' ? <>
+            {recovering ? <>
+              <View style={{ gap: 5 }}>
+                <Text type="title">Recuperar contraseña</Text>
+                <Text type="small" themeColor="textSecondary">
+                  Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña. Sirve para ciudadanos, conductores y personal administrativo.
+                </Text>
+              </View>
+              <Field label="Correo electrónico" icon="✉️" placeholder="tu@correo.com" value={recoveryEmail}
+                onChangeText={setRecoveryEmail} autoCapitalize="none" autoCorrect={false}
+                autoComplete="email" keyboardType="email-address" editable={!loading}
+                returnKeyType="send" onSubmitEditing={() => void sendRecovery()} />
+              {error ? <Notice error>{error}</Notice> : null}
+              <AppButton title={loading ? 'Enviando…' : 'Enviar enlace de recuperación'} icon="📧" loading={loading}
+                disabled={loading || !recoveryEmail.trim()} onPress={() => void sendRecovery()} />
+              <AppButton title="Volver a iniciar sesión" variant="outline" disabled={loading} onPress={backToLogin} />
+              <Text type="small" themeColor="textSecondary" style={styles.help}>
+                Revisa también la carpeta de spam. Por seguridad, el enlace vence después de un tiempo; si expira, solicita otro.
+              </Text>
+            </> : null}
+
+            {!recovering && step === 'code' ? <>
               <View style={{ gap: 5 }}>
                 <Text type="title">Verificación en dos pasos</Text>
                 <Text type="small" themeColor="textSecondary">
@@ -304,7 +380,7 @@ export default function LoginScreen() {
               </Text>
             </> : null}
 
-            {step === 'code' ? null : <>
+            {!recovering && step !== 'code' ? <>
 
             <View style={{ gap: 5 }}>
               <Text type="title">{isDesktop ? 'Acceso administrador' : registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
@@ -368,6 +444,12 @@ export default function LoginScreen() {
                 hitSlop={8} onPress={() => setVisible(!visible)} style={styles.eye}>
                 <Text style={styles.eyeText}>{visible ? '🙈' : '👁️'}</Text></Pressable>} />
 
+            {!registering ? <Pressable accessibilityRole="button" accessibilityLabel="He olvidado mi contraseña"
+              disabled={loading} onPress={openRecovery}
+              style={({ pressed }) => [styles.forgot, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.forgotText}>He olvidado mi contraseña</Text>
+            </Pressable> : null}
+
             {registering ? <Notice>
               Crea tu cuenta como ciudadano. Las cuentas de conductor las crea la administración desde el panel administrativo.
               Tus datos personales se guardan para tu registro en el servicio y solo los ve el personal autorizado.
@@ -398,7 +480,7 @@ export default function LoginScreen() {
                 : registering ? 'La cuenta se creará como ciudadano y solo en ese momento se envía la confirmación a tu correo. Después podrás ingresar directo con tu contraseña.' :
                   'El ciudadano entra directo con su correo y contraseña. El conductor confirma con un código de 6 dígitos enviado a su correo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>
-            </>}
+            </> : null}
           </View>
 
           <View style={styles.footer}>
@@ -446,6 +528,8 @@ const styles = StyleSheet.create({
   codeIcon: { fontSize: 22, lineHeight: 28 },
 
   roleButtons: { gap: 10 },
+  forgot: { alignSelf: 'flex-end', paddingVertical: 2 },
+  forgotText: { color: UI.primaryDark, fontSize: 12.5, fontWeight: '700', textDecorationLine: 'underline' },
   eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   eyeText: { fontSize: 17, lineHeight: 22 },
   help: { color: UI.muted, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },

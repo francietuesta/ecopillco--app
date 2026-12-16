@@ -36,6 +36,7 @@ type DraftState = {
   zona: string;
   habitantes: string;
   celular: string;
+  correo: string;
   tipoResiduos: string;
   tipoEstablecimiento: string;
   participoAntes: boolean | null;
@@ -43,7 +44,7 @@ type DraftState = {
 
 const emptyDraft = (): DraftState => ({
   dni: '', titular: '', sector: '', coordinate: null,
-  codigoVivienda: '', zona: '', habitantes: '', celular: '',
+  codigoVivienda: '', zona: '', habitantes: '', celular: '', correo: '',
   tipoResiduos: '', tipoEstablecimiento: '', participoAntes: null,
 });
 
@@ -147,7 +148,7 @@ export function SegregationRegistry() {
     if (filter === 'En el mapa' && !item.latitude) return false;
     if (!query) return true;
     return [item.dni, item.codigo, item.titular, item.sector, item.direccion, item.codigoVivienda, item.zona,
-      item.dniDeclarado, item.celular, item.tipoResiduos, item.tipoEstablecimiento,
+      item.dniDeclarado, item.celular, item.correo, item.tipoResiduos, item.tipoEstablecimiento,
       item.habitantes != null ? String(item.habitantes) : '',
       item.numeroPadron != null ? String(item.numeroPadron) : '',
     ].some((value) => (value || '').toLowerCase().includes(query));
@@ -176,6 +177,7 @@ export function SegregationRegistry() {
         zona: draft.zona,
         habitantes: draft.habitantes.trim() ? Number(draft.habitantes) : undefined,
         celular: draft.celular,
+        correo: draft.correo,
         tipoResiduos: draft.tipoResiduos,
         tipoEstablecimiento: draft.tipoEstablecimiento,
         participoAntes: draft.participoAntes ?? undefined,
@@ -244,7 +246,7 @@ export function SegregationRegistry() {
     }
     const headers = [
       'DNI', 'Nombre y Apellidos', 'Dirección', 'Código de vivienda', 'Zona', 'Ruta',
-      'N° de habitantes', 'N° de Celular', 'Tipo de residuos',
+      'N° de habitantes', 'N° de Celular', 'Correo electrónico', 'Tipo de residuos',
       '¿Participó anteriormente?', 'Tipo de Establecimiento', 'Latitud', 'Longitud',
     ];
     const worksheet = XLSX.utils.aoa_to_sheet([headers]);
@@ -409,6 +411,12 @@ export function SegregationRegistry() {
             onChangeText={(value) => setDraft((current) => ({ ...current, celular: value }))} />
         </View>
         <View style={styles.fieldWide}>
+          <Field label="Correo (opcional)" icon="✉️" value={draft.correo} maxLength={160}
+            keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+            placeholder="Ej. vecino@correo.com"
+            onChangeText={(value) => setDraft((current) => ({ ...current, correo: value }))} />
+        </View>
+        <View style={styles.fieldWide}>
           <Field label="Tipo de establecimiento (opcional)" icon="🏪" value={draft.tipoEstablecimiento} maxLength={60}
             placeholder="Ej. Vivienda, Bodega, Ferretería"
             onChangeText={(value) => setDraft((current) => ({ ...current, tipoEstablecimiento: value }))} />
@@ -465,7 +473,7 @@ export function SegregationRegistry() {
     <Card style={styles.importCard}>
       <Text type="small" themeColor="textSecondary">
         Sube un Excel (.xlsx/.xls) o CSV con columnas DNI y Nombre (obligatorias) y, si las tienes, Dirección,
-        Código de vivienda, Zona, Ruta, N° de habitantes, N° de Celular, Tipo de residuos,
+        Código de vivienda, Zona, Ruta, N° de habitantes, N° de Celular, Correo electrónico, Tipo de residuos,
         ¿Participó anteriormente?, Tipo de Establecimiento, Latitud y Longitud. Los DNI que ya existen se omiten;
         las filas sin DNI válido se agregan como «Sin DNI».
       </Text>
@@ -521,6 +529,7 @@ export function SegregationRegistry() {
           entry.numeroPadron != null ? `N° ${entry.numeroPadron}` : '',
           entry.habitantes != null ? `👥 ${entry.habitantes} hab.` : '',
           entry.celular ? `📞 ${entry.celular}` : '',
+          entry.correo ? `✉️ ${entry.correo}` : '',
           entry.tipoResiduos ? `♻️ ${entry.tipoResiduos}` : '',
           entry.tipoEstablecimiento ? `🏪 ${entry.tipoEstablecimiento}` : '',
           entry.participoAntes != null ? `Participó antes: ${entry.participoAntes ? 'Sí' : 'No'}` : '',

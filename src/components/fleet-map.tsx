@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { CollectionMap } from '@/components/collection-map';
 import { Badge } from '@/components/ui/app-ui';
@@ -46,7 +47,12 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
   const { positions, alerts, connected } = useLiveFleet();
   const { data: recyclingPoints } = useRemoteData(loadRecyclingPoints, DEMO_RECYCLING_POINTS);
   const { data: segregationHouses } = useRemoteData(loadSegregationHouses, LOCAL_SEGREGATION_HOUSES);
-  const { data: driverIncidents } = useRemoteData(fetchDriverIncidents, [] as DriverIncident[]);
+  const { data: driverIncidents, refresh: refreshDriverIncidents } = useRemoteData(fetchDriverIncidents, [] as DriverIncident[]);
+  // Los reportes del conductor se refrescan solos mientras el mapa está abierto.
+  useEffect(() => {
+    const timer = setInterval(() => refreshDriverIncidents(), 20000);
+    return () => clearInterval(timer);
+  }, [refreshDriverIncidents]);
   const routes = DEMO_ROUTES.filter((r) =>
     (!routeId || r.id === routeId) && (service === 'all' || r.service === service));
   const routeIds = new Set(routes.map((route) => route.id));

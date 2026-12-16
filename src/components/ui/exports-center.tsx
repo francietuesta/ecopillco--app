@@ -449,10 +449,10 @@ export function ExportsCenter() {
       id: 'segregacion', title: 'Padrón de segregación', short: 'Segregación',
       description: 'Vecinos empadronados que separan residuos en origen, identificados por DNI y su vivienda.',
       icon: '🏠', category: 'Administración', source: sources.codes ?? 'empty',
-      headers: ['DNI', 'Titular', 'Dirección', 'Código de vivienda', 'Zona', 'Ruta', 'En el mapa', 'Activo'],
-      widths: [14, 32, 38, 18, 8, 10, 12, 10],
+      headers: ['DNI', 'Titular', 'Dirección', 'Correo', 'Código de vivienda', 'Zona', 'Ruta', 'En el mapa', 'Activo'],
+      widths: [14, 32, 38, 28, 18, 8, 10, 12, 10],
       rows: codes.map((row) => [
-        text(row.dni), row.titular, row.direccion || row.sector, text(row.codigoVivienda),
+        text(row.dni), row.titular, row.direccion || row.sector, text(row.correo), text(row.codigoVivienda),
         text(row.zona), text(REAL_ROUTES.find((route) => route.id === row.routeId)?.code),
         bool(row.latitude != null), bool(row.activo),
       ]),

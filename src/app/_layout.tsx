@@ -49,6 +49,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="eliminar-cuenta" />
+      <Stack.Screen name="reset-password" />
       <Stack.Protected guard={profile?.role !== 'administrativo' && profile?.role !== 'supervisor'}><Stack.Screen name="login" /></Stack.Protected>
       <Stack.Protected guard={!!profile}>
         <Stack.Screen name="notifications" />
@@ -72,6 +73,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Screen name="index" />
     <Stack.Screen name="privacy" />
     <Stack.Screen name="eliminar-cuenta" />
+    <Stack.Screen name="reset-password" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
     <Stack.Protected guard={profile?.role === 'ciudadano'}>
       <Stack.Screen name="news" /><Stack.Screen name="works" />

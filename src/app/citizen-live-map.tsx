@@ -38,7 +38,7 @@ export default function CitizenLiveMapScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const { fleet, assignedRouteId } = useSimulation();
-  const { data: reports } = useRemoteData(fetchReports, []);
+  const { data: reports, refresh: refreshReports } = useRemoteData(fetchReports, []);
   const route = DEMO_ROUTES.find((r) => r.id === params.routeId) ?? DEMO_ROUTES.find((r) => r.id === assignedRouteId) ?? DEMO_ROUTES[0];
   const truck = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
   const { positions } = useLiveFleet();
@@ -90,6 +90,12 @@ export default function CitizenLiveMapScreen() {
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
+
+  // Refresca los reportes ciudadanos mientras el mapa en vivo está abierto.
+  useEffect(() => {
+    const timer = setInterval(() => refreshReports(), 20000);
+    return () => clearInterval(timer);
+  }, [refreshReports]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 

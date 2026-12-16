@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
  *
  * Acepta hojas con encabezados reconocibles (DNI y Nombre obligatorios) y
  * columnas opcionales de dirección, vivienda, zona, ruta, habitantes, celular,
- * residuos, participación anterior, establecimiento y coordenadas. También
+ * correo, residuos, participación anterior, establecimiento y coordenadas. También
  * entiende el formato del "Padrón General" con filas de sección "RUTA n".
  */
 
@@ -24,6 +24,7 @@ export type ImportedPerson = {
   longitude?: number;
   habitantes?: number;
   celular: string;
+  correo: string;
   tipoResiduos: string;
   tipoEstablecimiento: string;
   participoAntes?: boolean;
@@ -47,6 +48,7 @@ type ColumnMap = {
   ruta?: number;
   habitantes?: number;
   celular?: number;
+  correo?: number;
   tipoResiduos?: number;
   participoAntes?: number;
   tipoEstablecimiento?: number;
@@ -101,6 +103,7 @@ function mapHeader(row: unknown[]): ColumnMap {
     if (columns.zona == null && /zona/.test(header)) { columns.zona = index; return; }
     if (columns.ruta == null && /^ruta\b/.test(header)) { columns.ruta = index; return; }
     if (columns.habitantes == null && /habitante/.test(header)) { columns.habitantes = index; return; }
+    if (columns.correo == null && /(correo|e-?mail)/.test(header)) { columns.correo = index; return; }
     if (columns.celular == null && /(celular|telefono|contacto)/.test(header)) { columns.celular = index; return; }
     if (columns.tipoResiduos == null && /residuo/.test(header)) { columns.tipoResiduos = index; return; }
     if (columns.participoAntes == null && /particip/.test(header)) { columns.participoAntes = index; return; }
@@ -252,6 +255,7 @@ export function parseSegregationWorkbook(data: ArrayBuffer, fileName: string): P
       ...(hasCoordinate ? { latitude, longitude } : {}),
       ...(columns.habitantes != null ? { habitantes: toInteger(row[columns.habitantes]) } : {}),
       celular: columns.celular != null ? cleanText(row[columns.celular]) : '',
+      correo: columns.correo != null ? cleanText(row[columns.correo]).slice(0, 160) : '',
       tipoResiduos: columns.tipoResiduos != null ? normalizeWaste(row[columns.tipoResiduos]) : '',
       tipoEstablecimiento: columns.tipoEstablecimiento != null ? cleanText(row[columns.tipoEstablecimiento]).slice(0, 80) : '',
       ...(columns.participoAntes != null ? { participoAntes: toBoolean(row[columns.participoAntes]) } : {}),

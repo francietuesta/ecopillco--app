@@ -46,6 +46,7 @@ export type SegregationCode = {
   /** Datos completos del padrón general 2026. */
   habitantes?: number;
   celular?: string;
+  correo?: string;
   tipoResiduos?: string;
   tipoEstablecimiento?: string;
   participoAntes?: boolean;
@@ -126,6 +127,7 @@ function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
   const habitantes = optionalNumber(row.habitantes);
   const numeroPadron = optionalNumber(row.numero_padron ?? row.numeroPadron);
   const celular = String(row.celular ?? '').trim();
+  const correo = String(row.correo ?? row.email ?? '').trim();
   const tipoResiduos = String(row.tipo_residuos ?? row.tipoResiduos ?? '').trim();
   const tipoEstablecimiento = String(row.tipo_establecimiento ?? row.tipoEstablecimiento ?? '').trim();
   const dniDeclarado = String(row.dni_declarado ?? row.dniDeclarado ?? '').trim();
@@ -143,6 +145,7 @@ function normalizeEntry(row: Record<string, unknown>): SegregationCode | null {
     ...(rawRouteId ? { routeId: normalizeRouteId(rawRouteId) } : {}),
     ...(habitantes !== undefined ? { habitantes } : {}),
     ...(celular ? { celular } : {}),
+    ...(correo ? { correo } : {}),
     ...(tipoResiduos ? { tipoResiduos } : {}),
     ...(tipoEstablecimiento ? { tipoEstablecimiento } : {}),
     ...(participoAntes !== undefined ? { participoAntes } : {}),
@@ -433,6 +436,7 @@ export type SegregationEntryInput = {
   zona?: string;
   habitantes?: number;
   celular?: string;
+  correo?: string;
   tipoResiduos?: string;
   tipoEstablecimiento?: string;
   participoAntes?: boolean;
@@ -453,6 +457,7 @@ function remoteRow(entry: SegregationCode): Record<string, unknown> {
   if (entry.routeId) row.ruta_id = entry.routeId;
   if (entry.habitantes != null) row.habitantes = entry.habitantes;
   if (entry.celular) row.celular = entry.celular;
+  if (entry.correo) row.correo = entry.correo;
   if (entry.tipoResiduos) row.tipo_residuos = entry.tipoResiduos;
   if (entry.tipoEstablecimiento) row.tipo_establecimiento = entry.tipoEstablecimiento;
   if (entry.participoAntes != null) row.participo_antes = entry.participoAntes;
@@ -517,6 +522,7 @@ export async function addSegregationEntry(
     ? Math.trunc(input.habitantes)
     : undefined;
   const celular = (input.celular || '').trim();
+  const correo = (input.correo || '').trim();
   const tipoResiduos = (input.tipoResiduos || '').trim();
   const tipoEstablecimiento = (input.tipoEstablecimiento || '').trim();
   const entry: SegregationCode = {
@@ -534,6 +540,7 @@ export async function addSegregationEntry(
       : {}),
     ...(habitantes !== undefined ? { habitantes } : {}),
     ...(celular ? { celular } : {}),
+    ...(correo ? { correo } : {}),
     ...(tipoResiduos ? { tipoResiduos } : {}),
     ...(tipoEstablecimiento ? { tipoEstablecimiento } : {}),
     ...(input.participoAntes != null ? { participoAntes: input.participoAntes } : {}),
@@ -575,6 +582,7 @@ function completeRemoteRow(entry: SegregationCode): Record<string, unknown> {
     tipo_residuos: entry.tipoResiduos ?? null,
     habitantes: entry.habitantes ?? null,
     celular: entry.celular ?? null,
+    correo: entry.correo ?? null,
     tipo_establecimiento: entry.tipoEstablecimiento ?? null,
     participo_antes: entry.participoAntes ?? null,
     activo: entry.activo,
@@ -691,6 +699,7 @@ export async function importSegregationEntries(
       ...(coordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
       ...(person.habitantes != null ? { habitantes: person.habitantes } : {}),
       ...(person.celular ? { celular: person.celular } : {}),
+      ...(person.correo ? { correo: person.correo } : {}),
       ...(person.tipoResiduos ? { tipoResiduos: person.tipoResiduos } : {}),
       ...(person.tipoEstablecimiento ? { tipoEstablecimiento: person.tipoEstablecimiento } : {}),
       ...(person.participoAntes != null ? { participoAntes: person.participoAntes } : {}),
