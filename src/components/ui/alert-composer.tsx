@@ -6,15 +6,9 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Card, Chips, Field, Notice } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
-import { createReport, uploadReportPhoto } from '@/lib/reports';
+import { createReport, REPORT_WASTE_TYPES, uploadReportPhoto } from '@/lib/reports';
+import { describeLastUploadFailure } from '@/lib/storage-upload';
 import { useSession } from '@/lib/session';
-
-const WASTE_TYPES = [
-  { id: 'bolsa-domiciliario', label: 'Bolsa domiciliaria' },
-  { id: 'montículo-grande', label: 'Montículo grande' },
-  { id: 'escombros-desmonte', label: 'Escombros / desmonte' },
-  { id: 'residuos-mixteados', label: 'Residuos mezclados' },
-];
 
 /**
  * Flujo único de "Alerta Residuos": el vecino describe el punto, captura su
@@ -23,7 +17,6 @@ const WASTE_TYPES = [
 export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
   const { profile } = useSession();
   const [description, setDescription] = useState('');
-  const [volume, setVolume] = useState('');
   const [wasteType, setWasteType] = useState('');
   const [coordinate, setCoordinate] = useState<Coordinate | null>(null);
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -105,7 +98,6 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
       return;
     }
     if (!wasteType) { setError('Selecciona el tipo de desecho acumulado.'); return; }
-    if (!volume.trim()) { setError('Ingresa el volumen estimado del punto crítico.'); return; }
 
     setSubmitting(true);
     try {
@@ -113,7 +105,10 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
       if (imageUri) {
         photoUrl = await uploadReportPhoto(imageUri, profile.id);
         if (!photoUrl) {
-          setError('No pudimos subir la foto. Usa una imagen JPG o PNG de menos de 5 MB. Si estás en el celular, actualiza a la versión 1.0.9 e inténtalo otra vez.');
+          const reason = describeLastUploadFailure();
+          setError(reason
+            ? `No pudimos subir la foto (${reason}). Revisa tu conexión y vuelve a intentarlo.`
+            : 'No pudimos subir la foto. Usa una imagen JPG o PNG de menos de 5 MB e inténtalo otra vez.');
           return;
         }
       }
@@ -121,7 +116,6 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         description,
         coordinate,
         profile.id,
-        volume.trim(),
         wasteType,
         photoUrl,
         profile.role === 'conductor' || profile.role === 'cuadrilla' ? 'conductor' : 'ciudadano',
@@ -130,7 +124,6 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         ? 'Alerta enviada con foto. El equipo de limpieza ya puede verla.'
         : 'Alerta enviada. El equipo de limpieza ya puede verla.');
       setDescription('');
-      setVolume('');
       setWasteType('');
       setImageUri(null);
       onCreated?.();
@@ -171,14 +164,11 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
         loading={locating} disabled={submitting} onPress={() => void locate()} />
     </View>
 
-    <Chips values={WASTE_TYPES.map((item) => item.label)} value={WASTE_TYPES.find((item) => item.id === wasteType)?.label ?? ''}
+    <Chips values={REPORT_WASTE_TYPES.map((item) => item.label)} value={REPORT_WASTE_TYPES.find((item) => item.id === wasteType)?.label ?? ''}
       onChange={(label) => {
-        const next = WASTE_TYPES.find((item) => item.label === label);
+        const next = REPORT_WASTE_TYPES.find((item) => item.label === label);
         setWasteType(next?.id ?? '');
       }} />
-
-    <Field label="Volumen estimado" placeholder="Ej. 3 bolsas, montículo mediano"
-      value={volume} onChangeText={setVolume} editable={!submitting} maxLength={120} />
 
     <Field label="Descripción" multiline placeholder="¿Qué ocurre y dónde está el punto? Incluye una referencia."
       value={description} onChangeText={setDescription} editable={!submitting} maxLength={600} />

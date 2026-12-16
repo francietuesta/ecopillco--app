@@ -8,12 +8,13 @@ import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { UI } from '@/constants/theme';
 import { DEMO_FIELD_RECORDS, DEMO_REPORTS } from '@/lib/demo-admin';
 import {
-  fetchFieldRecords, formatKg, incidenceLabel, resolveFieldRecord, wasteLabel, type FieldRecord,
+  deleteFieldRecord, fetchFieldRecords, formatKg, incidenceLabel, resolveFieldRecord, wasteLabel,
+  type FieldRecord,
 } from '@/lib/field-records';
-import { deleteReport, fetchReports, type Report } from '@/lib/reports';
+import { deleteReport, fetchReports, reportWasteLabel, type Report } from '@/lib/reports';
 import {
-  DEMO_SUPPORT_REQUESTS, loadSupportRequests, supportCategory, updateSupportRequest,
-  type SupportRequest, type SupportStatus,
+  DEMO_SUPPORT_REQUESTS, deleteSupportRequest, loadSupportRequests, supportCategory,
+  updateSupportRequest, type SupportRequest, type SupportStatus,
 } from '@/lib/support-requests';
 import { supabase } from '@/lib/supabase';
 
@@ -124,7 +125,7 @@ function buildItems(reports: Report[], records: FieldRecord[], requests: Support
         Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
           ? `Coordenadas: ${Number(report.lat).toFixed(5)}, ${Number(report.lng).toFixed(5)}`
           : '',
-        report.tipo_desecho ? `Tipo de desecho: ${report.tipo_desecho}` : '',
+        report.tipo_desecho ? `Tipo de desecho: ${reportWasteLabel(report.tipo_desecho)}` : '',
         report.volumen ? `Volumen: ${report.volumen}` : '',
       ].filter(Boolean).join(' · '),
       author: fromDriver ? 'Conductor' : 'Vecino de Pillcomarca',
@@ -214,7 +215,7 @@ function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch, onDelete }
   onAlert: (report: Report, estado: 'validado' | 'atendido') => Promise<void>;
   onRecord: (record: FieldRecord, atendido: boolean) => Promise<void>;
   onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
-  onDelete: (report: Report) => Promise<void>;
+  onDelete: (item: Item) => Promise<void>;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const kind = KIND[item.kind];
@@ -253,23 +254,6 @@ function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch, onDelete }
       </View>
       : null}
 
-    {item.kind === 'alerta' && item.report
-      ? <View style={styles.actions}>
-        {confirmDelete
-          ? <>
-            <Text type="small" themeColor="textSecondary" style={styles.confirmText}>
-              ¿Eliminar esta alerta ciudadana? No se puede deshacer.
-            </Text>
-            <AppButton compact variant="danger" title="Sí, eliminar" loading={busy}
-              onPress={() => void onDelete(item.report!)} />
-            <AppButton compact variant="secondary" title="Cancelar" disabled={busy}
-              onPress={() => setConfirmDelete(false)} />
-          </>
-          : <AppButton compact variant="danger" icon="🗑" title="Eliminar" disabled={busy}
-            onPress={() => setConfirmDelete(true)} />}
-      </View>
-      : null}
-
     {item.kind === 'incidencia' && item.record
       ? <View style={styles.actions}>
         <AppButton compact variant={item.record.atendido ? 'outline' : 'primary'} disabled={busy}
@@ -281,6 +265,23 @@ function ItemCard({ item, busy, onDetail, onAlert, onRecord, onPatch, onDelete }
     {item.kind === 'solicitud' && item.request
       ? <RequestActions request={item.request} busy={busy} onPatch={onPatch} />
       : null}
+
+    {item.report || item.record || item.request
+      ? <View style={styles.actions}>
+        {confirmDelete
+          ? <>
+            <Text type="small" themeColor="textSecondary" style={styles.confirmText}>
+              ¿Eliminar este reporte? No se puede deshacer.
+            </Text>
+            <AppButton compact variant="danger" title="Sí, eliminar" loading={busy}
+              onPress={() => void onDelete(item)} />
+            <AppButton compact variant="secondary" title="Cancelar" disabled={busy}
+              onPress={() => setConfirmDelete(false)} />
+          </>
+          : <AppButton compact variant="danger" icon="🗑" title="Eliminar" disabled={busy}
+            onPress={() => setConfirmDelete(true)} />}
+      </View>
+      : null}
   </Card>;
 }
 
@@ -291,14 +292,16 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   </View>;
 }
 
-function DetailModal({ item, busy, onClose, onAlert, onRecord, onPatch }: {
+function DetailModal({ item, busy, onClose, onAlert, onRecord, onPatch, onDelete }: {
   item: Item | null;
   busy: boolean;
   onClose: () => void;
   onAlert: (report: Report, estado: 'validado' | 'atendido') => Promise<void>;
   onRecord: (record: FieldRecord, atendido: boolean) => Promise<void>;
   onPatch: (id: string, patch: { estado?: SupportStatus; respuesta?: string }) => Promise<void>;
+  onDelete: (item: Item) => Promise<void>;
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   if (!item) return null;
   const kind = KIND[item.kind];
   const group = GROUPS.find((entry) => entry.id === item.group) ?? GROUPS[0];
@@ -334,7 +337,7 @@ function DetailModal({ item, busy, onClose, onAlert, onRecord, onPatch }: {
 
           {report ? <View style={styles.detailGrid}>
             {report.volumen ? <DetailRow label="Volumen" value={report.volumen} /> : null}
-            {report.tipo_desecho ? <DetailRow label="Tipo de desecho" value={report.tipo_desecho} /> : null}
+            {report.tipo_desecho ? <DetailRow label="Tipo de desecho" value={reportWasteLabel(report.tipo_desecho)} /> : null}
             {report.rol ? <DetailRow label="Enviado por" value={report.rol === 'conductor' ? 'Conductor' : 'Ciudadano'} /> : null}
             <DetailRow label="Estado" value={statusLabel(item.status)} />
             {Number.isFinite(Number(report.lat)) && Number.isFinite(Number(report.lng))
@@ -383,6 +386,19 @@ function DetailModal({ item, busy, onClose, onAlert, onRecord, onPatch }: {
           {item.kind === 'solicitud' && request
             ? <RequestActions request={request} busy={busy} onPatch={onPatch} />
             : null}
+
+          {confirmDelete
+            ? <>
+              <Text type="small" themeColor="textSecondary">
+                ¿Eliminar este reporte? No se puede deshacer.
+              </Text>
+              <AppButton compact variant="danger" title="Sí, eliminar" loading={busy}
+                onPress={() => void onDelete(item)} />
+              <AppButton compact variant="secondary" title="Cancelar" disabled={busy}
+                onPress={() => setConfirmDelete(false)} />
+            </>
+            : <AppButton compact variant="danger" icon="🗑" title="Eliminar reporte" disabled={busy}
+              onPress={() => setConfirmDelete(true)} />}
 
           <AppButton variant="secondary" title="Cerrar" onPress={onClose} />
         </ScrollView>
@@ -468,17 +484,26 @@ export function ReportsCenter() {
     }
   };
 
-  const deleteAlert = async (report: Report) => {
-    setBusy(report.id);
+  const deleteItem = async (item: Item) => {
+    const report = item.report;
+    const request = item.request;
+    const record = item.record;
+    const id = report?.id ?? request?.id ?? record?.id;
+    if (!id) return;
+    setBusy(id);
     setError('');
-    if (report.id.startsWith('demo-')) {
-      setReports((current) => current.filter((item) => item.id !== report.id));
-      setBusy(null);
-      return;
-    }
     try {
-      await deleteReport(report.id);
-      setReports((current) => current.filter((item) => item.id !== report.id));
+      if (report) {
+        if (!report.id.startsWith('demo-')) await deleteReport(report.id);
+        setReports((current) => current.filter((entry) => entry.id !== report.id));
+      } else if (request) {
+        if (!request.id.startsWith('demo-')) await deleteSupportRequest(request.id);
+        setRequests((current) => current.filter((entry) => entry.id !== request.id));
+      } else if (record) {
+        if (!record.id.startsWith('demo-')) await deleteFieldRecord(record.id);
+        setRecords((current) => current.filter((entry) => entry.id !== record.id));
+      }
+      if (detailKey === item.key) setDetailKey(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudo eliminar el reporte. Revisa la conexión y los permisos del panel.');
     } finally {
@@ -621,16 +646,16 @@ export function ReportsCenter() {
       {group.items.map((item) => <ItemCard key={item.key} item={item}
         busy={busy === (item.report?.id ?? item.record?.id ?? item.request?.id)}
         onDetail={(value) => setDetailKey(value.key)}
-        onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} onDelete={deleteAlert} />)}
+        onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} onDelete={deleteItem} />)}
     </View>) : null}
 
     <AppButton secondary title="Actualizar bandeja" loading={loading}
       onPress={() => { setLoading(true); setVersion((value) => value + 1); }} />
 
-    <DetailModal item={detail}
+    <DetailModal key={detail?.key ?? 'closed'} item={detail}
       busy={busy === (detail?.report?.id ?? detail?.record?.id ?? detail?.request?.id)}
       onClose={() => setDetailKey(null)}
-      onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} />
+      onAlert={updateAlert} onRecord={updateRecord} onPatch={patchRequest} onDelete={deleteItem} />
   </View>;
 }
 

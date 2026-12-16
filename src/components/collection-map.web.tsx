@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MapFrame } from '@/components/map-frame';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, UI } from '@/constants/theme';
+import { isCoordinate } from '@/lib/georeferencing';
 import { WEB_MAP_DOCUMENT } from '@/lib/map-document';
 import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
 export { PILLCO, type Coordinate } from '@/lib/georeferencing';
@@ -32,9 +33,10 @@ export function CollectionMap(props: CollectionMapProps) {
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
-  const fullScene = mapScene(props) as unknown as Record<string, unknown>;
-  const markersSignature = JSON.stringify(fullScene.markers ?? []);
-  const scene = JSON.stringify(fullScene);
+  const fullScene = mapScene({ ...props, markers: [] }) as unknown as Record<string, unknown>;
+  // Los marcadores (casas del padrón, puntos críticos) casi no cambian; solo se
+  // serializan cuando cambia su firma. Cada segundo únicamente viajan los camiones.
+  const markersSignature = useMemo(() => JSON.stringify(props.markers ?? []), [props.markers]);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
@@ -47,11 +49,16 @@ export function CollectionMap(props: CollectionMapProps) {
     if (!ready) return;
     // Las casas del padrón se envían una sola vez; después solo actualizan los
     // camiones, para no reenviar cientos de marcadores cada segundo.
-    const parsed = JSON.parse(scene) as Record<string, unknown>;
+    const parsed: Record<string, unknown> = { ...fullScene };
     if (markersSignature === lastSentMarkers.current) delete parsed.markers;
-    else lastSentMarkers.current = markersSignature;
+    else {
+      parsed.markers = (props.markers ?? [])
+        .filter((marker) => isCoordinate(marker.coordinate))
+        .map((marker) => ({ ...marker, kind: marker.kind || 'report' }));
+      lastSentMarkers.current = markersSignature;
+    }
     frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${String(parsed.viewportKey || '')}:${centerVersion}:${recenterVersion}` } }, window.location.origin);
-  }, [centerVersion, recenterVersion, ready, scene, markersSignature]);
+  }, [centerVersion, fullScene, markersSignature, props.markers, recenterVersion, ready]);
   useEffect(() => {
     const target = props.focusCoordinate;
     if (!ready || !props.focusSignal || !target) return;

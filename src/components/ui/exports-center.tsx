@@ -20,7 +20,7 @@ import {
   noticeTypeMeta, type AppNotification,
 } from '@/lib/notifications';
 import { loadTeam, teamRoleLabel, DEMO_TEAM, type TeamMember } from '@/lib/operations-team';
-import { fetchReports, type Report } from '@/lib/reports';
+import { fetchReports, REPORT_WASTE_TYPES, type Report } from '@/lib/reports';
 import {
   dayLabel, daysLabel, loadAssignments, SEED_ASSIGNMENTS, serviceLabel, shiftLabel,
   type RouteAssignment,
@@ -86,12 +86,9 @@ const REPORT_STATES: Record<string, string> = {
   atendido: 'Atendido',
 };
 
-const WASTE_KINDS: Record<string, string> = {
-  'bolsa-domiciliario': 'Bolsa domiciliaria',
-  'montículo-grande': 'Montículo grande',
-  'escombros-desmonte': 'Escombros / desmonte',
-  'residuos-mixteados': 'Residuos mezclados',
-};
+const WASTE_KINDS: Record<string, string> = Object.fromEntries(
+  REPORT_WASTE_TYPES.map((item) => [item.id, item.label]),
+);
 
 function text(value: unknown): string {
   if (value === null || value === undefined) return '';

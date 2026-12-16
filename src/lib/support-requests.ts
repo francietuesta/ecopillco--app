@@ -465,6 +465,23 @@ export async function syncPendingSupportRequests(): Promise<number> {
   return synced;
 }
 
+/** Elimina una solicitud o reporte de incidente del panel y de este dispositivo. */
+export async function deleteSupportRequest(id: string): Promise<void> {
+  const local = await readLocal();
+  await writeLocal(local.filter((item) => item.id !== id));
+  if (id.startsWith('local-') || id.startsWith('demo-')) return;
+  const { data, error } = await supabase.from('solicitudes_ayuda').delete().eq('id', id).select('id');
+  if (error) {
+    if (error.code === '42501') {
+      throw new Error('Tu cuenta no tiene permiso para eliminar solicitudes. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en Supabase.');
+    }
+    throw new Error('No se pudo eliminar la solicitud. Revisa la conexión y tus permisos.');
+  }
+  if (!data || !data.length) {
+    throw new Error('La solicitud no se eliminó: falta permiso de borrado en Supabase. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en el SQL Editor.');
+  }
+}
+
 export async function updateSupportRequest(
   id: string,
   patch: { estado?: SupportStatus; respuesta?: string },

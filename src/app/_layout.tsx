@@ -43,8 +43,6 @@ function SessionContent({ isDesktop }: { isDesktop: boolean }) {
 
 function Navigator({ isDesktop }: { isDesktop: boolean }) {
   const { profile, ready } = useSession();
-  usePushNotifications();
-  useLocalTruckAlert();
   const stack = isDesktop ? <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.background } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="privacy" />
@@ -108,10 +106,35 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
   // podía quedarse visible indefinidamente.
   return <>
     {stack}
+    <BackgroundServices />
     {ready ? null : <View style={styles.loadingOverlay}>
       <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu sesión" />
     </View>}
   </>;
+}
+
+/**
+ * Hooks globales que no pintan interfaz. Se separan del Navigator porque
+ * `useLocalTruckAlert` lee la simulación de la flota (que cambia cada segundo)
+ * y, si viviera en el Navigator, re-renderizaría toda la navegación y haría
+ * que los botones se sientan lentos o no respondan.
+ */
+function BackgroundServices() {
+  return <>
+    <PushNotificationsBridge />
+    <LocalTruckAlertBridge />
+  </>;
+}
+
+function PushNotificationsBridge() {
+  usePushNotifications();
+  return null;
+}
+
+/** Este puente sí se actualiza con la simulación, pero aislado del resto. */
+function LocalTruckAlertBridge() {
+  useLocalTruckAlert();
+  return null;
 }
 
 const styles = StyleSheet.create({

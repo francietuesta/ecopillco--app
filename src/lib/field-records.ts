@@ -210,6 +210,23 @@ export async function resolveFieldRecord(id: string, atendido: boolean): Promise
   }
 }
 
+/** Elimina una incidencia/registro de campo desde el panel administrativo. */
+export async function deleteFieldRecord(id: string): Promise<void> {
+  const pending = (await readPending()).filter((item) => item.id !== id);
+  await writePending(pending);
+  if (id.startsWith('demo-') || id.startsWith('local-')) return;
+  const { data, error } = await supabase.from('registros_campo').delete().eq('id', id).select('id');
+  if (error) {
+    if (error.code === '42501') {
+      throw new Error('Tu cuenta no tiene permiso para eliminar incidencias. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en Supabase.');
+    }
+    throw new Error('No se pudo eliminar la incidencia. Revisa la conexión y tus permisos.');
+  }
+  if (!data || !data.length) {
+    throw new Error('La incidencia no se eliminó: falta permiso de borrado en Supabase. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en el SQL Editor.');
+  }
+}
+
 /**
  * Upload the evidence to the public `evidencias` bucket. If the bucket or its
  * policies are not deployed yet, the record is still saved without the photo.

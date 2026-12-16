@@ -3,6 +3,21 @@ import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
 import { uploadImage } from '@/lib/storage-upload';
 import { safeUploadName } from '@/lib/upload-guard';
 
+export const REPORT_WASTE_TYPES = [
+  { id: 'bolsa-domiciliario', label: 'Bolsa domiciliaria' },
+  { id: 'montículo-grande', label: 'Montículo grande' },
+  { id: 'escombros-desmonte', label: 'Escombros / desmonte' },
+  { id: 'residuos-mixteados', label: 'Residuos mezclados' },
+  { id: 'otros', label: 'Otros' },
+] as const;
+
+export type ReportWasteType = (typeof REPORT_WASTE_TYPES)[number]['id'];
+
+export function reportWasteLabel(value?: string): string {
+  if (!value) return '';
+  return REPORT_WASTE_TYPES.find((item) => item.id === value)?.label ?? value;
+}
+
 export type Report = {
   id: string;
   descripcion: string;
@@ -12,7 +27,7 @@ export type Report = {
   created_at?: string;
   /** Nuevos campos del Módulo 5 */
   volumen?: string;
-  tipo_desecho?: 'bolsa-domiciliario' | 'montículo-grande' | 'escombros-desmonte' | 'residuos-mixteados';
+  tipo_desecho?: ReportWasteType;
   estado?: 'pendiente' | 'validado' | 'en_atencion' | 'atendido';
   /** Quién envió el reporte: un vecino o un conductor en su jornada. */
   rol?: 'ciudadano' | 'conductor';
@@ -70,7 +85,6 @@ export async function createReport(
   description: string,
   coordinate: Coordinate,
   userId: string,
-  volumen?: string,
   tipo_desecho?: string,
   fotoUrl?: string | null,
   rol: 'ciudadano' | 'conductor' = 'ciudadano',
@@ -79,7 +93,7 @@ export async function createReport(
   if (description.trim().length < 10 || description.trim().length > 600) throw new Error('Describe el problema usando entre 10 y 600 caracteres.');
   const payload: Record<string, unknown> = {
     descripcion: description.trim(), lat: coordinate.latitude, lng: coordinate.longitude,
-    usuario_id: userId, estado: 'pendiente', volumen, tipo_desecho, rol,
+    usuario_id: userId, estado: 'pendiente', tipo_desecho, rol,
     ...(fotoUrl ? { foto_url: fotoUrl } : {}),
   };
   let { error } = await supabase.from('reportes').insert(payload);
@@ -119,15 +133,18 @@ export async function uploadReportPhoto(uri: string, userId: string): Promise<st
 
 /** Elimina una alerta de residuos desde el panel administrativo. */
 export async function deleteReport(id: string): Promise<void> {
-  const { error } = await supabase.from('reportes').delete().eq('id', id);
+  const { data, error } = await supabase.from('reportes').delete().eq('id', id).select('id');
   if (error) {
     if (error.code === '42501') {
-      throw new Error('Tu cuenta no tiene permiso para eliminar reportes. Aplica la migración 202612140001_delete_reports.sql en Supabase.');
+      throw new Error('Tu cuenta no tiene permiso para eliminar reportes. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en Supabase.');
     }
     if (error.code === 'PGRST204') {
       throw new Error('La tabla de reportes aún no está disponible.');
     }
     throw new Error('No se pudo eliminar el reporte. Revisa la conexión y tus permisos.');
+  }
+  if (!data || !data.length) {
+    throw new Error('El reporte no se eliminó: falta permiso de borrado en Supabase. Ejecuta supabase/aplicar_eliminar_reportes_dashboard.sql en el SQL Editor.');
   }
 }
 

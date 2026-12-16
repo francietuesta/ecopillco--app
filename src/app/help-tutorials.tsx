@@ -68,7 +68,6 @@ const CITIZEN_GUIDES: Guide[] = [
     steps: [
       'Entra a Alerta Residuos: la app toma tus coordenadas automáticamente.',
       'Describe lo que observas y agrega una foto si es posible.',
-      'Selecciona el volumen: pequeño, mediano o grande.',
       'Envía el reporte; el equipo de limpieza lo revisará.',
     ],
   },

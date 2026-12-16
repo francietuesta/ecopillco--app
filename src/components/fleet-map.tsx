@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { CollectionMap } from '@/components/collection-map';
 import { Badge } from '@/components/ui/app-ui';
@@ -12,6 +12,7 @@ import {
 } from '@/lib/segregation';
 import { useSimulation } from '@/lib/simulation';
 import type { Report } from '@/lib/models';
+import { reportWasteLabel } from '@/lib/reports';
 import { fetchDriverIncidents, supportCategory, type DriverIncident } from '@/lib/support-requests';
 import type { MapType } from '@/lib/map-scene';
 
@@ -41,21 +42,27 @@ function segregationMarkers(houses: SegregationCode[]): MapPoint[] {
   });
 }
 
+// Referencias estables: evitan recalcular el mapa cuando el padre se re-renderiza.
+const EMPTY_REPORTS: Report[] = [];
+const EMPTY_MARKERS: MapPoint[] = [];
+const EMPTY_DRIVER_INCIDENTS: DriverIncident[] = [];
+const STATIC_MARKERS = DEMO_POINTS.filter((point) => point.kind !== 'recycling' && point.kind !== 'critical');
+
 /** Rutas, camiones y marcadores de referencia que comparten el mapa embebido y el mapa en vivo. */
-function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service = 'all', showSegregationHouses = true }: FleetMapProps) {
+function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = EMPTY_MARKERS, service = 'all', showSegregationHouses = true }: FleetMapProps) {
   const { fleet } = useSimulation();
   const { positions, alerts, connected } = useLiveFleet();
   const { data: recyclingPoints } = useRemoteData(loadRecyclingPoints, DEMO_RECYCLING_POINTS);
   const { data: segregationHouses } = useRemoteData(loadSegregationHouses, LOCAL_SEGREGATION_HOUSES);
-  const { data: driverIncidents, refresh: refreshDriverIncidents } = useRemoteData(fetchDriverIncidents, [] as DriverIncident[]);
+  const { data: driverIncidents, refresh: refreshDriverIncidents } = useRemoteData(fetchDriverIncidents, EMPTY_DRIVER_INCIDENTS);
   // Los reportes del conductor se refrescan solos mientras el mapa está abierto.
   useEffect(() => {
     const timer = setInterval(() => refreshDriverIncidents(), 20000);
     return () => clearInterval(timer);
   }, [refreshDriverIncidents]);
-  const routes = DEMO_ROUTES.filter((r) =>
-    (!routeId || r.id === routeId) && (service === 'all' || r.service === service));
-  const routeIds = new Set(routes.map((route) => route.id));
+  const routes = useMemo(() => DEMO_ROUTES.filter((r) =>
+    (!routeId || r.id === routeId) && (service === 'all' || r.service === service)), [routeId, service]);
+  const routeIds = useMemo(() => new Set(routes.map((route) => route.id)), [routes]);
   const vehicles = fleet.filter((v) => routeIds.has(v.routeId) && (!routeId || v.routeId === routeId)).map((v) => {
     const route = DEMO_ROUTES.find((r) => r.id === v.routeId)!;
     const live = positions[v.routeId];
@@ -76,47 +83,50 @@ function useFleetScene({ routeId, reports = [], home, extraMarkers = [], service
       stale,
     };
   });
-  const driverAlerts: MapPoint[] = driverIncidents.flatMap((incident) => {
-    if (incident.estado === 'atendida') return [];
-    if (incident.latitud === null || incident.longitud === null) return [];
-    const coordinate = { latitude: incident.latitud, longitude: incident.longitud };
-    if (!isCoordinate(coordinate)) return [];
-    const label = supportCategory(incident.categoria).label;
-    return [{
-      id: `conductor-${incident.id}`,
-      kind: 'critical' as const,
-      title: `Alerta del conductor · ${label}: ${incident.mensaje}`,
-      coordinate,
-    }];
-  });
-  const markers: MapPoint[] = [
-    ...DEMO_POINTS.filter((point) => point.kind !== 'recycling' && point.kind !== 'critical'),
-    ...recyclingPoints.filter((point) => point.activo).map((point) => ({
-      id: `punto-${point.id}`,
-      title: point.nombre,
-      kind: 'recycling' as const,
-      coordinate: recyclingPointCoordinate(point),
-    })),
-    ...(showSegregationHouses ? segregationMarkers(segregationHouses) : []),
-    ...driverAlerts,
-    ...extraMarkers,
-    ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
-    // Cada reporte (ciudadano o conductor) se dibuja como punto crítico rojo.
-    ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({
-      id: `report-${r.id}`,
-      title: `${r.descripcion} · ${r.estado}${r.tipo_desecho ? ` · ${r.tipo_desecho}` : ''}`,
-      kind: 'critical' as const,
-      coordinate: { latitude: r.lat, longitude: r.lng },
-    })),
-  ];
+  const markers = useMemo<MapPoint[]>(() => {
+    const driverAlerts: MapPoint[] = driverIncidents.flatMap((incident) => {
+      if (incident.estado === 'atendida') return [];
+      if (incident.latitud === null || incident.longitud === null) return [];
+      const coordinate = { latitude: incident.latitud, longitude: incident.longitud };
+      if (!isCoordinate(coordinate)) return [];
+      const label = supportCategory(incident.categoria).label;
+      return [{
+        id: `conductor-${incident.id}`,
+        kind: 'critical' as const,
+        title: `Alerta del conductor · ${label}: ${incident.mensaje}`,
+        coordinate,
+      }];
+    });
+    return [
+      ...STATIC_MARKERS,
+      ...recyclingPoints.filter((point) => point.activo).map((point) => ({
+        id: `punto-${point.id}`,
+        title: point.nombre,
+        kind: 'recycling' as const,
+        coordinate: recyclingPointCoordinate(point),
+      })),
+      ...(showSegregationHouses ? segregationMarkers(segregationHouses) : []),
+      ...driverAlerts,
+      ...extraMarkers,
+      ...(home && isCoordinate(home) ? [{ id: 'mi-casa', title: 'Mi punto de recolección', kind: 'home' as const, coordinate: home }] : []),
+      // Cada reporte (ciudadano o conductor) se dibuja como punto crítico rojo.
+      ...reports.filter((r) => isCoordinate({ latitude: r.lat, longitude: r.lng })).map((r) => ({
+        id: `report-${r.id}`,
+        title: `${r.descripcion} · ${r.estado}${r.tipo_desecho ? ` · ${reportWasteLabel(r.tipo_desecho)}` : ''}`,
+        kind: 'critical' as const,
+        coordinate: { latitude: r.lat, longitude: r.lng },
+      })),
+    ];
+  }, [recyclingPoints, segregationHouses, showSegregationHouses, driverIncidents, extraMarkers, home, reports]);
   const visibleAlerts = alerts.filter((alert) =>
     routeIds.has(alert.routeId) && (!routeId || alert.routeId === routeId));
   const liveCount = vehicles.filter((v) => v.live).length;
   const staleCount = vehicles.filter((v) => v.stale).length;
-  return { routes, vehicles, markers, outside: vehicles.filter((v) => v.outside), alerts: visibleAlerts, connected, liveCount, staleCount };
+  const outsideVehicles = vehicles.filter((v) => v.outside);
+  return { routes, vehicles, markers, outside: outsideVehicles, alerts: visibleAlerts, connected, liveCount, staleCount };
 }
 
-export function FleetMap({ routeId, reports = [], selected, onSelect, home, extraMarkers, service = 'all', showSegregationHouses = true }: FleetMapProps) {
+export function FleetMap({ routeId, reports, selected, onSelect, home, extraMarkers, service = 'all', showSegregationHouses = true }: FleetMapProps) {
   const { routes, vehicles, markers, outside, connected, liveCount, staleCount } = useFleetScene({ routeId, reports, home, extraMarkers, service, showSegregationHouses });
   const houseCount = markers.filter((marker) => marker.kind === 'segregation').length;
   return <View style={{ gap: 12 }}>
@@ -136,7 +146,7 @@ export function FleetMap({ routeId, reports = [], selected, onSelect, home, extr
  * Mismo mapa de flota a pantalla completa, sin tarjetas alrededor.
  * Se usa en la vista de mapa en vivo del ciudadano.
  */
-export function LiveFleetMap({ routeId, reports = [], home, extraMarkers, service = 'all', showSegregationHouses = true, mapType, showRoutes = true, viewportKey, chromeBottomInset, ...rest }: FleetMapProps & {
+export function LiveFleetMap({ routeId, reports, home, extraMarkers, service = 'all', showSegregationHouses = true, mapType, showRoutes = true, viewportKey, chromeBottomInset, ...rest }: FleetMapProps & {
   mapType?: MapType; showRoutes?: boolean; viewportKey?: string; chromeBottomInset?: number;
   recenterSignal?: number; focusSignal?: number; focusCoordinate?: Coordinate | null;
 }) {

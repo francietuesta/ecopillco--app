@@ -29,7 +29,7 @@ import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useSimulation } from '@/lib/simulation';
-import { fetchReports } from '@/lib/reports';
+import { fetchReports, reportWasteLabel } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import {
   fetchFieldRecords, formatKg, formatRecordDate, incidenceLabel, incidenceTone,
@@ -197,6 +197,55 @@ async function loadFieldRecords(): Promise<LoadResult<FieldRecord>> {
   }
 }
 
+/**
+ * Contenido de la pestaña Monitoreo. Se separa del Dashboard para que la
+ * simulación de la flota (que actualiza posiciones cada segundo) solo vuelva a
+ * renderizar esta sección y no todo el panel administrativo.
+ */
+function FleetMonitor({ reports }: { reports: Report[] }) {
+  const { fleet, resetDemo, toggleDeviation } = useSimulation();
+  const liveFleet = useLiveFleet();
+  const livePositions = Object.values(liveFleet.positions);
+  const hasLivePositions = livePositions.length > 0;
+  const activeTrucks = hasLivePositions
+    ? livePositions.filter((position) => position.status === 'en_curso').length
+    : fleet.filter((vehicle) => vehicle.status === 'en_curso').length;
+  const outsideTrucks = hasLivePositions
+    ? livePositions.filter((position) => position.outside).length
+    : fleet.filter(vehicleOutside).length;
+  const firstRoute = DEMO_ROUTES.find((route) => route.id === fleet[0]?.routeId) ?? DEMO_ROUTES[0];
+
+  return <>
+    <FleetMap reports={reports} />
+    <GeofenceAlerts />
+    <View style={styles.grid}>
+      <Stat value={activeTrucks} label={hasLivePositions ? 'Camiones activos · en vivo' : 'Camiones activos · demo'} icon="🚛" />
+      <Stat value={outsideTrucks} label={hasLivePositions ? 'Fuera de geocerca · en vivo' : 'Fuera de geocerca · demo'} icon="📍" />
+      <Stat value={liveFleet.alerts.length} label="Alertas abiertas" icon="⚠️" />
+    </View>
+    <SectionTitle>Estado de la flota</SectionTitle>
+    {fleet.map((vehicle) => {
+      const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
+      const position = vehiclePosition(vehicle);
+      return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
+        <View style={styles.vehicleHead}>
+          <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.name}</Text>
+            <Text type="small" themeColor="textSecondary">{route.sector}</Text>
+          </View>
+          <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
+        </View>
+        <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+      </Card>;
+    })}
+    <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
+    <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.name}` : `Probar desvío de ${firstRoute.name}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+    <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y pueden variar. Cada sesión muestra su propio recorrido.</Notice>
+    <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
+  </>;
+}
+
 export default function AdminDashboardScreen() {
   const [tab, setTab] = useState<TabId>('Monitoreo');
   const { profile, signOut } = useSession();
@@ -233,17 +282,6 @@ export default function AdminDashboardScreen() {
     : reports;
   const dashboardFieldSummary = summarizeFieldRecords(dashboardRecords);
   const maxWasteKg = Math.max(1, ...fieldSummary.byWaste.map((item) => item.kg));
-  const { fleet, resetDemo, toggleDeviation } = useSimulation();
-  const liveFleet = useLiveFleet();
-  const livePositions = Object.values(liveFleet.positions);
-  const hasLivePositions = livePositions.length > 0;
-  const activeTrucks = hasLivePositions
-    ? livePositions.filter((position) => position.status === 'en_curso').length
-    : fleet.filter((vehicle) => vehicle.status === 'en_curso').length;
-  const outsideTrucks = hasLivePositions
-    ? livePositions.filter((position) => position.outside).length
-    : fleet.filter(vehicleOutside).length;
-  const firstRoute = DEMO_ROUTES.find((route) => route.id === fleet[0]?.routeId) ?? DEMO_ROUTES[0];
   const [busy, setBusy] = useState<string | number | null>(null);
   const [error, setError] = useState('');
   const dimensions = useWindowDimensions();
@@ -334,7 +372,7 @@ export default function AdminDashboardScreen() {
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text type="smallBold">{r.descripcion}</Text>
           <Text type="small" themeColor="textSecondary">{reportDate(r.created_at)}</Text>
-          {r.tipo_desecho ? <Text type="small" themeColor="textSecondary">Tipo: {r.tipo_desecho}</Text> : null}
+          {r.tipo_desecho ? <Text type="small" themeColor="textSecondary">Tipo: {reportWasteLabel(r.tipo_desecho)}</Text> : null}
           {r.volumen ? <Text type="small" themeColor="textSecondary">Volumen: {r.volumen}</Text> : null}
         </View>
         <Badge tone={r.estado === 'atendido' ? 'green' : 'amber'}>{r.estado || 'pendiente'}</Badge>
@@ -403,35 +441,7 @@ export default function AdminDashboardScreen() {
           Datos de demostración: todavía no se aplicaron las tablas del panel en Supabase (carpeta supabase/migrations). Las secciones muestran información de ejemplo y los botones funcionan solo en esta pantalla hasta que las apliques.
         </Notice> : null}
 
-        {activeTab === 'Monitoreo' ? <>
-          <FleetMap reports={reports} />
-          <GeofenceAlerts />
-          <View style={styles.grid}>
-            <Stat value={activeTrucks} label={hasLivePositions ? 'Camiones activos · en vivo' : 'Camiones activos · demo'} icon="🚛" />
-            <Stat value={outsideTrucks} label={hasLivePositions ? 'Fuera de geocerca · en vivo' : 'Fuera de geocerca · demo'} icon="📍" />
-            <Stat value={liveFleet.alerts.length} label="Alertas abiertas" icon="⚠️" />
-          </View>
-          <SectionTitle>Estado de la flota</SectionTitle>
-          {fleet.map((vehicle) => {
-            const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
-            const position = vehiclePosition(vehicle);
-            return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
-              <View style={styles.vehicleHead}>
-                <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.name}</Text>
-                  <Text type="small" themeColor="textSecondary">{route.sector}</Text>
-                </View>
-                <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
-              </View>
-              <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
-            </Card>;
-          })}
-          <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
-          <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.name}` : `Probar desvío de ${firstRoute.name}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
-          <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y pueden variar. Cada sesión muestra su propio recorrido.</Notice>
-          <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
-        </> : null}
+        {activeTab === 'Monitoreo' ? <FleetMonitor reports={reports} /> : null}
 
         {activeTab === 'Dashboard' ? <>
           <Card style={{ gap: 10 }}>

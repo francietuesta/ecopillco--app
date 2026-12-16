@@ -23,6 +23,32 @@ export class UploadSessionError extends Error {
   }
 }
 
+export type UploadFailure = {
+  bucket: string;
+  status?: number | string;
+  detail: string;
+};
+
+/**
+ * Último fallo de subida registrado. `uploadImage` devuelve `null` (para que los
+ * flujos con cola local no pierdan datos), así que las pantallas que sí deben
+ * avisar al usuario leen esta razón para mostrar el motivo real en lugar del
+ * mensaje genérico.
+ */
+let lastUploadFailure: UploadFailure | null = null;
+
+export function getLastUploadFailure(): UploadFailure | null {
+  return lastUploadFailure;
+}
+
+/** Motivo legible del último fallo, o null si no hubo fallo. */
+export function describeLastUploadFailure(): string | null {
+  const failure = lastUploadFailure;
+  if (!failure) return null;
+  const code = failure.status != null ? `HTTP ${failure.status}` : 'error de red o de lectura';
+  return failure.detail ? `${code}: ${failure.detail}` : code;
+}
+
 function encodePath(path: string): string {
   return path.split('/').map((part) => encodeURIComponent(part)).join('/');
 }
@@ -30,6 +56,18 @@ function encodePath(path: string): string {
 function isSessionError(message: string, status?: number | string): boolean {
   const code = typeof status === 'string' ? Number(status) : status;
   return code === 401 || code === 403 || /exp claim|jwt|unauthorized|invalid.*token/i.test(message);
+}
+
+/** Extrae el mensaje legible del cuerpo (JSON o texto) que devuelve Supabase. */
+function readableSupabaseError(raw: string): string {
+  const value = (raw || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = JSON.parse(value) as { message?: string; error?: string };
+    return (parsed.message || parsed.error || value).trim();
+  } catch {
+    return value;
+  }
 }
 
 /**
@@ -100,6 +138,7 @@ export async function uploadImage({
   uri, bucket, label = 'La imagen', upsert = false, path,
 }: UploadImageOptions): Promise<string | null> {
   if (/^https?:\/\//i.test(uri)) return uri;
+  lastUploadFailure = null;
   try {
     if (Platform.OS === 'web') {
       const token = await ensureAccessToken();
@@ -119,6 +158,9 @@ export async function uploadImage({
         console.error('No se pudo subir la imagen a Supabase Storage', {
           bucket, objectPath, message: error.message, statusCode: error.statusCode,
         });
+        lastUploadFailure = {
+          bucket, status: error.statusCode, detail: readableSupabaseError(error.message),
+        };
         if (isSessionError(error.message || '', error.statusCode)) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
           throw new UploadSessionError();
@@ -144,12 +186,19 @@ export async function uploadImage({
         Authorization: `Bearer ${token}`,
         'cache-control': 'max-age=3600',
         'x-upsert': upsert ? 'true' : 'false',
+        // `mimeType` de expo-file-system se ignora en subidas BINARY_CONTENT (el
+        // Content-Type no se agrega solo). Sin este encabezado Supabase recibe
+        // application/octet-stream y rechaza la imagen contra allowed_mime_types.
+        'Content-Type': mime,
       },
     });
     if (result.status < 200 || result.status >= 300) {
       console.error('No se pudo subir la imagen a Supabase Storage', {
         bucket, objectPath, status: result.status, body: result.body,
       });
+      lastUploadFailure = {
+        bucket, status: result.status, detail: readableSupabaseError(result.body),
+      };
       if (isSessionError(result.body || '', result.status)) {
         await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         throw new UploadSessionError();
@@ -160,6 +209,9 @@ export async function uploadImage({
   } catch (error) {
     if (error instanceof UploadSessionError || error instanceof UnsafeUploadError) throw error;
     console.error('No se pudo preparar la imagen para Supabase Storage', error);
+    lastUploadFailure = {
+      bucket, detail: error instanceof Error ? error.message : String(error),
+    };
     return null;
   }
 }

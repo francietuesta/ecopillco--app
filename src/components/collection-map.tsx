@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { MapFrame } from '@/components/map-frame';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, UI } from '@/constants/theme';
+import { isCoordinate } from '@/lib/georeferencing';
 import { MAP_DOCUMENT } from '@/lib/map-document';
 import { mapScene, readMapMessage, type CollectionMapProps } from '@/lib/map-scene';
 export { PILLCO, type Coordinate } from '@/lib/georeferencing';
@@ -16,20 +17,23 @@ export function CollectionMap(props: CollectionMapProps) {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const lastSentMarkers = useRef('');
-  const fullScene = mapScene(props) as unknown as Record<string, unknown>;
-  const markersSignature = JSON.stringify(fullScene.markers ?? []);
-  const sceneJson = JSON.stringify(fullScene);
-  const scene = sceneJson.replace(/</g, '\\u003c');
+  // Los marcadores (casas del padrón, puntos críticos) casi no cambian; solo se
+  // serializan cuando cambia su firma. Cada segundo únicamente viajan los camiones.
+  const markersSignature = useMemo(() => JSON.stringify(props.markers ?? []), [props.markers]);
   useEffect(() => {
     if (!ready) return;
-    // Las casas del padrón no cambian cada segundo: se envían una sola vez y
-    // después solo viajan las posiciones de los camiones.
-    const payload = JSON.parse(sceneJson) as Record<string, unknown>;
-    if (markersSignature === lastSentMarkers.current) delete payload.markers;
-    else lastSentMarkers.current = markersSignature;
+    const payload = { ...mapScene({ ...props, markers: [] }) } as unknown as Record<string, unknown>;
+    if (markersSignature === lastSentMarkers.current) {
+      delete payload.markers;
+    } else {
+      payload.markers = (props.markers ?? [])
+        .filter((marker) => isCoordinate(marker.coordinate))
+        .map((marker) => ({ ...marker, kind: marker.kind || 'report' }));
+      lastSentMarkers.current = markersSignature;
+    }
     const payloadScene = JSON.stringify(payload).replace(/</g, '\\u003c');
     web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${payloadScene}); true;`);
-  }, [scene, sceneJson, markersSignature, ready]);
+  }, [markersSignature, props, ready]);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);

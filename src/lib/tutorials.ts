@@ -287,7 +287,7 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
     steps: [
       'Abre Alerta Ciudadana y marca el punto exacto en el mapa.',
       'Elige el tipo de problema: basura acumulada, escombros, quema o desagüe.',
-      'Describe lo que ves con tus palabras e indica el volumen aproximado.',
+      'Describe lo que ves con tus palabras.',
       'Adjunta una foto clara si puedes.',
       'Envía el reporte y revisa su estado en la app.',
     ],

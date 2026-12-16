@@ -2,28 +2,26 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { pickImageFromLibrary } from '@/lib/pick-image';
 import { supabase } from '@/lib/supabase';
-import { uploadReportPhoto } from '@/lib/reports';
+import { REPORT_WASTE_TYPES, reportWasteLabel, uploadReportPhoto } from '@/lib/reports';
+import { describeLastUploadFailure } from '@/lib/storage-upload';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
 import { AlertComposer } from '@/components/ui/alert-composer';
 import {
-  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
+  AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle,
 } from '@/components/ui/app-ui';
 import type { TextStyle } from 'react-native';
 import type { Report } from '@/lib/models';
 
-const WASTE_TYPES = ['bolsa-domiciliario', 'montículo-grande', 'escombros-desmonte', 'residuos-mixteados'];
-
 /**
  * Alerta Ciudadana · el vecino crea el reporte con su ubicación y descripción
- * y luego completa el punto crítico con volumen, tipo de desecho y foto.
+ * y luego completa el punto crítico con tipo de desecho y foto.
  */
 export default function AlertResiduosScreen() {
   const { profile } = useSession();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [volume, setVolume] = useState('');
   const [wasteType, setWasteType] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -53,7 +51,6 @@ export default function AlertResiduosScreen() {
       return;
     }
     setSelectedId(String(report.id));
-    setVolume(report.volumen || '');
     setWasteType(report.tipo_desecho || '');
     setImageUri(null);
     setError('');
@@ -62,7 +59,6 @@ export default function AlertResiduosScreen() {
 
   const cancelCompletion = () => {
     setSelectedId(null);
-    setVolume('');
     setWasteType('');
     setImageUri(null);
     setError('');
@@ -81,7 +77,6 @@ export default function AlertResiduosScreen() {
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
     if (!selected) { setError('Selecciona uno de tus reportes para completar el punto crítico.'); return; }
     if (!wasteType) { setError('Selecciona el tipo de desecho acumulado.'); return; }
-    if (!volume.trim()) { setError('Ingresa el volumen estimado del punto crítico.'); return; }
 
     setSubmitting(true); setError(''); setSuccess('');
     try {
@@ -89,7 +84,10 @@ export default function AlertResiduosScreen() {
       if (imageUri) {
         const uploaded = await uploadReportPhoto(imageUri, profile.id);
         if (!uploaded) {
-          throw new Error('No pudimos subir la foto. Revisa tu conexión e intenta con una imagen JPG o PNG de menos de 5 MB.');
+          const reason = describeLastUploadFailure();
+          throw new Error(reason
+            ? `No pudimos subir la foto (${reason}). Revisa tu conexión y vuelve a intentarlo.`
+            : 'No pudimos subir la foto. Revisa tu conexión e intenta con una imagen JPG o PNG de menos de 5 MB.');
         }
         photoUrl = uploaded;
       }
@@ -98,7 +96,6 @@ export default function AlertResiduosScreen() {
       const { error: updateError } = await supabase
         .from('reportes')
         .update({
-          volumen: volume.trim(),
           tipo_desecho: wasteType,
           ...(photoUrl ? { foto_url: photoUrl } : {}),
         })
@@ -108,7 +105,6 @@ export default function AlertResiduosScreen() {
 
       setSuccess('Punto crítico guardado en tu reporte. El equipo de limpieza ya puede verlo.');
       setSelectedId(null);
-      setVolume('');
       setWasteType('');
       setImageUri(null);
       void reload();
@@ -144,16 +140,15 @@ export default function AlertResiduosScreen() {
         </Text>
 
         <View style={styles.chipsContainer}>
-          <Chips values={WASTE_TYPES} value={wasteType} onChange={setWasteType} />
+          <Chips
+            values={REPORT_WASTE_TYPES.map((item) => item.label)}
+            value={reportWasteLabel(wasteType)}
+            onChange={(label) => {
+              const next = REPORT_WASTE_TYPES.find((item) => item.label === label);
+              setWasteType(next?.id ?? '');
+            }}
+          />
         </View>
-
-        <Field
-          label="Volumen estimado"
-          placeholder="Ej. 3 bolsas, montículo mediano, etc."
-          value={volume}
-          onChangeText={setVolume}
-          editable={!submitting}
-        />
 
         <View style={styles.imageWrapper}>
           <Text type="small" themeColor="textSecondary" style={styles.photoHint}>
@@ -174,7 +169,7 @@ export default function AlertResiduosScreen() {
         </View>
 
         <AppButton icon="✓" title="Guardar punto crítico" loading={submitting}
-          disabled={!wasteType || !volume.trim()} onPress={() => void submit()} color="#F28A1E" />
+          disabled={!wasteType} onPress={() => void submit()} color="#F28A1E" />
         <AppButton title="Cancelar" variant="secondary" disabled={submitting} onPress={cancelCompletion} />
       </Card> : <>
         <SectionTitle action={<Badge tone="gray">{alerts.length}</Badge>}>Mis reportes</SectionTitle>
@@ -192,12 +187,11 @@ export default function AlertResiduosScreen() {
           <Text type="smallBold">{report.descripcion}</Text>
           <Text type="small" themeColor="textSecondary">📍 {coordinateLabel(report)}</Text>
           <Text type="small" themeColor="textSecondary">
-            {report.tipo_desecho ? `Tipo: ${report.tipo_desecho}` : 'Punto crítico sin completar'}
-            {report.volumen ? ` · ${report.volumen}` : ''}
+            {report.tipo_desecho ? `Tipo: ${reportWasteLabel(report.tipo_desecho)}` : 'Punto crítico sin completar'}
           </Text>
           <AppButton compact
-            icon={report.volumen || report.tipo_desecho ? '✏️' : '🚨'}
-            title={report.volumen || report.tipo_desecho ? 'Editar punto crítico' : 'Completar punto crítico'}
+            icon={report.tipo_desecho ? '✏️' : '🚨'}
+            title={report.tipo_desecho ? 'Editar punto crítico' : 'Completar punto crítico'}
             disabled={(report.estado ?? 'pendiente') !== 'pendiente'}
             onPress={() => startCompletion(report)} />
           {(report.estado ?? 'pendiente') !== 'pendiente' ? <Text type="small" themeColor="textSecondary">
