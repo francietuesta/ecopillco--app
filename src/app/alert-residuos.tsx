@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { pickImageFromLibrary } from '@/lib/pick-image';
 import { supabase } from '@/lib/supabase';
 import { uploadReportPhoto } from '@/lib/reports';
@@ -120,51 +119,7 @@ export default function AlertResiduosScreen() {
     }
   };
 
-  return <AppScreen title="Alerta Ciudadana" subtitle="Reportes y ayuda · Pillcomarca">
-    <Card style={styles.choiceCard}>
-      <View style={{ gap: 3 }}>
-        <Text type="subtitle">¿Qué quieres hacer?</Text>
-        <Text type="small" themeColor="textSecondary">
-          Completa el punto crítico de un reporte que ya hiciste, o consulta el centro de ayuda.
-        </Text>
-      </View>
-      <View style={styles.choiceRow}>
-        <View style={[styles.choice, styles.choiceActive]}>
-          <View style={[styles.choiceIcon, styles.choiceIconActive]}>
-            <Text style={styles.choiceEmoji}>🚨</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold" style={styles.choiceLabelActive}>
-              Completar alerta
-            </Text>
-            <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
-              Punto crítico de un reporte existente
-            </Text>
-          </View>
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Abrir el centro de ayuda"
-          onPress={() => router.push('/help-tutorials')}
-          style={styles.choice}
-        >
-          <View style={styles.choiceIcon}>
-            <Text style={styles.choiceEmoji}>💡</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text type="smallBold" style={styles.choiceLabel}>
-              Centro de ayuda
-            </Text>
-            <Text type="small" themeColor="textSecondary" style={styles.choiceHint}>
-              Guías, cronograma y solicitudes
-            </Text>
-          </View>
-          <Text style={styles.choiceArrow}>›</Text>
-        </Pressable>
-      </View>
-    </Card>
-
+  return <AppScreen title="Alerta Ciudadana" subtitle="Reportes · Pillcomarca">
     {success ? <Notice success>{success}</Notice> : null}
     {error ? <Notice error>{error}</Notice> : null}
 
@@ -291,23 +246,6 @@ const estadoLabel = (estado: string) => {
 };
 
 const styles = StyleSheet.create({
-  choiceCard: { padding: 12, gap: 12 },
-  choiceRow: { gap: 8 },
-  choice: {
-    flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12,
-    borderRadius: 16, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.input,
-  },
-  choiceActive: { borderColor: UI.primary, backgroundColor: UI.tint, borderWidth: 2 },
-  choiceIcon: {
-    width: 42, height: 42, borderRadius: 13, backgroundColor: '#FFFFFF',
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border,
-  },
-  choiceIconActive: { backgroundColor: UI.primary, borderColor: UI.primary },
-  choiceEmoji: { fontSize: 20, lineHeight: 26 },
-  choiceLabel: { color: UI.ink },
-  choiceLabelActive: { color: UI.primaryDark },
-  choiceHint: { lineHeight: 17 },
-  choiceArrow: { fontSize: 24, lineHeight: 28, color: UI.primary, fontWeight: '700' },
   sectionHeader: { padding: 12, borderBottomWidth: 1, borderBottomColor: UI.border },
   formCard: { gap: 10 },
   reportSummary: { gap: 5, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },

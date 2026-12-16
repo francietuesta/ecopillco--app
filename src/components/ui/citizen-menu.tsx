@@ -10,7 +10,7 @@ export type CitizenMenuOption = { label: string; icon: string; href: Href };
 
 /**
  * Menú desplegable del ciudadano: Inicio, Novedades, Avisos, Beneficios,
- * Alerta Ciudadana (reportes y centro de ayuda), Mi domicilio, Mapa en vivo,
+ * Alerta Ciudadana (reportes), Mi domicilio, Mapa en vivo,
  * Cronograma distrital y Política de privacidad.
  */
 export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
