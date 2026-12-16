@@ -14,6 +14,7 @@ const MAP_TEMPLATE = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="preconnect" href="https://tile.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 __LEAFLET_CSS__
 <style>
 html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:system-ui,sans-serif}
@@ -50,17 +51,25 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
   window.ecopillcoStart=function(){
     if(!window.L){window.ecopillcoFailed();return;}
     var map=L.map('map',{scrollWheelZoom:false,preferCanvas:true,maxZoom:18}).setView([-9.9615,-76.2442],15);
-    var baseUrl='https://tile.openstreetmap.org/{z}/{x}/{y}.png',baseAttr='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+    var OSM_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    var ESRI_IMAGERY_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    var ESRI_IMAGERY_ATTR='Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+    var baseUrl=OSM_URL,baseAttr='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
     var staticLayer=L.layerGroup().addTo(map), trucks={},fences={},signature='',viewport='',selectable=false,scene=null,selection=null;
     var houseLayer=(typeof L.markerClusterGroup==='function'
       ? L.markerClusterGroup({maxClusterRadius:55,showCoverageOnHover:false,spiderfyOnMaxZoom:true,disableClusteringAtZoom:18,iconCreateFunction:clusterIcon})
       : L.layerGroup()).addTo(map);
     var draftLayer=L.layerGroup().addTo(map),edit=null,editSignature='',stroke=null,draftFit=-1;
-    var baseLayer=null,googleLayer=null,googleKey='',googleFailedType='',baseType='roadmap',tileRequest=0,attemptedType='';
+    var baseLayer=null,baseKind='',googleLayer=null,googleKey='',googleFailedType='',baseType='roadmap',tileRequest=0,attemptedType='';
     function notice(text){var el=document.getElementById('notice');if(!el)return;el.style.display='block';el.textContent=text;}
     function hideNotice(){var el=document.getElementById('notice');if(el)el.style.display='none';}
+    function removeBaseLayer(){
+      if(baseLayer){map.removeLayer(baseLayer);baseLayer=null;baseKind='';}
+    }
     function osmLayer(){
-      if(baseLayer)return baseLayer;
+      if(baseLayer&&baseKind==='roadmap')return baseLayer;
+      removeBaseLayer();
+      baseKind='roadmap';
       baseLayer=L.tileLayer(baseUrl,{maxZoom:19,attribution:baseAttr}).addTo(map);
       baseLayer.on('tileerror',function(){notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');send('tiles');});
       baseLayer.on('load',hideNotice);
@@ -72,25 +81,53 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     function satelliteNotice(){
       notice('La vista satélite no está disponible. Mostrando el mapa de calles.');
     }
+    function satelliteLayer(){
+      if(baseLayer&&baseKind==='satellite')return baseLayer;
+      removeBaseLayer();
+      baseKind='satellite';
+      // Con un proxy propio se pide la variante satélite; si no, se usa la
+      // imagen satelital pública de Esri (no requiere clave ni configuración).
+      var usingProxy=baseUrl!==OSM_URL;
+      var url=usingProxy
+        ? baseUrl+(baseUrl.indexOf('?')>=0?'&':'?')+'type=satellite'
+        : ESRI_IMAGERY_URL;
+      var attribution=usingProxy&&baseAttr?baseAttr:ESRI_IMAGERY_ATTR;
+      notice('Cargando vista satélite…');
+      var layer=L.tileLayer(url,{maxZoom:19,attribution:attribution}).addTo(map);
+      baseLayer=layer;
+      var loaded=false;
+      layer.once('tileload',function(){loaded=true;hideNotice();});
+      layer.on('load',hideNotice);
+      layer.on('tileerror',function(){
+        if(baseLayer!==layer||loaded)return;
+        removeBaseLayer();
+        osmLayer();
+        satelliteNotice();
+        send('tiles');
+      });
+      return layer;
+    }
     function applyTiles(config, type){
       var wanted=type==='satellite'?'satellite':'roadmap';
       // La URL de teselas puede venir de un proxy propio (sin clave en el navegador).
       if(config&&typeof config.url==='string'&&config.url&&config.url!==baseUrl){
         baseUrl=config.url;baseAttr=config.attribution||'';
-        if(baseLayer){map.removeLayer(baseLayer);baseLayer=null;}
+        removeBaseLayer();
       }
       if(attemptedType!==wanted){attemptedType=wanted;googleFailedType='';}
       var hasGoogle=!!(config&&config.provider==='google'&&config.apiKey&&config.sessionUrl);
       if(!hasGoogle){
         if(googleLayer){map.removeLayer(googleLayer);googleLayer=null;}
         baseType=wanted;tileRequest++;
-        osmLayer();
-        if(wanted==='satellite')satelliteNotice();
+        if(wanted==='satellite')satelliteLayer();else osmLayer();
         return;
       }
       if(googleLayer&&baseType===wanted)return;
       if(googleKey!==config.apiKey){googleKey=config.apiKey;googleFailedType='';}
-      if(googleFailedType===wanted){if(!googleLayer)osmLayer();if(wanted==='satellite')satelliteNotice();return;}
+      if(googleFailedType===wanted){
+        if(!googleLayer){if(wanted==='satellite')satelliteLayer();else osmLayer();}
+        return;
+      }
       baseType=wanted;
       if(googleLayer){map.removeLayer(googleLayer);googleLayer=null;}
       // No se pinta OSM mientras se crea la sesión de Google: OSM bloquea estas
@@ -104,20 +141,18 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
           if(!data||typeof data.session!=='string'||!data.session)throw new Error('session');
           var layer=L.tileLayer(config.url+'?session='+encodeURIComponent(data.session)+'&key='+encodeURIComponent(config.apiKey),{maxZoom:22,attribution:config.attribution||''}).addTo(map);
           googleLayer=layer;
-          layer.once('tileload',function(){hideNotice();if(baseLayer){map.removeLayer(baseLayer);baseLayer=null;}});
+          layer.once('tileload',function(){hideNotice();removeBaseLayer();});
           layer.on('tileerror',function(){
             if(googleLayer!==layer)return;
             map.removeLayer(layer);googleLayer=null;googleFailedType=wanted;
-            osmLayer();
-            if(wanted==='satellite')satelliteNotice();else notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');
+            if(wanted==='satellite')satelliteLayer();else osmLayer();
             send('tiles');
           });
         })
         .catch(function(){
           if(token!==tileRequest)return;
           googleFailedType=wanted;
-          osmLayer();
-          if(wanted==='satellite')satelliteNotice();else notice('Cartografía sin conexión. Las rutas de prueba siguen visibles.');
+          if(wanted==='satellite')satelliteLayer();else osmLayer();
           send('tiles');
         });
     }

@@ -19,8 +19,10 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="preload" href="/leaflet/leaflet.js" as="script" />
         <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://tile.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://server.arcgisonline.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
         <link rel="dns-prefetch" href="https://tile.googleapis.com" />
+        <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="EcoPillco" />
         <meta property="og:description" content="Recolección de residuos, reportes ciudadanos, cronograma y beneficios de Pillcomarca." />
