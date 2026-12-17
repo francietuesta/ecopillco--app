@@ -620,6 +620,37 @@ export default function AdminDashboardScreen() {
             Acumulado de recolección
           </SectionTitle>
           <SegregationCollectionControl />
+
+          <SectionTitle action={<Badge tone="gray">{typingSummary.stops} paradas</Badge>}>
+            Todo lo registrado
+          </SectionTitle>
+          {typingData.loading ? <ActivityIndicator color={UI.primary} /> : !typingSummary.stops
+            ? <EmptyState title="Sin registros todavía" description="Cuando los conductores registren materiales y pesos, aparecerán aquí." icon="♻️" />
+            : typingStops.slice(0, 20).map((stop) => <Card key={stop.tipificacion_id}>
+              <View style={styles.recordHeader}>
+                <Badge tone={stop.tipo_registro === 'segregacion' ? 'green' : 'blue'}>
+                  {typingKindLabel(stop.tipo_registro)}
+                </Badge>
+                <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
+                  {formatRecordDate(stop.created_at)}
+                </Text>
+              </View>
+              <View style={styles.recordBody}>
+                {stop.evidencia_url ? <Image source={{ uri: stop.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia de la tipificación" /> : null}
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text type="subtitle">{stop.conductor_nombre || 'Conductor'} · {stop.sector}</Text>
+                  <Text type="small" themeColor="textSecondary">
+                    {formatKg(stop.totalKg)} kg en {stop.items.length} material(es){stop.codigo_segregacion ? ` · DNI ${stop.codigo_segregacion}` : ''}
+                  </Text>
+                  {stop.items.map((item) => <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Text type="small">{materialLabel(item.material)} · {formatKg(item.kg)} kg</Text>
+                    <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
+                  </View>)}
+                </View>
+              </View>
+            </Card>)}
+          <AppButton secondary title="Actualizar tipificaciones" disabled={typingData.loading} onPress={typingData.refresh} />
+
           <SegregationRegistry />
         </> : null}
 
