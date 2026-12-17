@@ -13,7 +13,10 @@ import { formatKg } from '@/lib/field-records';
 import { SEGREGATION_PREVIEW_EMAIL } from '@/lib/preview-citizen';
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import { isCoordinate, nearestRouteForCoordinate, type Coordinate } from '@/lib/georeferencing';
-import { fetchSegregationCollectionRows, summarizeFamilyCollections, type FamilyCollection } from '@/lib/segregation-collection';
+import {
+  fetchSegregationCollectionRows, summarizeFamilyCollections,
+  type FamilyCollection, type FamilyCollectionStatus,
+} from '@/lib/segregation-collection';
 import {
   addSegregationEntry, findPadronHouseByCode, importSegregationEntries, isValidDni,
   loadSegregationRegistry, normalizeDni, removeSegregationEntry, segregationCodeCoordinate,
@@ -26,6 +29,32 @@ const ALL = 'Todos';
 const FILTERS = [ALL, 'Activos', 'Con DNI', 'Sin DNI', 'En el mapa', 'Dados de baja'];
 const SECTORS = Array.from(new Set(REAL_ROUTES.map((route) => route.sector)));
 const PAGE_SIZE = 40;
+const COLLECTION_STATUS_LABEL: Record<FamilyCollectionStatus, string> = {
+  al_dia: 'Al día',
+  atencion: 'Requiere atención',
+  sin_recojo: 'Sin recojo',
+};
+const ORIGIN_LABEL: Record<string, string> = {
+  padron: 'Padrón oficial',
+  manual: 'Alta manual',
+  demo: 'Demostración',
+};
+
+function formatDetailDate(value?: string | null): string {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin fecha';
+  return new Intl.DateTimeFormat('es-PE', {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(date);
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return <View style={styles.detailRow}>
+    <Text type="smallBold" themeColor="textSecondary" style={styles.detailLabel}>{label}</Text>
+    <Text type="small" style={styles.detailValue}>{value}</Text>
+  </View>;
+}
 
 type DraftState = {
   dni: string;
@@ -87,6 +116,7 @@ export function SegregationRegistry() {
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmCode, setConfirmCode] = useState<string | null>(null);
+  const [detailCode, setDetailCode] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importDraft, setImportDraft] = useState<ParsedSegregationImport | null>(null);
   const [draft, setDraft] = useState<DraftState>(() => emptyDraft());
@@ -154,6 +184,12 @@ export function SegregationRegistry() {
     ].some((value) => (value || '').toLowerCase().includes(query));
   });
   const shown = visible.slice(0, limit);
+  const detailEntry = detailCode ? codes.find((item) => item.codigo === detailCode) ?? null : null;
+  const detailFamily = detailEntry ? familyFor(detailEntry) : null;
+  const detailCoordinate = detailEntry ? segregationCodeCoordinate(detailEntry) : null;
+  const detailRoute = detailEntry?.routeId
+    ? REAL_ROUTES.find((item) => item.id === detailEntry.routeId) ?? null
+    : null;
 
   const sourceNotice = source === 'supabase'
     ? 'Padrón conectado a Supabase (tabla codigos_segregacion). Los cambios se comparten con los celulares de los conductores y las casas ubicadas aparecen en el mapa de la ruta.'
@@ -586,6 +622,8 @@ export function SegregationRegistry() {
               <AppButton compact variant="outline" title="Cancelar" disabled={!!busy}
                 onPress={() => setConfirmCode(null)} />
             </> : <>
+              <AppButton compact variant="outline" icon="👁" title="Ver detalles"
+                disabled={!!busy} onPress={() => setDetailCode(entry.codigo)} />
               <AppButton compact variant="secondary" title={coordinate ? 'Cambiar punto' : 'Ubicar en mapa'}
                 disabled={!!busy} onPress={() => openLocator(entry.codigo, coordinate)} />
               <AppButton compact variant="outline" title={entry.activo ? 'Dar de baja' : 'Reactivar'}
@@ -605,6 +643,103 @@ export function SegregationRegistry() {
       onPress={() => setLimit((current) => current + PAGE_SIZE)} /> : null}
 
     <AppButton secondary title="Actualizar padrón" disabled={loading} onPress={() => void refresh()} />
+
+    <Modal visible={!!detailEntry} transparent animationType="slide" statusBarTranslucent
+      onRequestClose={() => setDetailCode(null)}>
+      <View style={styles.modalOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar detalle del vecino"
+          style={StyleSheet.absoluteFill} onPress={() => setDetailCode(null)} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+            {detailEntry ? <>
+              <View style={styles.detailHead}>
+                <View style={[styles.entryIcon, !detailEntry.activo && styles.entryIconMuted]}>
+                  <Text style={styles.entryEmoji}>🧑‍🌾</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text type="subtitle">{detailEntry.titular || 'Sin nombre registrado'}</Text>
+                  <Text type="small" themeColor="textSecondary">
+                    {detailEntry.dni ? `DNI ${detailEntry.dni}` : `Sin DNI · ${detailEntry.codigoVivienda || detailEntry.codigo}`}
+                  </Text>
+                </View>
+                <Badge tone={detailEntry.activo ? 'green' : 'gray'} dot>
+                  {detailEntry.activo ? 'Activo' : 'Inactivo'}
+                </Badge>
+              </View>
+
+              <View style={styles.detailGrid}>
+                <DetailRow label="Código" value={detailEntry.codigo} />
+                <DetailRow label="DNI" value={detailEntry.dni || 'Sin DNI'} />
+                {detailEntry.dniDeclarado && !detailEntry.dni
+                  ? <DetailRow label="DNI declarado" value={detailEntry.dniDeclarado} /> : null}
+                <DetailRow label="Nombre o familia" value={detailEntry.titular || 'Sin nombre registrado'} />
+                <DetailRow label="Dirección" value={detailEntry.direccion || detailEntry.sector || 'Sin dirección'} />
+                <DetailRow label="Sector" value={detailEntry.sector || 'Sin sector'} />
+                {detailEntry.zona ? <DetailRow label="Zona" value={detailEntry.zona} /> : null}
+                <DetailRow label="Ruta" value={detailRoute
+                  ? `${detailRoute.code} · ${detailRoute.sector}`
+                  : detailEntry.routeId ? detailEntry.routeId.replace('ruta-', 'RUTA ') : 'Sin ruta asignada'} />
+                {detailEntry.codigoVivienda ? <DetailRow label="Código de vivienda" value={detailEntry.codigoVivienda} /> : null}
+                {detailEntry.numeroPadron != null ? <DetailRow label="N° de padrón" value={String(detailEntry.numeroPadron)} /> : null}
+                {detailEntry.habitantes != null ? <DetailRow label="Habitantes" value={String(detailEntry.habitantes)} /> : null}
+                {detailEntry.celular ? <DetailRow label="Celular" value={detailEntry.celular} /> : null}
+                {detailEntry.correo ? <DetailRow label="Correo" value={detailEntry.correo} /> : null}
+                {detailEntry.tipoResiduos ? <DetailRow label="Tipo de residuos" value={detailEntry.tipoResiduos} /> : null}
+                {detailEntry.tipoEstablecimiento ? <DetailRow label="Tipo de establecimiento" value={detailEntry.tipoEstablecimiento} /> : null}
+                {detailEntry.participoAntes != null
+                  ? <DetailRow label="Participó antes" value={detailEntry.participoAntes ? 'Sí' : 'No'} /> : null}
+                {detailEntry.origen
+                  ? <DetailRow label="Origen" value={ORIGIN_LABEL[detailEntry.origen] || detailEntry.origen} /> : null}
+                <DetailRow label="Ubicación" value={detailCoordinate
+                  ? `${detailCoordinate.latitude.toFixed(5)}, ${detailCoordinate.longitude.toFixed(5)} · ${nearestRouteForCoordinate(detailCoordinate).name}`
+                  : 'Sin ubicación en el mapa'} />
+              </View>
+
+              <Text type="smallBold">Acumulado de recolección</Text>
+              <View style={styles.entryMetrics}>
+                <View style={styles.metric}>
+                  <Text style={styles.metricValue}>{formatKg(detailFamily?.totalKg ?? 0)} kg</Text>
+                  <Text style={styles.metricLabel}>acumulado</Text>
+                </View>
+                <View style={styles.metric}>
+                  <Text style={styles.metricValue}>{formatPoints(detailFamily?.points ?? 0)}</Text>
+                  <Text style={styles.metricLabel}>eco-puntos</Text>
+                </View>
+                <View style={styles.metric}>
+                  <Text style={styles.metricValue}>{detailFamily?.deliveries ?? 0}</Text>
+                  <Text style={styles.metricLabel}>entregas</Text>
+                </View>
+              </View>
+
+              {detailFamily ? <View style={styles.detailGrid}>
+                <DetailRow label="Última entrega" value={detailFamily.lastDelivery ? formatDetailDate(detailFamily.lastDelivery) : 'Sin entregas'} />
+                <DetailRow label="Días sin recojo" value={detailFamily.daysSinceLast != null ? `${detailFamily.daysSinceLast} día(s)` : '—'} />
+                <DetailRow label="Estado de recolección" value={COLLECTION_STATUS_LABEL[detailFamily.status] || detailFamily.status} />
+                <DetailRow label="Promedio por entrega" value={`${formatKg(detailFamily.averageKg)} kg`} />
+                <DetailRow label="Calidad del material"
+                  value={`Limpio ${formatKg(detailFamily.cleanKg)} kg · Mezclado ${formatKg(detailFamily.mixedKg)} kg · Contaminado ${formatKg(detailFamily.contaminatedKg)} kg`} />
+              </View> : null}
+
+              {detailFamily?.byMaterial.length ? <>
+                <Text type="smallBold">Materiales entregados</Text>
+                <View style={styles.detailGrid}>
+                  {detailFamily.byMaterial.map((item) => <View key={item.id} style={styles.detailItemRow}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                      <Text type="small">{item.label}</Text>
+                      <Text type="small" themeColor="textSecondary">{item.deliveries} entrega(s)</Text>
+                    </View>
+                    <Text type="smallBold">{formatKg(item.kg)} kg</Text>
+                  </View>)}
+                </View>
+              </> : null}
+
+              <AppButton variant="secondary" title="Cerrar" onPress={() => setDetailCode(null)} />
+            </> : null}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
 
     <Modal visible={!!locator} transparent animationType="slide" onRequestClose={() => { if (!busy) setLocator(null); }}>
       <View style={styles.modalOverlay}>
@@ -692,4 +827,10 @@ const styles = StyleSheet.create({
   sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: UI.border, marginBottom: 6 },
   sheetScroll: { flexShrink: 1 },
   sheetContent: { paddingHorizontal: 18, paddingBottom: 18, gap: 12 },
+  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  detailGrid: { gap: 8, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
+  detailRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  detailLabel: { minWidth: 110, color: UI.muted },
+  detailValue: { flex: 1, textAlign: 'right', color: UI.ink },
+  detailItemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
 });

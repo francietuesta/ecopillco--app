@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
@@ -161,6 +161,13 @@ function roleLabel(role: string) {
   return ROLES.find((item) => item.id === role)?.label ?? role;
 }
 
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return <View style={styles.detailRow}>
+    <Text type="smallBold" themeColor="textSecondary" style={styles.detailLabel}>{label}</Text>
+    <Text type="small" style={styles.detailValue}>{value}</Text>
+  </View>;
+}
+
 async function fetchUsers(): Promise<User[]> {
   const { data, error } = await supabase.from('usuarios').select('id, nombre, rol, activo');
   if (error) throw error;
@@ -275,6 +282,10 @@ export default function AdminDashboardScreen() {
   const typings = typingData.data.items;
   const typingSummary = summarizeWasteTyping(typings);
   const typingStops = groupWasteTyping(typings);
+  const [typingDetailId, setTypingDetailId] = useState<string | null>(null);
+  const typingDetail = typingDetailId
+    ? typingStops.find((stop) => stop.tipificacion_id === typingDetailId) ?? null
+    : null;
   const demoData = (hasPermission(profile, 'usuarios') && team.data.demo)
     || reportData.data.demo
     || fieldData.data.demo
@@ -416,6 +427,55 @@ export default function AdminDashboardScreen() {
 
   // Escritorio (>= 1024px): dashboard completo con barra lateral fija
   return <AppScreen title="Panel operativo" subtitle="Pillcomarca · Administración" back onBack={leavePanel} scroll={false} action={<SessionAction />}>
+    <Modal visible={!!typingDetail} transparent animationType="slide" statusBarTranslucent
+      onRequestClose={() => setTypingDetailId(null)}>
+      <View style={styles.modalOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar detalle de tipificación"
+          style={StyleSheet.absoluteFill} onPress={() => setTypingDetailId(null)} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
+            {typingDetail ? <>
+              <View style={styles.detailHead}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Text type="subtitle">{typingDetail.conductor_nombre || 'Conductor'} · {typingDetail.sector || 'Sin sector'}</Text>
+                  <Text type="small" themeColor="textSecondary">{formatRecordDate(typingDetail.created_at)}</Text>
+                </View>
+                <Badge tone={typingDetail.tipo_registro === 'segregacion' ? 'green' : 'blue'}>
+                  {typingKindLabel(typingDetail.tipo_registro)}
+                </Badge>
+              </View>
+              <View style={styles.detailGrid}>
+                <DetailRow label="Conductor" value={typingDetail.conductor_nombre || 'Sin nombre'} />
+                <DetailRow label="Sector" value={typingDetail.sector || 'Sin sector'} />
+                <DetailRow label="Tipo de registro" value={typingKindLabel(typingDetail.tipo_registro)} />
+                <DetailRow label="Total" value={`${formatKg(typingDetail.totalKg)} kg en ${typingDetail.items.length} material(es)`} />
+                {typingDetail.codigo_segregacion ? <DetailRow label="DNI / código" value={typingDetail.codigo_segregacion} /> : null}
+                <DetailRow label="Fecha" value={formatRecordDate(typingDetail.created_at)} />
+                {typingDetail.pending ? <DetailRow label="Sincronización" value="Pendiente de subir" /> : null}
+              </View>
+              <Text type="smallBold">Materiales clasificados</Text>
+              <View style={styles.detailGrid}>
+                {typingDetail.items.map((item) => <View key={item.id} style={styles.detailItemRow}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text type="small">{materialLabel(item.material)} · {formatKg(item.kg)} kg</Text>
+                    {item.observacion ? <Text type="small" themeColor="textSecondary">{item.observacion}</Text> : null}
+                  </View>
+                  <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
+                </View>)}
+              </View>
+              {typingDetail.evidencia_url
+                ? <Image source={{ uri: typingDetail.evidencia_url }} style={styles.detailPhoto}
+                    accessibilityLabel="Evidencia de la tipificación" />
+                : <View style={styles.detailNoPhoto}>
+                    <Text type="small" themeColor="textSecondary">Sin foto de evidencia</Text>
+                  </View>}
+              <AppButton variant="secondary" title="Cerrar" onPress={() => setTypingDetailId(null)} />
+            </> : null}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
     <View style={styles.desktopLayout}>
       <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
         <View style={styles.sidebarBrand}>
@@ -603,6 +663,10 @@ export default function AdminDashboardScreen() {
                     </View>)}
                   </View>
                 </View>
+                <View style={styles.actionButtons}>
+                  <AppButton compact variant="outline" icon="👁" title="Ver detalles"
+                    onPress={() => setTypingDetailId(stop.tipificacion_id)} />
+                </View>
               </Card>)}
             </>}
           <AppButton secondary title="Actualizar tipificaciones" disabled={typingData.loading} onPress={typingData.refresh} />
@@ -647,6 +711,10 @@ export default function AdminDashboardScreen() {
                     <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
                   </View>)}
                 </View>
+              </View>
+              <View style={styles.actionButtons}>
+                <AppButton compact variant="outline" icon="👁" title="Ver detalles"
+                  onPress={() => setTypingDetailId(stop.tipificacion_id)} />
               </View>
             </Card>)}
           <AppButton secondary title="Actualizar tipificaciones" disabled={typingData.loading} onPress={typingData.refresh} />
@@ -735,4 +803,24 @@ const styles = StyleSheet.create({
   // Acciones de registros y reportes
   dispatchInfo: { backgroundColor: UI.input, borderRadius: 12, borderWidth: 1, borderColor: UI.border, padding: 8 },
   actionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+
+  // Modal de detalle
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '92%', backgroundColor: UI.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    borderWidth: 1, borderColor: UI.border, paddingTop: 8,
+  },
+  sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: UI.border, marginBottom: 6 },
+  sheetContent: { paddingHorizontal: 18, paddingBottom: 18, gap: 12 },
+  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  detailGrid: { gap: 8, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
+  detailRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  detailLabel: { minWidth: 110, color: UI.muted },
+  detailValue: { flex: 1, textAlign: 'right', color: UI.ink },
+  detailItemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  detailPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  detailNoPhoto: {
+    alignItems: 'center', paddingVertical: 24, backgroundColor: UI.input,
+    borderRadius: 14, borderWidth: 1, borderColor: UI.border,
+  },
 });
