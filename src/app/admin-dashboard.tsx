@@ -36,6 +36,10 @@ import {
   summarizeFieldRecords, wasteLabel, type FieldRecord,
 } from '@/lib/field-records';
 import {
+  fetchWasteTyping, groupWasteTyping, materialLabel, stateLabel, stateTone,
+  summarizeWasteTyping, typingKindLabel, type WasteTypingRow,
+} from '@/lib/waste-typing';
+import {
   ADMIN_PERMISSIONS, DEMO_FIELD_RECORDS, DEMO_REPORTS, DEMO_USERS, type AdminUser,
 } from '@/lib/demo-admin';
 
@@ -103,8 +107,8 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
   },
   Registros: {
     badge: 'Módulo 2 · trabajo de campo',
-    title: 'Pesajes e incidencias',
-    subtitle: 'Resumen de lo que registran los conductores durante la jornada de recolección.',
+    title: 'Pesajes, incidencias\ny tipificación',
+    subtitle: 'Resumen de lo que registran los conductores durante la jornada: pesajes, incidencias y tipificación de residuos.',
   },
   Segregación: {
     badge: 'Módulo 8 · segregación en origen',
@@ -197,6 +201,14 @@ async function loadFieldRecords(): Promise<LoadResult<FieldRecord>> {
   }
 }
 
+async function loadWasteTyping(): Promise<LoadResult<WasteTypingRow>> {
+  try {
+    return { items: await fetchWasteTyping(), demo: false };
+  } catch {
+    return { items: [], demo: true };
+  }
+}
+
 /**
  * Contenido de la pestaña Monitoreo. Se separa del Dashboard para que la
  * simulación de la flota (que actualiza posiciones cada segundo) solo vuelva a
@@ -256,12 +268,17 @@ export default function AdminDashboardScreen() {
   const team = useRemoteData(loadUsers, { items: [] as User[], demo: false });
   const reportData = useRemoteData(loadReports, { items: [] as Report[], demo: false });
   const fieldData = useRemoteData(loadFieldRecords, { items: [] as FieldRecord[], demo: false });
+  const typingData = useRemoteData(loadWasteTyping, { items: [] as WasteTypingRow[], demo: false });
   const users = team.data.items;
   const reports = reportData.data.items;
   const records = fieldData.data.items;
+  const typings = typingData.data.items;
+  const typingSummary = summarizeWasteTyping(typings);
+  const typingStops = groupWasteTyping(typings);
   const demoData = (hasPermission(profile, 'usuarios') && team.data.demo)
     || reportData.data.demo
-    || fieldData.data.demo;
+    || fieldData.data.demo
+    || typingData.data.demo;
   const [dashboardDesde, setDashboardDesde] = useState('');
   const [dashboardHasta, setDashboardHasta] = useState('');
   const fieldSummary = summarizeFieldRecords(records);
@@ -548,6 +565,47 @@ export default function AdminDashboardScreen() {
               </Card>)}
             </> : null}
           <AppButton secondary title="Actualizar registros" disabled={fieldData.loading} onPress={fieldData.refresh} />
+
+          <SectionTitle action={<Badge tone="gray">{typingSummary.stops} paradas</Badge>}>
+            Tipificación de residuos
+          </SectionTitle>
+          {typingData.data.demo ? <Notice>
+            Tipificación no disponible: la tabla registros_residuos aún no existe en Supabase. Aplica la migración del Módulo de Tipificación.
+          </Notice> : null}
+          {typingData.loading ? <ActivityIndicator color={UI.primary} /> : !typingSummary.stops
+            ? <EmptyState title="Sin tipificaciones" description="Cuando los conductores guarden su primera tipificación (camión o segregación) aparecerá aquí." icon="♻️" />
+            : <>
+              <View style={styles.grid}>
+                <Stat value={formatKg(typingSummary.totalKg)} label="kg tipificados" icon="♻️" />
+                <Stat value={typingSummary.stops} label="paradas registradas" icon="📍" />
+                <Stat value={typingSummary.rows} label="materiales clasificados" icon="▤" />
+              </View>
+              <SectionTitle>Últimas tipificaciones</SectionTitle>
+              {typingStops.slice(0, 10).map((stop) => <Card key={stop.tipificacion_id}>
+                <View style={styles.recordHeader}>
+                  <Badge tone={stop.tipo_registro === 'segregacion' ? 'green' : 'blue'}>
+                    {typingKindLabel(stop.tipo_registro)}
+                  </Badge>
+                  <Text type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
+                    {formatRecordDate(stop.created_at)}
+                  </Text>
+                </View>
+                <View style={styles.recordBody}>
+                  {stop.evidencia_url ? <Image source={{ uri: stop.evidencia_url }} style={styles.thumbnail} accessibilityLabel="Evidencia de la tipificación" /> : null}
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text type="subtitle">{stop.conductor_nombre || 'Conductor'} · {stop.sector}</Text>
+                    <Text type="small" themeColor="textSecondary">
+                      {formatKg(stop.totalKg)} kg en {stop.items.length} material(es){stop.codigo_segregacion ? ` · DNI ${stop.codigo_segregacion}` : ''}
+                    </Text>
+                    {stop.items.map((item) => <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Text type="small">{materialLabel(item.material)} · {formatKg(item.kg)} kg</Text>
+                      <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
+                    </View>)}
+                  </View>
+                </View>
+              </Card>)}
+            </>}
+          <AppButton secondary title="Actualizar tipificaciones" disabled={typingData.loading} onPress={typingData.refresh} />
         </> : null}
 
         {activeTab === 'Campañas (beneficios)' ? <BenefitManager /> : null}
