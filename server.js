@@ -89,7 +89,7 @@ app.use((req, res, next) => {
       "font-src 'self' data:",
       "media-src 'self' data: blob:",
       "worker-src 'self' blob:",
-      "frame-src 'self' blob: data:",
+      "frame-src 'self' blob: data: https://supabase.ecopillco.com",
       "connect-src 'self' blob: data: https://supabase.ecopillco.com wss://supabase.ecopillco.com https://tile.openstreetmap.org https://tile.googleapis.com https://exp.host https://api.expo.dev",
       'upgrade-insecure-requests',
     ].join('; '),

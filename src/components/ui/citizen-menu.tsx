@@ -12,7 +12,7 @@ export type CitizenMenuOption = { label: string; icon: string; href: Href };
 /**
  * Menú desplegable del ciudadano: Inicio, Novedades, Avisos, Beneficios,
  * Alerta Ciudadana (reportes), Mi domicilio, Mapa en vivo,
- * Cronograma distrital y Política de privacidad.
+ * Cronograma distrital, Calificar el servicio y Política de privacidad.
  */
 export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Inicio', icon: '🏠', href: '/' },
@@ -24,6 +24,7 @@ export const CITIZEN_MENU_OPTIONS: CitizenMenuOption[] = [
   { label: 'Mi domicilio', icon: '🏠', href: '/citizen-map' },
   { label: 'Mapa en vivo', icon: '🗺️', href: '/citizen-live-map' },
   { label: 'Cronograma distrital', icon: '🗓️', href: '/schedule' },
+  { label: 'Calificar el servicio', icon: '⭐', href: '/rating' },
   { label: 'Cómo funciona la app', icon: '🎓', href: { pathname: '/citizen-tour', params: { replay: '1' } } },
   { label: 'Tutoriales', icon: '📚', href: '/tutorials' },
   { label: 'Mi perfil', icon: '👤', href: '/account' },

@@ -10,19 +10,14 @@ type ConductorMenuOption = { label: string; icon: string; detail: string; href: 
 
 /**
  * Menú desplegable del conductor: tipificación de residuos primero, su
- * registro del mes, el mapa, la ruta y el resto de módulos; el perfil queda
- * junto a la política de privacidad.
+ * registro del mes, avisos, reportes y la política de privacidad.
  */
 export const CONDUCTOR_MENU_OPTIONS: ConductorMenuOption[] = [
-  { label: 'Tipificación de residuos', icon: '♻️', detail: 'Clasificación y pesajes de cada parada', href: '/waste-typing' },
-  { label: 'Control del mes', icon: '📊', detail: 'kg, registros, incidencias y usuarios atendidos', href: '/driver-month' },
-  { label: 'Mapa', icon: '🗺️', detail: 'Camión y sector en tiempo real', href: '/collector-map' },
-  { label: 'Mapa en vivo', icon: '🧭', detail: 'Pantalla completa del recorrido', href: '/collector-live-map' },
-  { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo de limpieza', href: '/notifications' },
-  { label: 'Reportes de incidentes', icon: '⚠️', detail: 'Obstáculos, rechazos y problemas de la ruta', href: '/help-tutorials' },
-  { label: 'Registro operativo', icon: '📝', detail: 'Novedades del recorrido en campo', href: '/field-registro' },
-  { label: 'Mi perfil', icon: '👤', detail: 'Tus datos, ruta y actividad', href: '/account' },
-  { label: 'Política de privacidad', icon: '🛡️', detail: 'Cómo tratamos tus datos', href: '/privacy' },
+  { label: 'Tipificación', icon: '♻️', detail: 'Registrar residuos', href: '/waste-typing' },
+  { label: 'Control del mes', icon: '📊', detail: 'Tus kg y registros', href: '/driver-month' },
+  { label: 'Avisos', icon: '🔔', detail: 'Mensajes del equipo', href: '/notifications' },
+  { label: 'Reportes de incidentes', icon: '⚠️', detail: 'Problemas en la ruta', href: '/help-tutorials' },
+  { label: 'Política de privacidad', icon: '🛡️', detail: 'Tus datos personales', href: '/privacy' },
 ];
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -48,7 +43,7 @@ export function ConductorMenu({ active }: { active?: string }) {
   const close = () => { if (!busy) setOpen(false); };
   const go = (option: ConductorMenuOption) => {
     setOpen(false);
-    if (option.href === '/privacy' || option.href === '/account') router.push(option.href);
+    if (option.href === '/privacy') router.push(option.href);
     else router.replace(option.href);
   };
   const handleSignOut = async () => {

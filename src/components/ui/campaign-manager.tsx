@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { pickImageFromLibrary } from '@/lib/pick-image';
+import { pickPdfFile } from '@/lib/pick-file';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
@@ -10,7 +11,7 @@ import {
   CAMPAIGN_TYPES, CAMPAIGN_UI,
   addDaysToStamp, campaignAudienceMeta, campaignDateRange, campaignDateStamp, campaignStatus, campaignStatusMeta,
   campaignTypeMeta, deleteCampaign, draftFromCampaign, emptyCampaignDraft, formatInterval,
-  frequencyLabel, loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner,
+  frequencyLabel, loadCampaigns, saveCampaign, sortCampaigns, uploadCampaignBanner, uploadCampaignPdf,
   validateCampaignDraft, type Campaign, type CampaignAudience, type CampaignDraft, type CampaignSource, type CampaignStatus,
 } from '@/lib/campaigns';
 
@@ -57,6 +58,7 @@ export function CampaignManager() {
   const [draft, setDraft] = useState<CampaignDraft>(emptyCampaignDraft);
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [pickingPdf, setPickingPdf] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -106,8 +108,22 @@ export function CampaignManager() {
     }
   };
 
+  const pickPdf = async () => {
+    if (pickingPdf || saving) return;
+    setPickingPdf(true);
+    setError('');
+    try {
+      const picked = await pickPdfFile();
+      if (picked) patch({ pdfUrl: picked.uri, pdfName: picked.name });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos abrir el selector de archivos.');
+    } finally {
+      setPickingPdf(false);
+    }
+  };
+
   const submit = async () => {
-    if (saving || picking) return;
+    if (saving || picking || pickingPdf) return;
     const problem = validateCampaignDraft(draft);
     if (problem) { setError(problem); return; }
     setSaving(true); setError(''); setNotice('');
@@ -121,7 +137,16 @@ export function CampaignManager() {
         }
         imageUrl = uploaded;
       }
-      const result = await saveCampaign({ ...draft, imageUrl });
+      let pdfUrl = draft.pdfUrl?.trim() || null;
+      if (pdfUrl && !/^https?:\/\//i.test(pdfUrl)) {
+        const uploaded = await uploadCampaignPdf(pdfUrl, profile?.id || 'admin');
+        if (!uploaded) {
+          setError('No pudimos subir el PDF. Usa un archivo PDF de menos de 10 MB, revisa tu conexión y confirma que la migración del PDF esté aplicada en Supabase.');
+          return;
+        }
+        pdfUrl = uploaded;
+      }
+      const result = await saveCampaign({ ...draft, imageUrl, pdfUrl });
       setCampaigns((list) => sortCampaigns([
         result.campaign,
         ...list.filter((item) => item.id !== result.campaign.id),
@@ -191,6 +216,7 @@ export function CampaignManager() {
   const selectedAudience = campaignAudienceMeta(draft.audience);
   const selectedFrequency = CAMPAIGN_FREQUENCIES.find((item) => item.id === draft.frequency) ?? CAMPAIGN_FREQUENCIES[0];
   const localImage = !!draft.imageUrl && !/^https?:\/\//i.test(draft.imageUrl);
+  const localPdf = !!draft.pdfUrl && !/^https?:\/\//i.test(draft.pdfUrl);
 
   return <View style={styles.wrap}>
     <View style={styles.titleRow}>
@@ -266,6 +292,12 @@ export function CampaignManager() {
             <Text style={styles.metaIcon}>🔗</Text>
             <Text style={styles.metaText} numberOfLines={1}>
               {campaign.ctaLabel}{campaign.ctaUrl ? ` · ${campaign.ctaUrl}` : ' · botón de cierre'}
+            </Text>
+          </View> : null}
+          {campaign.pdfUrl ? <View style={styles.metaRow}>
+            <Text style={styles.metaIcon}>📄</Text>
+            <Text style={styles.metaText} numberOfLines={1}>
+              PDF adjunto{campaign.pdfName ? ` · ${campaign.pdfName}` : ''}
             </Text>
           </View> : null}
         </View>
@@ -370,6 +402,32 @@ export function CampaignManager() {
           </View>
 
           <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Documento PDF adjunto (opcional)</Text>
+            {draft.pdfUrl ? <View style={styles.pdfPreview}>
+              <Text style={styles.pdfIcon}>📄</Text>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={styles.pdfName} numberOfLines={1}>{draft.pdfName || 'documento.pdf'}</Text>
+                <Text type="small" style={{ color: CAMPAIGN_UI.muted }}>
+                  {localPdf ? 'PDF seleccionado. Se subirá al guardar el pop-up.' : 'PDF publicado en Supabase.'}
+                </Text>
+              </View>
+            </View> : <View style={styles.pdfEmpty}>
+              <Text style={styles.previewIcon}>📄</Text>
+              <Text type="small" style={{ color: CAMPAIGN_UI.muted }}>Sin PDF adjunto</Text>
+            </View>}
+            <View style={styles.imageActions}>
+              <AppButton compact variant="secondary"
+                title={pickingPdf ? 'Abriendo archivos…' : draft.pdfUrl ? 'Cambiar PDF' : 'Subir PDF'}
+                loading={pickingPdf} disabled={saving} onPress={() => void pickPdf()} />
+              {draft.pdfUrl ? <AppButton compact variant="secondary" title="Quitar PDF"
+                disabled={saving || pickingPdf} onPress={() => patch({ pdfUrl: null, pdfName: '' })} /> : null}
+            </View>
+            <Text type="small" style={styles.hint}>
+              PDF de hasta 10 MB. En la app del ciudadano el pop-up mostrará los botones “Ver PDF” y “Descargar PDF”.
+            </Text>
+          </View>
+
+          <View style={styles.formGroup}>
             <Text type="smallBold" style={styles.formLabel}>Frecuencia de aparición</Text>
             <Chips values={CAMPAIGN_FREQUENCIES.map((item) => item.label)} value={selectedFrequency.label}
               onChange={(label) => {
@@ -442,7 +500,7 @@ export function CampaignManager() {
 
         <View style={styles.modalFooter}>
           <AppButton color={CAMPAIGN_UI.primary} title={saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Crear pop-up'}
-            loading={saving} disabled={picking} onPress={() => void submit()} />
+            loading={saving} disabled={picking || pickingPdf} onPress={() => void submit()} />
           <AppButton variant="secondary" title="Cancelar" disabled={saving} onPress={() => setEditing(false)} />
         </View>
       </SafeAreaView>
@@ -496,6 +554,16 @@ const styles = StyleSheet.create({
   },
   previewIcon: { fontSize: 26, lineHeight: 32 },
   imageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pdfPreview: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 12,
+    borderWidth: 1, borderColor: CAMPAIGN_UI.border, backgroundColor: CAMPAIGN_UI.surface,
+  },
+  pdfIcon: { fontSize: 22, lineHeight: 28 },
+  pdfName: { color: CAMPAIGN_UI.ink, fontSize: 13, lineHeight: 18, fontWeight: '700' },
+  pdfEmpty: {
+    borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: CAMPAIGN_UI.border,
+    backgroundColor: CAMPAIGN_UI.surface, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
   dateRow: { flexDirection: 'row', gap: 10 },
   dateField: { flex: 1, minWidth: 0 },
   modalFooter: {

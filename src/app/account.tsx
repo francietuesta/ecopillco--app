@@ -175,7 +175,6 @@ export default function AccountScreen() {
           <DataRow icon="🕒" label="Horario" value={route.schedule} />
           <DataRow icon="🗓️" label="Días" value={route.days} />
           <DataRow icon="🛣️" label="Calles" value={route.streets} />
-          <AppButton variant="secondary" icon="🗺️" title="Ver mapa de mi ruta" onPress={() => router.push('/collector-map')} />
         </> : <Text type="small" themeColor="textSecondary">No hay una ruta asignada todavía.</Text>}
       </Card>
 

@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { File, UploadType } from 'expo-file-system';
 import { supabase, supabaseAnonKey, supabaseUrl } from '@/lib/supabase';
-import { extensionForMime, UnsafeUploadError, validateImageBlob } from '@/lib/upload-guard';
+import { extensionForMime, UnsafeUploadError, validateImageBlob, validatePdfBlob } from '@/lib/upload-guard';
 
 export type UploadImageOptions = {
   /** URI local (`file://`, `content://`, `blob:`) o `data:` de la imagen. */
@@ -18,7 +18,7 @@ export type UploadImageOptions = {
 /** La sesión venció y no se pudo renovar: hay que volver a iniciar sesión. */
 export class UploadSessionError extends Error {
   constructor() {
-    super('Tu sesión expiró. Cierra sesión, vuelve a entrar y sube la imagen otra vez.');
+    super('Tu sesión expiró. Cierra sesión, vuelve a entrar y sube el archivo otra vez.');
     this.name = 'UploadSessionError';
   }
 }
@@ -209,6 +209,98 @@ export async function uploadImage({
   } catch (error) {
     if (error instanceof UploadSessionError || error instanceof UnsafeUploadError) throw error;
     console.error('No se pudo preparar la imagen para Supabase Storage', error);
+    lastUploadFailure = {
+      bucket, detail: error instanceof Error ? error.message : String(error),
+    };
+    return null;
+  }
+}
+
+export type UploadPdfOptions = {
+  /** URI local (`file://`, `content://`, `blob:`) del PDF seleccionado. */
+  uri: string;
+  /** Bucket público de Supabase Storage. */
+  bucket: string;
+  /** Nombre visible en los mensajes de validación. */
+  label?: string;
+  upsert?: boolean;
+  /** Ruta dentro del bucket; recibe la extensión real detectada. */
+  path: (extension: string) => string;
+};
+
+/**
+ * Sube un PDF a un bucket público de Supabase Storage. Igual que `uploadImage`,
+ * renueva la sesión antes de subir y usa el `Blob` en web o `expo-file-system`
+ * en Android/iOS. A diferencia de las imágenes, un PDF no se puede incrustar
+ * como data URL, así que si falla la subida devuelve `null`.
+ */
+export async function uploadPdf({
+  uri, bucket, label = 'El PDF', upsert = false, path,
+}: UploadPdfOptions): Promise<string | null> {
+  if (/^https?:\/\//i.test(uri)) return uri;
+  lastUploadFailure = null;
+  try {
+    if (Platform.OS === 'web') {
+      const token = await ensureAccessToken();
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const mime = await validatePdfBlob(blob, label, blob.type);
+      const objectPath = path('pdf');
+      const storage = supabase.storage.from(bucket);
+      const { error } = await storage.upload(objectPath, blob, {
+        contentType: mime,
+        upsert,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (error) {
+        console.error('No se pudo subir el PDF a Supabase Storage', {
+          bucket, objectPath, message: error.message, statusCode: error.statusCode,
+        });
+        lastUploadFailure = {
+          bucket, status: error.statusCode, detail: readableSupabaseError(error.message),
+        };
+        if (isSessionError(error.message || '', error.statusCode)) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          throw new UploadSessionError();
+        }
+        return null;
+      }
+      return storage.getPublicUrl(objectPath).data.publicUrl;
+    }
+
+    const token = await ensureAccessToken();
+    const file = new File(uri);
+    const mime = await validatePdfBlob(file, label, file.type || undefined);
+    const objectPath = path('pdf');
+    const result = await file.upload(`${supabaseUrl}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
+      httpMethod: 'POST',
+      uploadType: UploadType.BINARY_CONTENT,
+      mimeType: mime,
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${token}`,
+        'cache-control': 'max-age=3600',
+        'x-upsert': upsert ? 'true' : 'false',
+        'Content-Type': mime,
+      },
+    });
+    if (result.status < 200 || result.status >= 300) {
+      console.error('No se pudo subir el PDF a Supabase Storage', {
+        bucket, objectPath, status: result.status, body: result.body,
+      });
+      lastUploadFailure = {
+        bucket, status: result.status, detail: readableSupabaseError(result.body),
+      };
+      if (isSessionError(result.body || '', result.status)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        throw new UploadSessionError();
+      }
+      return null;
+    }
+    return `${supabaseUrl}/storage/v1/object/public/${bucket}/${encodePath(objectPath)}`;
+  } catch (error) {
+    if (error instanceof UploadSessionError || error instanceof UnsafeUploadError) throw error;
+    console.error('No se pudo preparar el PDF para Supabase Storage', error);
     lastUploadFailure = {
       bucket, detail: error instanceof Error ? error.message : String(error),
     };

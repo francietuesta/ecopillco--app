@@ -25,7 +25,11 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
 .eco-cluster-emoji{font-size:12px;line-height:13px}.eco-cluster-count{font-size:11px;line-height:12px;font-weight:800}
 .eco-fit-houses a{width:auto!important;height:30px;line-height:30px;padding:0 10px;font-size:11px;font-weight:800;color:#0B4CA8;display:flex!important;align-items:center;justify-content:center;gap:4px;text-decoration:none;white-space:nowrap}
 .eco-truck{width:38px;height:38px;border-radius:13px}.eco-stop{background:#0F2137}.eco-popup{max-width:210px;white-space:normal;line-height:1.5}
-.eco-live .leaflet-top.leaflet-left{display:none}.eco-live .leaflet-bottom{bottom:var(--eco-bottom,16px)}
+.leaflet-container.leaflet-grab{cursor:grab}.leaflet-container.leaflet-dragging,.leaflet-container.leaflet-dragging .leaflet-grab{cursor:grabbing}
+.eco-live .leaflet-bottom{bottom:var(--eco-bottom,16px)}
+.eco-live .leaflet-top.leaflet-left{display:block;top:auto;bottom:calc(var(--eco-bottom,16px) + 50px);left:auto;right:10px;margin:0}
+.eco-live .leaflet-top.leaflet-left .leaflet-control{margin:0}
+.eco-live .leaflet-control-zoom a{width:42px;height:42px;line-height:40px;font-size:24px;font-weight:800}
 #map.eco-drawing .leaflet-top.leaflet-left{display:block}
 #notice{position:absolute;bottom:24px;left:10px;right:10px;z-index:1000;background:white;padding:8px 12px;border-radius:10px;font-size:12px;color:#64748B;pointer-events:none}
 #map.eco-drawing{cursor:crosshair}
@@ -51,6 +55,8 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
   window.ecopillcoStart=function(){
     if(!window.L){window.ecopillcoFailed();return;}
     var map=L.map('map',{scrollWheelZoom:false,preferCanvas:true,maxZoom:18}).setView([-9.9615,-76.2442],15);
+    // Arrastrar con el mouse (cursor de mano) siempre disponible en vistas de solo lectura.
+    map.dragging.enable();
     var OSM_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     var ESRI_IMAGERY_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
     var ESRI_IMAGERY_ATTR='Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
@@ -93,7 +99,13 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
         : ESRI_IMAGERY_URL;
       var attribution=usingProxy&&baseAttr?baseAttr:ESRI_IMAGERY_ATTR;
       notice('Cargando vista satélite…');
-      var layer=L.tileLayer(url,{maxZoom:19,attribution:attribution}).addTo(map);
+      // En Pillco Marca Esri solo tiene imagen hasta zoom 17: por encima de ese
+      // nivel devuelve teselas grises "Map data not yet available". Con
+      // maxNativeZoom Leaflet sigue pidiendo z17 y amplía la imagen al acercar,
+      // en lugar de mostrar teselas vacías.
+      var layerOptions={maxZoom:19,attribution:attribution};
+      if(!usingProxy)layerOptions.maxNativeZoom=17;
+      var layer=L.tileLayer(url,layerOptions).addTo(map);
       baseLayer=layer;
       var loaded=false;
       layer.once('tileload',function(){loaded=true;hideNotice();});
@@ -139,7 +151,11 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
         .then(function(data){
           if(token!==tileRequest)return;
           if(!data||typeof data.session!=='string'||!data.session)throw new Error('session');
-          var layer=L.tileLayer(config.url+'?session='+encodeURIComponent(data.session)+'&key='+encodeURIComponent(config.apiKey),{maxZoom:22,attribution:config.attribution||''}).addTo(map);
+          // La imagen satelital de Google Tiles no cubre todos los niveles en
+          // zonas rurales; ampliamos desde z20 para evitar teselas sin datos.
+          var googleOptions={maxZoom:22,attribution:config.attribution||''};
+          if(wanted==='satellite')googleOptions.maxNativeZoom=20;
+          var layer=L.tileLayer(config.url+'?session='+encodeURIComponent(data.session)+'&key='+encodeURIComponent(config.apiKey),googleOptions).addTo(map);
           googleLayer=layer;
           layer.once('tileload',function(){hideNotice();removeBaseLayer();});
           layer.on('tileerror',function(){

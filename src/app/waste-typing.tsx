@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { WasteTypingForm } from '@/components/waste-typing-form';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
@@ -19,6 +20,7 @@ export default function WasteTypingScreen() {
   const [pending, setPending] = useState<WasteTypingRow[]>([]);
   const [syncing, setSyncing] = useState(true);
   const [syncMessage, setSyncMessage] = useState('');
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -28,7 +30,7 @@ export default function WasteTypingScreen() {
         if (!active) return;
         setPending(queued);
         if (synced > 0) {
-          setSyncMessage(`✓ ${synced} fila(s) pendiente(s) sincronizada(s) con Supabase.`);
+          setSyncMessage(`✓ ${synced} registro(s) subido(s).`);
           refresh();
         }
       })
@@ -48,8 +50,8 @@ export default function WasteTypingScreen() {
       const synced = await syncPendingWasteTyping();
       setPending(await pendingWasteTyping());
       setSyncMessage(synced > 0
-        ? `✓ ${synced} fila(s) sincronizada(s) con Supabase.`
-        : 'Aún no hay conexión o falta la migración de registros_residuos. Las filas siguen guardadas en este dispositivo.');
+        ? `✓ ${synced} registro(s) subido(s).`
+        : 'Sin conexión. Los datos siguen guardados en este dispositivo.');
       if (synced > 0) refresh();
     } finally {
       setSyncing(false);
@@ -64,22 +66,28 @@ export default function WasteTypingScreen() {
   const stops = groupWasteTyping(merged);
   const maxMaterialKg = Math.max(1, ...summary.byMaterial.map((item) => item.kg));
 
-  return <AppScreen title="Tipificación" subtitle="EcoPillco · Conductor / Cuadrilla">
-    <WasteTypingForm onSaved={() => void refreshLocal()} />
+  const finish = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/collector-route');
+  };
 
-    <SectionTitle>Resumen de la tipificación</SectionTitle>
+  return <AppScreen key={formKey} title="Tipificación" subtitle="EcoPillco · Conductor / Cuadrilla">
+    <WasteTypingForm onSaved={() => void refreshLocal()}
+      onContinue={() => setFormKey((value) => value + 1)} onFinish={finish} />
+
+    <SectionTitle>Resumen</SectionTitle>
     <View style={styles.metrics}>
-      <Stat value={formatKg(summary.totalKg)} label="kg tipificados" />
+      <Stat value={formatKg(summary.totalKg)} label="kg" />
       <Stat value={summary.stops} label="paradas" />
-      <Stat value={summary.rows} label="categorías" />
+      <Stat value={summary.rows} label="registros" />
     </View>
 
     {syncMessage ? <Notice success>{syncMessage}</Notice> : null}
-    {pending.length ? <Notice>{pending.length} fila(s) detallada(s) guardada(s) en este dispositivo, pendiente(s) de sincronizar con Supabase.</Notice> : null}
-    {error ? <Notice error>No pudimos consultar las tipificaciones de Supabase. Las nuevas se guardarán localmente hasta aplicar la migración de registros_residuos o recuperar la conexión.</Notice> : null}
-    {pending.length || error ? <AppButton variant="secondary" title="Reintentar sincronización" loading={syncing} onPress={() => void retrySync()} /> : null}
+    {pending.length ? <Notice>{pending.length} pendiente(s) de subir.</Notice> : null}
+    {error ? <Notice error>Sin conexión. Se guardará en el dispositivo.</Notice> : null}
+    {pending.length || error ? <AppButton variant="secondary" title="Reintentar subir" loading={syncing} onPress={() => void retrySync()} /> : null}
 
-    <SectionTitle>Desglose por tipo de material</SectionTitle>
+    <SectionTitle>Por material</SectionTitle>
     <Card>
       {summary.byMaterial.some((item) => item.count) ? summary.byMaterial.filter((item) => item.count).map((item) => <View key={item.id} style={styles.barRow}>
         <View style={styles.barHead}>
@@ -92,10 +100,10 @@ export default function WasteTypingScreen() {
         <View style={styles.barTrack}>
           <View style={[styles.barFill, { width: `${Math.round(item.kg / maxMaterialKg * 100)}%`, backgroundColor: materialColor(item.id) }]} />
         </View>
-      </View>) : <Text type="small" themeColor="textSecondary">Aún no hay materiales tipificados. Guarda la primera parada con el formulario de arriba.</Text>}
+      </View>) : <Text type="small" themeColor="textSecondary">Sin materiales aún.</Text>}
     </Card>
 
-    <SectionTitle action={<Badge tone="gray" dot>{stops.length}</Badge>}>Últimas paradas tipificadas</SectionTitle>
+    <SectionTitle action={<Badge tone="gray" dot>{stops.length}</Badge>}>Últimas paradas</SectionTitle>
     {loading && !merged.length ? <ActivityIndicator color={UI.primary} /> : stops.length ? stops.slice(0, 20).map((stop) => <Card key={stop.tipificacion_id}>
       <View style={styles.stopHead}>
         <Badge tone={stop.tipo_registro === 'segregacion' ? 'blue' : 'gray'}>
@@ -126,7 +134,7 @@ export default function WasteTypingScreen() {
         <Text type="smallBold" style={styles.itemKg}>{formatKg(item.kg)} kg</Text>
       </View>)}
       {stop.items[0]?.observacion ? <Text type="small" themeColor="textSecondary">{stop.items[0].observacion}</Text> : null}
-    </Card>) : <EmptyState title="Sin tipificaciones todavía" description="Selecciona los materiales de tu primera parada en el formulario de arriba." icon="♻️" />}
+    </Card>) : <EmptyState title="Sin registros" description="Registra tu primera parada arriba." icon="♻️" />}
   </AppScreen>;
 }
 

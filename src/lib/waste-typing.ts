@@ -59,6 +59,22 @@ export const WASTE_TYPING_KINDS: {
   { id: 'segregacion', label: 'Segregación', detail: 'Material separado en origen; escanea el QR del vecino.', icon: '♻️' },
 ];
 
+/**
+ * Categorías simples para el formulario del conductor. Agrupan el catálogo
+ * detallado del manifiesto en seis opciones fáciles de elegir y cada una se
+ * guarda con un material válido de `registros_residuos`.
+ */
+export const SIMPLE_MATERIAL_CATEGORIES: {
+  label: string; material: MaterialType; icon: string; color: string;
+}[] = [
+  { label: 'Papel', material: 'papel_mixto', icon: '📄', color: '#0284C7' },
+  { label: 'Cartón', material: 'carton_a', icon: '📦', color: '#B45309' },
+  { label: 'Plástico', material: 'plastico_pet', icon: '🧴', color: '#2563EB' },
+  { label: 'Vidrio', material: 'botella_vidrio', icon: '🍾', color: '#0E7490' },
+  { label: 'Metal', material: 'chatarra', icon: '🔩', color: '#4B5563' },
+  { label: 'Otros', material: 'otros', icon: '♻️', color: '#F28A1E' },
+];
+
 export const MATERIAL_TYPES: {
   id: MaterialType; label: string; detail: string; icon: string; color: string; group: MaterialGroup;
 }[] = [

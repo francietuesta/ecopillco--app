@@ -75,7 +75,8 @@ function CitizenHome() {
   if (!isGuest && policyAccepted === null) return <View style={styles.tourGate}>
     <ActivityIndicator color={UI.primary} accessibilityLabel="Preparando tu ingreso" />
   </View>;
-  if (!isGuest && !policyAccepted) return <Redirect href="/data-policy" />;
+  // La ruta es nueva: se castea para no depender de los tipos generados por el servidor de desarrollo.
+  if (!isGuest && !policyAccepted) return <Redirect href={'/data-policy' as Href} />;
   if (!isGuest && tourSeen === null) return <View style={styles.tourGate}>
     <ActivityIndicator color={UI.primary} accessibilityLabel="Preparando la guía de bienvenida" />
   </View>;

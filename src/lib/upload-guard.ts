@@ -8,6 +8,7 @@
  */
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'] as const;
 
 type ImageMime = (typeof ALLOWED_IMAGE_MIME)[number];
@@ -110,6 +111,29 @@ export async function validateImageBlob(blob: Blob, label = 'La imagen', fallbac
     firstBytesHex: preview ? Array.from(preview).map((byte) => byte.toString(16).padStart(2, '0')).join(' ') : '(ilegible)',
   });
   throw new UnsafeUploadError(`${label} está en un formato no admitido. Usa una foto JPG, PNG o WebP.`);
+}
+
+/**
+ * Valida un PDF adjunto: tamaño máximo y firma binaria `%PDF-`. Si no se
+ * pueden leer los primeros bytes (raro), se acepta el tipo declarado por el
+ * sistema operativo.
+ */
+export async function validatePdfBlob(blob: Blob, label = 'El PDF', fallbackMime?: string): Promise<'application/pdf'> {
+  if (!blob || !blob.size) {
+    throw new UnsafeUploadError(`${label} está vacío. Vuelve a seleccionar el archivo.`);
+  }
+  if (blob.size > MAX_PDF_BYTES) {
+    throw new UnsafeUploadError(`${label} pesa ${formatMegabytes(blob.size)}. El máximo permitido es 10 MB.`);
+  }
+  const bytes = await readFirstBytes(blob, 8);
+  if (bytes && bytes.length >= 5) {
+    const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
+    if (isPdf) return 'application/pdf';
+    throw new UnsafeUploadError(`${label} no parece un PDF válido. Elige un archivo .pdf.`);
+  }
+  const declared = String(fallbackMime || (blob as Blob).type || '').trim().toLowerCase();
+  if (declared === 'application/pdf') return 'application/pdf';
+  throw new UnsafeUploadError(`${label} debe ser un archivo PDF (.pdf).`);
 }
 
 /** Extensión segura para el MIME real detectado. */

@@ -1,37 +1,64 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { LiveFleetMap } from '@/components/fleet-map';
+import { DEMO_ROUTES } from '@/lib/georeferencing';
+import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
+import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { cardShadow, UI } from '@/constants/theme';
 
+type MapService = 'segregacion' | 'general';
+
 /**
- * Mapa operativo a pantalla completa para administración: muestra todas las
- * rutas, camiones, reportes ciudadanos y casas empadronadas sin el panel lateral.
+ * Mapa operativo a pantalla completa para administración: permite elegir el
+ * tipo de servicio (segregación o camión recolector) y la ruta que se desea
+ * ver, con sus camiones, reportes ciudadanos y casas empadronadas.
  */
 export default function AdminLiveMapScreen() {
   const insets = useSafeAreaInsets();
   const { data: reports, refresh } = useRemoteData(fetchReports, []);
+  const { fleet } = useSimulation();
+  const { positions } = useLiveFleet();
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [recenterSignal, setRecenterSignal] = useState(0);
+  const [service, setService] = useState<MapService>('segregacion');
+  const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
+  const [bottomInset, setBottomInset] = useState(0);
+
+  const serviceRoutes = DEMO_ROUTES.filter((route) => route.service === service);
+  const activeRoute = serviceRoutes.find((route) => route.id === routeId) ?? serviceRoutes[0] ?? null;
+  const activeVehicle = activeRoute ? fleet.find((vehicle) => vehicle.routeId === activeRoute.id) : null;
+  const activeLive = activeRoute ? positions[activeRoute.id] : undefined;
+  const activeStatus = activeLive && isLivePositionFresh(activeLive) ? activeLive.status : activeVehicle?.status;
 
   useEffect(() => {
     const timer = setInterval(() => refresh(), 20000);
     return () => clearInterval(timer);
   }, [refresh]);
 
+  const changeService = (next: MapService) => {
+    if (next === service) return;
+    setService(next);
+    const routes = DEMO_ROUTES.filter((route) => route.service === next);
+    if (!routes.some((route) => route.id === routeId)) setRouteId(routes[0]?.id ?? '');
+  };
+
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/admin-dashboard'));
 
   return <View style={styles.screen}>
     <StatusBar style="dark" />
-    <LiveFleetMap reports={reports} mapType={mapType} showRoutes={showRoutes}
-      viewportKey="admin-vivo" recenterSignal={recenterSignal} />
+    <LiveFleetMap reports={reports} routeId={activeRoute?.id} service={service}
+      mapType={mapType} showRoutes={showRoutes} showSegregationHouses={service === 'segregacion'}
+      viewportKey={`admin-vivo:${service}:${activeRoute?.id || 'sin-ruta'}`}
+      chromeBottomInset={bottomInset + Math.max(insets.bottom, 12) + 12} recenterSignal={recenterSignal} />
 
     <View pointerEvents="box-none" style={[styles.overlay, { paddingTop: insets.top + 8 }]}>
       <View pointerEvents="box-none" style={styles.topRow}>
@@ -57,13 +84,48 @@ export default function AdminLiveMapScreen() {
           <Text style={styles.toolIcon}>⌖</Text>
         </Pressable>
       </View>
+
+      <View style={styles.pickerPanel}>
+        <View style={styles.serviceRow} accessibilityRole="tablist">
+          {([['segregacion', '♻️', 'Segregación'], ['general', '🚛', 'Camión recolector']] as const).map(([value, icon, label]) => {
+            const active = service === value;
+            return <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: active }}
+              aria-pressed={active} accessibilityLabel={label} onPress={() => changeService(value)}
+              style={({ pressed }) => [styles.serviceOption, active && styles.serviceOptionActive, pressed && styles.pressed]}>
+              <Text style={[styles.serviceText, active && styles.serviceTextActive]}>{icon} {label}</Text>
+            </Pressable>;
+          })}
+        </View>
+
+        {serviceRoutes.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.routeChips}>
+          {serviceRoutes.map((route) => {
+            const active = route.id === activeRoute?.id;
+            return <Pressable key={route.id} accessibilityRole="button"
+              accessibilityLabel={`Ver ${route.name}, ${route.sector}`}
+              accessibilityState={{ selected: active }} onPress={() => setRouteId(route.id)}
+              style={({ pressed }) => [styles.routeChip, active && styles.routeChipActive, pressed && styles.pressed]}>
+              <View style={[styles.routeDot, { backgroundColor: active ? '#FFFFFF' : route.color }]} />
+              <Text style={[styles.routeChipText, active && styles.routeChipTextActive]}>{route.name}</Text>
+            </Pressable>;
+          })}
+        </ScrollView> : <Text style={styles.emptyRoutes}>
+          La municipalidad aún no ha registrado rutas de camión recolector.
+        </Text>}
+      </View>
     </View>
 
     <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <View style={styles.bottomBar}>
+      <View style={styles.bottomBar} onLayout={(event) => setBottomInset(event.nativeEvent.layout.height)}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={styles.bottomTitle}>Mapa en vivo · Pillcomarca</Text>
-          <Text style={styles.bottomMeta}>{reports.length} reporte(s) · Rutas y camiones del distrito</Text>
+          <Text style={styles.bottomMeta} numberOfLines={1}>
+            {activeRoute
+              ? `${activeRoute.name} · ${activeRoute.truck}${activeStatus ? ` · ${routeStatus(activeStatus)}` : ''} · ${reports.length} reporte(s)`
+              : service === 'general'
+                ? `Camión recolector · Sin rutas registradas · ${reports.length} reporte(s)`
+                : `${reports.length} reporte(s) · Rutas y camiones del distrito`}
+          </Text>
         </View>
         <AppButton compact variant="secondary" title={showRoutes ? 'Ocultar rutas' : 'Mostrar rutas'}
           onPress={() => setShowRoutes((value) => !value)} />
@@ -89,6 +151,21 @@ const styles = StyleSheet.create({
 
   tool: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: UI.border, ...cardShadow },
   toolIcon: { color: UI.primaryDark, fontSize: 23, lineHeight: 28, fontWeight: '800' },
+
+  pickerPanel: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 8, gap: 8, borderWidth: 1, borderColor: UI.border, ...cardShadow },
+  serviceRow: { flexDirection: 'row', gap: 6 },
+  serviceOption: { flex: 1, minHeight: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border },
+  serviceOptionActive: { backgroundColor: UI.primary, borderColor: UI.primary },
+  serviceText: { color: UI.ink, fontSize: 12.5, lineHeight: 17, fontWeight: '800' },
+  serviceTextActive: { color: '#FFFFFF' },
+
+  routeChips: { gap: 7, paddingRight: 4 },
+  routeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border },
+  routeChipActive: { backgroundColor: UI.primary, borderColor: UI.primary },
+  routeDot: { width: 9, height: 9, borderRadius: 5 },
+  routeChipText: { color: UI.ink, fontSize: 12, lineHeight: 17, fontWeight: '800' },
+  routeChipTextActive: { color: '#FFFFFF' },
+  emptyRoutes: { color: UI.muted, fontSize: 12, lineHeight: 17, fontWeight: '600', paddingHorizontal: 4, paddingVertical: 4 },
 
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   bottomBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1, borderColor: UI.border, ...cardShadow },

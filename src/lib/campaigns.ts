@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { localImageDataUrl } from '@/lib/image-fallback';
 import { isRemoteImage } from '@/lib/remote-image';
-import { uploadImage } from '@/lib/storage-upload';
+import { uploadImage, uploadPdf } from '@/lib/storage-upload';
 import { safeUploadName } from '@/lib/upload-guard';
 
 /* ---------------------------------------------------------------------------
@@ -39,6 +39,10 @@ export type Campaign = {
   /** Público objetivo del pop-up. */
   audience: CampaignAudience;
   imageUrl: string | null;
+  /** URL pública del PDF adjunto, si el pop-up incluye documento. */
+  pdfUrl: string | null;
+  /** Nombre original del PDF, usado para mostrarlo y para la descarga. */
+  pdfName: string;
   frequency: CampaignFrequency;
   /** Minutes between displays when `frequency === 'intervalo'`. */
   intervalMinutes: number;
@@ -273,6 +277,11 @@ export function validateCampaignDraft(draft: CampaignDraft): string | null {
   if (image && !/^(https?:\/\/|blob:|data:|file:)/i.test(image)) {
     return 'La imagen debe ser una URL http(s) o un archivo seleccionado desde tu dispositivo.';
   }
+  const pdf = draft.pdfUrl?.trim();
+  if (draft.pdfName.trim().length > 160) return 'El nombre del PDF no puede superar los 160 caracteres.';
+  if (pdf && !/^(https?:\/\/|blob:|file:|content:)/i.test(pdf)) {
+    return 'El PDF debe ser un archivo seleccionado desde tu dispositivo o una URL http(s).';
+  }
   return null;
 }
 
@@ -285,6 +294,8 @@ export function emptyCampaignDraft(): CampaignDraft {
     type: 'institucional',
     audience: 'todos',
     imageUrl: null,
+    pdfUrl: null,
+    pdfName: '',
     frequency: 'apertura',
     intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
     startDate: campaignDateStamp(),
@@ -303,6 +314,8 @@ export function draftFromCampaign(campaign: Campaign): CampaignDraft {
     type: campaign.type,
     audience: campaign.audience,
     imageUrl: campaign.imageUrl && isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
+    pdfUrl: campaign.pdfUrl && /^https?:\/\//i.test(campaign.pdfUrl) ? campaign.pdfUrl : null,
+    pdfName: campaign.pdfName,
     frequency: campaign.frequency,
     intervalMinutes: campaign.intervalMinutes,
     startDate: campaign.startDate,
@@ -368,6 +381,7 @@ function normalizeDate(value: unknown): string {
 function normalizeCampaign(row: Record<string, unknown>): Campaign {
   const createdAt = text(row.created_at ?? row.createdAt, new Date().toISOString());
   const image = row.imagen_url ?? row.imageUrl;
+  const pdf = row.pdf_url ?? row.pdfUrl;
   return {
     id: text(row.id) || localId(),
     title: text(row.titulo ?? row.title, 'Campaña del distrito'),
@@ -375,6 +389,8 @@ function normalizeCampaign(row: Record<string, unknown>): Campaign {
     type: normalizeType(row.tipo ?? row.type),
     audience: normalizeAudience(row.audiencia ?? row.audience),
     imageUrl: typeof image === 'string' && isRemoteImage(image) ? image : null,
+    pdfUrl: typeof pdf === 'string' && /^https?:\/\//i.test(pdf) ? pdf : null,
+    pdfName: text(row.pdf_nombre ?? row.pdfName),
     frequency: normalizeFrequency(row.frecuencia ?? row.frequency),
     intervalMinutes: normalizeInterval(row.intervalo_minutos ?? row.intervalMinutes ?? row.frequency_minutes),
     startDate: normalizeDate(row.fecha_inicio ?? row.startDate),
@@ -395,6 +411,8 @@ function toRow(campaign: Campaign) {
     tipo: campaign.type,
     audiencia: campaign.audience,
     imagen_url: isRemoteImage(campaign.imageUrl) ? campaign.imageUrl : null,
+    pdf_url: campaign.pdfUrl && /^https?:\/\//i.test(campaign.pdfUrl) ? campaign.pdfUrl : null,
+    pdf_nombre: campaign.pdfName,
     frecuencia: campaign.frequency,
     intervalo_minutos: campaign.intervalMinutes,
     fecha_inicio: campaign.startDate,
@@ -472,6 +490,8 @@ function seedCampaigns(): Campaign[] {
       type: 'institucional',
       audience: 'todos',
       imageUrl: null,
+      pdfUrl: null,
+      pdfName: '',
       frequency: 'apertura',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(-7),
@@ -489,6 +509,8 @@ function seedCampaigns(): Campaign[] {
       type: 'educativo',
       audience: 'todos',
       imageUrl: null,
+      pdfUrl: null,
+      pdfName: '',
       frequency: 'apertura',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(5),
@@ -506,6 +528,8 @@ function seedCampaigns(): Campaign[] {
       type: 'comercial',
       audience: 'todos',
       imageUrl: null,
+      pdfUrl: null,
+      pdfName: '',
       frequency: 'diaria',
       intervalMinutes: CAMPAIGN_INTERVAL_DEFAULT,
       startDate: addDaysToStamp(-30),
@@ -619,6 +643,8 @@ export async function saveCampaign(input: CampaignDraft): Promise<{ campaign: Ca
     type: input.type,
     audience: normalizeAudience(input.audience),
     imageUrl: input.imageUrl?.trim() || null,
+    pdfUrl: input.pdfUrl?.trim() || null,
+    pdfName: input.pdfName.trim(),
     frequency: input.frequency,
     intervalMinutes: normalizeInterval(input.intervalMinutes),
     startDate: input.startDate,
@@ -673,6 +699,22 @@ export async function uploadCampaignBanner(uri: string, userId: string): Promise
   });
   if (uploaded) return uploaded;
   return localImageDataUrl(uri);
+}
+
+/**
+ * Sube el PDF adjunto de un pop-up al bucket `campanas`. Los PDF no se pueden
+ * incrustar como data URL: si la subida falla devuelve `null` para que el
+ * panel muestre el error y no guarde una ruta local inaccesible en otros
+ * dispositivos.
+ */
+export async function uploadCampaignPdf(uri: string, userId: string): Promise<string | null> {
+  if (/^https?:\/\//i.test(uri)) return uri;
+  return uploadPdf({
+    uri,
+    bucket: BUCKET,
+    label: 'El PDF del pop-up',
+    path: (extension) => safeUploadName(userId || 'admin', extension, 'popup-'),
+  });
 }
 
 /* -------------------------- Citizen frequency gate ------------------------ */

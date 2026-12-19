@@ -84,7 +84,6 @@ export default function ConductorProfileScreen() {
       </View>
       <Text type="small" themeColor="textSecondary">{route.days}</Text>
       <Text type="small" themeColor="textSecondary">{route.streets}</Text>
-      <AppButton variant="secondary" icon="🗺️" title="Ver mapa de mi ruta" onPress={() => router.push('/collector-map')} />
     </Card>
 
     <SectionTitle>Resumen operativo</SectionTitle>

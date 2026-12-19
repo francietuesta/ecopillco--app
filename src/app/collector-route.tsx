@@ -5,10 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { FieldRecordForm } from '@/components/field-record-form';
 import { WeighingControl } from '@/components/weighing-control';
-import { CampaignPopup } from '@/components/ui/campaign-popup';
 import { DriverMonthSummaryCard } from '@/components/ui/driver-month-summary';
 import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, ProgressBar, SectionTitle, Stat } from '@/components/ui/app-ui';
-import { FleetMap } from '@/components/fleet-map';
 import { ConductorMenu } from '@/components/ui/conductor-menu';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
@@ -24,7 +22,6 @@ import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords
 } from '@/lib/field-records';
 import { syncDriverPendingData } from '@/lib/driver-sync';
 import { daysLabel, loadAssignments, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
-import { MATERIAL_TYPES } from '@/lib/waste-typing';
 import { useNotifications } from '@/lib/notifications';
 
 export default function CollectorRouteScreen() {
@@ -83,48 +80,45 @@ export default function CollectorRouteScreen() {
 
   return <AppScreen title="Mi recorrido" subtitle="EcoPillco · Conductor" back={false}
     action={<ConductorMenu />}>
-    {profile ? <CampaignPopup userId={profile.id} role="conductor" /> : null}
-
-    <SectionTitle>Ruta en el mapa</SectionTitle>
-    <FleetMap routeId={route.id} reports={reports} />
-    <AppButton title="Ver mapa en pantalla completa" icon="⛶" variant="secondary"
-      onPress={() => router.push('/collector-live-map')} />
 
     <DriverMonthSummaryCard />
 
+    <CollectorProgressCard routeDays={routeDays} />
+
+    <Card>
+      <View style={styles.moduleHead}>
+        <View style={[styles.moduleIcon, { backgroundColor: '#E9F1FE' }]}><Text style={styles.moduleEmoji}>♻️</Text></View>
+        <Text type="subtitle" style={{ flex: 1 }}>Tipificación</Text>
+      </View>
+      <AppButton icon="→" title="Registrar residuos" onPress={() => router.push('/waste-typing')} />
+    </Card>
+
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>
-        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🔔</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Badge tone={unreadCount ? 'amber' : 'gray'} dot={unreadCount > 0}>Módulo 7</Badge>
-          <Text type="subtitle">Avisos y reportes de incidentes</Text>
-        </View>
-        {unreadCount ? <Badge tone="amber" dot>{`${unreadCount} nuevo(s)`}</Badge> : null}
+        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>📝</Text></View>
+        <Text type="subtitle" style={{ flex: 1 }}>Registro en campo</Text>
       </View>
-      <Text type="small" themeColor="textSecondary">
-        {notifications[0]?.titulo
-          ? `Último aviso: ${notifications[0].titulo}.`
-          : 'Revisa los mensajes del equipo administrativo y reporta incidentes de tu jornada.'}
-      </Text>
-      <View style={styles.moduleActions}>
-        <AppButton icon="🔔" title="Avisos operativos" onPress={() => router.push('/notifications')} />
-        <AppButton variant="secondary" icon="⚠️" title="Reportes de incidentes" onPress={() => router.push('/help-tutorials')} />
+      <View style={styles.stats}>
+        <Stat value={formatKg(fieldSummary.totalKg)} label="kg" />
+        <Stat value={fieldSummary.count} label="registros" />
+        <Stat value={citizenCount} label="ciudadanos" />
       </View>
+      {fieldLoading ? <ActivityIndicator color={UI.primary} /> : null}
+      {fieldError ? <Notice error>No se pudieron cargar los registros.</Notice> : null}
+      {pending.length ? <Notice>{pending.length} pendiente(s) de subir.</Notice> : null}
+      <AppButton icon="→" title="Abrir registro" onPress={() => setShowFieldModal(true)} />
     </Card>
+
+    <WeighingControl />
+
     <Card style={styles.gpsCard}>
       <View style={styles.moduleHead}>
         <View style={[styles.moduleIcon, { backgroundColor: gps.active ? UI.tint : UI.input }]}>
           <Text style={styles.moduleEmoji}>📡</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Badge tone={gps.active ? 'green' : 'gray'} dot>{gps.active ? 'GPS real activo' : 'GPS del celular'}</Badge>
-          <Text type="subtitle">Enviar mi ubicación real</Text>
-        </View>
+        <Text type="subtitle" style={{ flex: 1 }}>GPS en vivo</Text>
+        <Badge tone={gps.active ? 'green' : 'gray'} dot>{gps.active ? 'Activo' : 'Apagado'}</Badge>
       </View>
-      <Text type="small" themeColor="textSecondary">
-        Mientras está activo, el panel y los vecinos ven la posición real de tu celular, no la simulación.
-        Se actualiza cada 5–10 segundos.
-      </Text>
       {gps.lastFix ? <View style={styles.gpsStats}>
         <View style={styles.gpsStat}>
           <Text style={styles.gpsStatValue}>{gps.lastFix.accuracy !== null ? `${Math.round(gps.lastFix.accuracy)} m` : '—'}</Text>
@@ -142,68 +136,36 @@ export default function CollectorRouteScreen() {
       {gps.error ? <Notice error>{gps.error}</Notice> : null}
       <AppButton
         icon={gps.active ? '⏹' : '📡'}
-        title={gps.starting ? 'Activando GPS…' : gps.active ? 'Detener GPS del celular' : 'Activar GPS del celular'}
+        title={gps.starting ? 'Activando…' : gps.active ? 'Detener GPS' : 'Activar GPS'}
         loading={gps.starting}
         variant={gps.active ? 'secondary' : 'primary'}
         onPress={() => { if (gps.active) gps.stop(); else void gps.start(assignedRouteId); }}
       />
-      <Text type="small" themeColor="textSecondary" style={styles.help}>
-        Si la app se cierra o el teléfono suspende el proceso, el envío se detiene. Para seguimiento continuo sin el
-        celular se necesita el rastreador del vehículo.
-      </Text>
     </Card>
-
-    <CollectorProgressCard routeDays={routeDays} />
-
-    <WeighingControl />
 
     <Card style={styles.moduleCard}>
       <View style={styles.moduleHead}>
-        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>📝</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Badge tone="green" dot>Módulo 2</Badge>
-          <Text type="subtitle">Registro Operativo en Campo</Text>
-        </View>
+        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🔔</Text></View>
+        <Text type="subtitle" style={{ flex: 1 }}>Avisos y reportes</Text>
+        {unreadCount ? <Badge tone="amber" dot>{unreadCount}</Badge> : null}
       </View>
-      <Text type="small" themeColor="textSecondary">Ciudadano identificado por DNI, tipificación del material y pesaje en kg de tu jornada.</Text>
-      <View style={styles.stats}>
-        <Stat value={formatKg(fieldSummary.totalKg)} label="kg registrados" />
-        <Stat value={fieldSummary.count} label="registros" />
-        <Stat value={citizenCount} label="ciudadanos" />
+      {notifications[0]?.titulo ? <Text type="small" themeColor="textSecondary" numberOfLines={1}>{notifications[0].titulo}</Text> : null}
+      <View style={styles.moduleActions}>
+        <AppButton icon="🔔" title="Avisos" onPress={() => router.push('/notifications')} />
+        <AppButton variant="secondary" icon="⚠️" title="Incidentes" onPress={() => router.push('/help-tutorials')} />
       </View>
-      {fieldLoading ? <ActivityIndicator color={UI.primary} /> : null}
-      {fieldError ? <Notice error>No pudimos leer los registros remotos. Los nuevos se guardarán en este dispositivo hasta aplicar la migración del Módulo 2.</Notice> : null}
-      {pending.length ? <Notice>{pending.length} registro(s) pendiente(s) de sincronizar con Supabase.</Notice> : null}
-      <AppButton icon="→" title="Abrir registro en campo" onPress={() => setShowFieldModal(true)} />
     </Card>
 
-    <Card>
-      <View style={styles.moduleHead}>
-        <View style={[styles.moduleIcon, { backgroundColor: '#E9F1FE' }]}><Text style={styles.moduleEmoji}>♻️</Text></View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Badge tone="blue" dot>Cuadrilla</Badge>
-          <Text type="subtitle">Tipificación de Residuos</Text>
-        </View>
-      </View>
-      <Text type="small" themeColor="textSecondary">Clasifica varios materiales aprovechables en una misma parada. En modo segregación primero escanea el QR del DNI del vecino: el formulario se habilita al validar que figura en el padrón y luego puedes adjuntar una foto de evidencia.</Text>
-      <View style={styles.materialPreview}>
-        {MATERIAL_TYPES.map((type) => <View key={type.id} style={[styles.materialChip, { backgroundColor: `${type.color}14` }]} accessibilityLabel={type.label}>
-          <Text style={{ color: type.color, fontSize: 21, lineHeight: 26 }}>{type.icon}</Text>
-        </View>)}
-      </View>
-      <AppButton icon="→" title="Abrir tipificación de residuos" onPress={() => router.push('/waste-typing')} />
-    </Card>
-
-    <SectionTitle action={<Badge tone="amber" dot>{reports.filter((r) => r.estado === 'pendiente').length} pendiente(s)</Badge>}>Reportes ciudadanos</SectionTitle>
-    {loading ? <ActivityIndicator color={UI.primary} /> : error ? <Notice error>No pudimos consultar los reportes de Supabase. Puedes usar la simulación y volver a intentar la consulta.</Notice> : reports.filter((r) => r.estado === 'pendiente').length ?
+    <SectionTitle action={<Badge tone="amber" dot>{reports.filter((r) => r.estado === 'pendiente').length}</Badge>}>Reportes pendientes</SectionTitle>
+    {loading ? <ActivityIndicator color={UI.primary} /> : error ? <Notice error>No se pudieron cargar los reportes.</Notice> : reports.filter((r) => r.estado === 'pendiente').length ?
       reports.filter((r) => r.estado === 'pendiente').map((r) => <Card key={r.id} style={styles.reportCard}>
         <View style={styles.reportRow}>
           <View style={styles.reportIcon}><Text style={styles.reportEmoji}>📍</Text></View>
           <View style={{ flex: 1, gap: 4 }}><Badge tone="amber" dot>Pendiente</Badge><Text type="smallBold">{r.descripcion}</Text></View>
         </View>
       </Card>) :
-      <EmptyState title="Sin pendientes" description="Los reportes disponibles para tu cuenta aparecerán aquí." icon="✅" />}
-    <AppButton variant="secondary" title="Actualizar reportes" disabled={loading} onPress={refresh} />
+      <EmptyState title="Sin pendientes" description="Todo al día." icon="✅" />}
+    <AppButton variant="secondary" title="Actualizar" disabled={loading} onPress={refresh} />
 
     <Modal visible={showFieldModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowFieldModal(false)}>
       <SafeAreaView style={styles.modalScreen} edges={['top', 'bottom']}>
@@ -251,11 +213,8 @@ function CollectorProgressCard({ routeDays }: { routeDays: string }) {
     </View>
     <AppButton icon={running ? '⏹' : '▶'} title={running ? 'Finalizar recorrido' : vehicle.status === 'completada' ? 'Iniciar nuevo recorrido' : 'Iniciar recorrido'}
       onPress={running ? finishAssigned : startAssigned} />
-    <AppButton variant="secondary" title={vehicle.deviating ? 'Volver a la ruta asignada' : 'Probar salida de geocerca'}
+    <AppButton variant="secondary" title={vehicle.deviating ? 'Volver a la ruta' : 'Probar fuera de geocerca'}
       disabled={!running} onPress={toggleDeviation} />
-    <Text type="small" themeColor="textSecondary" style={styles.help}>
-      El movimiento avanza cada segundo. Finalizar detiene el camión. La asignación se guarda en este dispositivo.
-    </Text>
   </Card>;
 }
 
@@ -265,7 +224,6 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   gpsBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
   gpsIcon: { fontSize: 19, lineHeight: 25 },
-  help: { fontSize: 11, lineHeight: 16 },
 
   moduleCard: { backgroundColor: UI.tint, borderColor: UI.tintStrong },
   gpsCard: { gap: 10, borderColor: UI.tintStrong },
@@ -278,8 +236,6 @@ const styles = StyleSheet.create({
   moduleEmoji: { fontSize: 22, lineHeight: 28 },
   moduleActions: { gap: 8 },
   stats: { flexDirection: 'row', gap: 8 },
-  materialPreview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  materialChip: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 
   reportCard: { padding: 14 },
   reportRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
