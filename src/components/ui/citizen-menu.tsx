@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { useSession, type Role } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 
 export type CitizenMenuOption = { label: string; icon: string; href: Href };
 
@@ -71,8 +72,12 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
   const initial = name.charAt(0).toUpperCase();
 
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="Abrir menú" hitSlop={8}
-      onPress={() => { setError(''); setOpen(true); }}
+    <Pressable accessibilityRole="button"
+      accessibilityLabel={profile ? 'Abrir menú' : 'Crear cuenta o iniciar sesión'} hitSlop={8}
+      onPress={() => {
+        if (!profile) { goToLogin('register'); return; }
+        setError(''); setOpen(true);
+      }}
       style={({ pressed }) => [styles.trigger, variant === 'overlay' && styles.triggerOverlay, pressed && styles.pressed]}>
       <Text style={[styles.triggerIcon, variant === 'overlay' && styles.triggerIconOverlay]}>☰</Text>
     </Pressable>

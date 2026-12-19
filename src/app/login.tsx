@@ -65,17 +65,15 @@ const accessRoles: { id: 'ciudadano' | 'conductor'; title: string; icon: string 
 const registrationRoles = accessRoles.filter((option) => option.id === 'ciudadano');
 
 export default function LoginScreen() {
-  const { profile, signIn, signInAsAdmin, verifyCode, cancelCode, pendingEmail } = useSession();
+  const { profile, signIn, signInAsAdmin } = useSession();
   const router = useRouter();
-  const params = useLocalSearchParams<{ recuperar?: string }>();
+  const params = useLocalSearchParams<{ recuperar?: string; modo?: string }>();
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
-  const [mode, setMode] = useState<AuthMode>('login');
-  const [step, setStep] = useState<'credentials' | 'code'>('credentials');
+  const [mode, setMode] = useState<AuthMode>(params.modo === 'registro' ? 'register' : 'login');
   const [recovering, setRecovering] = useState(params.recuperar === '1');
   const [recoveryEmail, setRecoveryEmail] = useState('');
-  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -109,23 +107,6 @@ export default function LoginScreen() {
     setDepartment(DEFAULT_LOCATION.departamento);
     setProvince(DEFAULT_LOCATION.provincia);
     setDistrict(DEFAULT_LOCATION.distrito);
-    setStep('credentials'); setCode('');
-  };
-  const verify = async () => {
-    if (loading) return;
-    setError(''); setLoading(true);
-    try {
-      await verifyCode(code);
-      setSuccess('Verificación correcta. Abriendo tu cuenta…');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No pudimos verificar el código.');
-    } finally { setLoading(false); }
-  };
-  const backToCredentials = async () => {
-    if (loading) return;
-    setLoading(true);
-    try { await cancelCode(); } catch { /* la sesión temporal se cierra igual */ }
-    finally { setStep('credentials'); setCode(''); setError(''); setSuccess(''); setLoading(false); }
   };
   const openRecovery = () => {
     if (loading) return;
@@ -144,6 +125,11 @@ export default function LoginScreen() {
     setError('');
     setSuccess('');
     setPassword('');
+  };
+  const continueAsGuest = () => {
+    if (loading) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
   const sendRecovery = async () => {
     if (loading) return;
@@ -191,13 +177,8 @@ export default function LoginScreen() {
       }
       setLoading(true);
       try {
-        const result = await signInAsAdmin(email, password);
-        if (result.status === 'code_sent') {
-          setStep('code'); setCode('');
-          setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para entrar al panel.`);
-        } else {
-          setSuccess('Acceso concedido. Abriendo el panel administrativo…');
-        }
+        await signInAsAdmin(email, password);
+        setSuccess('Acceso concedido. Abriendo el panel administrativo…');
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.');
       } finally {
@@ -234,11 +215,7 @@ export default function LoginScreen() {
     let accountCreated = false;
     try {
       if (!registering) {
-        const result = await signIn(email, password, selectedRole);
-        if (result.status === 'code_sent') {
-          setStep('code'); setCode('');
-          setSuccess(`Enviamos un código de 6 dígitos a ${result.email}. Ingrésalo para completar el acceso.`);
-        }
+        await signIn(email, password, selectedRole);
         return;
       }
       // Public signups can only create citizen accounts. Driver accounts are
@@ -283,11 +260,7 @@ export default function LoginScreen() {
       setSuccess('¡Cuenta creada correctamente! Estamos abriendo tu inicio.');
       // The session provider reads usuarios.rol and creates the default profile
       // if the signup trigger did not run, then opens the matching dashboard.
-      const result = await signIn(normalizedEmail, password, signupRole);
-      if (result.status === 'code_sent') {
-        setStep('code'); setCode('');
-        setSuccess(`¡Cuenta creada! Enviamos un código de 6 dígitos a ${result.email} para confirmar tu acceso.`);
-      }
+      await signIn(normalizedEmail, password, signupRole);
     } catch (e) {
       if (accountCreated) {
         await supabase.auth.signOut().catch(() => undefined);
@@ -331,6 +304,13 @@ export default function LoginScreen() {
                 </Pressable>)}
             </View>}
 
+            {!isDesktop && !recovering && !profile ? <Pressable
+              accessibilityRole="button" accessibilityLabel="Volver al inicio sin cuenta"
+              disabled={loading} onPress={continueAsGuest}
+              style={({ pressed }) => [styles.guestBack, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.guestBackText}>← Seguir explorando sin cuenta</Text>
+            </Pressable> : null}
+
             {success ? <Notice success>{success}</Notice> : null}
 
             {recovering ? <>
@@ -353,34 +333,7 @@ export default function LoginScreen() {
               </Text>
             </> : null}
 
-            {!recovering && step === 'code' ? <>
-              <View style={{ gap: 5 }}>
-                <Text type="title">Verificación en dos pasos</Text>
-                <Text type="small" themeColor="textSecondary">
-                  Por seguridad, el acceso de conductores y administradores pide un código adicional enviado a tu correo.
-                </Text>
-              </View>
-              <View style={styles.codeBox}>
-                <Text style={styles.codeIcon}>🔐</Text>
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text type="smallBold">Código enviado a tu correo</Text>
-                  <Text type="small" themeColor="textSecondary" numberOfLines={1}>{pendingEmail || email}</Text>
-                </View>
-              </View>
-              <Field label="Código de 6 dígitos" icon="✉️" placeholder="123456" value={code}
-                onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad" maxLength={6} editable={!loading}
-                returnKeyType="go" onSubmitEditing={() => void verify()} />
-              {error ? <Notice error>{error}</Notice> : null}
-              <AppButton title="Verificar y entrar" icon="✅" onPress={() => void verify()}
-                loading={loading} disabled={code.length < 6} />
-              <AppButton title="Volver e intentar de nuevo" variant="outline" onPress={() => void backToCredentials()} disabled={loading} />
-              <Text type="small" themeColor="textSecondary" style={styles.help}>
-                Revisa también la carpeta de spam. El código vence en pocos minutos.
-              </Text>
-            </> : null}
-
-            {!recovering && step !== 'code' ? <>
+            {!recovering ? <>
 
             <View style={{ gap: 5 }}>
               <Text type="title">{isDesktop ? 'Acceso administrador' : registering ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
@@ -476,9 +429,9 @@ export default function LoginScreen() {
 
             <Text type="small" style={styles.help}>
               {isDesktop
-                ? 'Acceso exclusivo del panel administrativo. La vista de conductor solo está disponible en la app del celular; el código de 6 dígitos llega al correo de la cuenta.'
+                ? 'Acceso exclusivo del panel administrativo. La vista de conductor solo está disponible en la app del celular.'
                 : registering ? 'La cuenta se creará como ciudadano y solo en ese momento se envía la confirmación a tu correo. Después podrás ingresar directo con tu contraseña.' :
-                  'El ciudadano entra directo con su correo y contraseña. El conductor confirma con un código de 6 dígitos enviado a su correo. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
+                  'Ingresa directo con tu correo y contraseña. Las cuentas de cuadrilla ingresan con la opción Conductor.'}
             </Text>
             </> : null}
           </View>
@@ -524,10 +477,9 @@ const styles = StyleSheet.create({
   sectionIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
   sectionIconText: { fontSize: 13, lineHeight: 18 },
   sectionLabel: { color: '#3B4F68', fontSize: 13, lineHeight: 18, letterSpacing: 0.1 },
-  codeBox: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 16, padding: 12 },
-  codeIcon: { fontSize: 22, lineHeight: 28 },
-
   roleButtons: { gap: 10 },
+  guestBack: { alignSelf: 'flex-start', paddingVertical: 2 },
+  guestBackText: { color: UI.primaryDark, fontSize: 12.5, lineHeight: 17, fontWeight: '700' },
   forgot: { alignSelf: 'flex-end', paddingVertical: 2 },
   forgotText: { color: UI.primaryDark, fontSize: 12.5, fontWeight: '700', textDecorationLine: 'underline' },
   eye: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },

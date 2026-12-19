@@ -1,18 +1,22 @@
-import { createContext, useCallback, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useMemo, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
 import { useSession } from '@/lib/session';
 import { advanceFleet, assignedDemoRoute, DEMO_ROUTES, initialFleet, vehiclePosition, type SimulatedVehicle } from '@/lib/georeferencing';
 import { supabase } from '@/lib/supabase';
 import { FLEET_LIVE_ENABLED } from '@/lib/alert-mode';
 import { useDriverGps } from '@/lib/driver-gps';
 
-type Simulation = {
-  fleet: SimulatedVehicle[]; assignedRouteId: string;
+type SimulationControls = {
+  assignedRouteId: string;
   /** Sube cuando el trazo de una ruta cambia para que los mapas se repinten. */
   routesVersion: number; refreshRoutes: () => void;
   setAssignedRoute: (routeId: string) => void;
   startAssigned: () => void; finishAssigned: () => void; toggleDeviation: () => void; resetDemo: () => void;
 };
-const SimulationContext = createContext<Simulation | null>(null);
+type Simulation = SimulationControls & { fleet: SimulatedVehicle[] };
+// Contextos separados: las pantallas que solo necesitan la ruta/acciones no se
+// vuelven a pintar cada segundo cuando los camiones avanzan.
+const SimulationControlsContext = createContext<SimulationControls | null>(null);
+const SimulationFleetContext = createContext<SimulatedVehicle[] | null>(null);
 
 /** Session-local test fleet shared by all screens. Publishes positions only for ETA alerts. */
 export function SimulationProvider({ children }: PropsWithChildren) {
@@ -110,36 +114,54 @@ export function SimulationProvider({ children }: PropsWithChildren) {
     return () => { active = false; clearInterval(interval); };
   }, [profile, assignedRouteId, gps.active]);
 
-  const setAssignedRoute = (routeId: string) => {
+  const setAssignedRoute = useCallback((routeId: string) => {
     if (!DEMO_ROUTES.some((route) => route.id === routeId)) return;
     setAssignedRouteId(routeId);
     // A newly linked route always starts from the beginning of the assignment.
     setFleet((all) => all.map((vehicle) => vehicle.routeId === routeId
       ? { ...vehicle, meters: 0, status: 'pendiente', deviating: false }
       : vehicle));
-  };
-  const startAssigned = () => {
+  }, []);
+  const startAssigned = useCallback(() => {
     if (!driver) return;
     setFleet((all) => all.map((v) => v.routeId === assignedRouteId && v.status !== 'en_curso'
       ? { ...v, meters: 0, status: 'en_curso', deviating: false } : v));
-  };
-  const finishAssigned = () => {
+  }, [driver, assignedRouteId]);
+  const finishAssigned = useCallback(() => {
     if (!driver) return;
     setFleet((all) => all.map((v) => v.routeId === assignedRouteId && v.status === 'en_curso'
       ? { ...v, status: 'completada', deviating: false } : v));
-  };
-  const toggleDeviation = () => {
+  }, [driver, assignedRouteId]);
+  const toggleDeviation = useCallback(() => {
     if (!driver && profile?.role !== 'administrativo') return;
     const target = driver ? assignedRouteId : initialFleet()[0].routeId;
     setFleet((all) => all.map((v) => v.routeId === target && v.status === 'en_curso'
       ? { ...v, deviating: !v.deviating } : v));
-  };
-  const resetDemo = () => { if (profile && !driver) setFleet(initialFleet()); };
-  return <SimulationContext.Provider value={{ fleet, assignedRouteId, routesVersion, refreshRoutes, setAssignedRoute, startAssigned, finishAssigned, toggleDeviation, resetDemo }}>{children}</SimulationContext.Provider>;
+  }, [driver, profile?.role, assignedRouteId]);
+  const resetDemo = useCallback(() => { if (profile && !driver) setFleet(initialFleet()); }, [profile, driver]);
+  const controls = useMemo<SimulationControls>(() => ({
+    assignedRouteId, routesVersion, refreshRoutes, setAssignedRoute,
+    startAssigned, finishAssigned, toggleDeviation, resetDemo,
+  }), [assignedRouteId, routesVersion, refreshRoutes, setAssignedRoute, startAssigned, finishAssigned, toggleDeviation, resetDemo]);
+  return <SimulationControlsContext.Provider value={controls}>
+    <SimulationFleetContext.Provider value={fleet}>{children}</SimulationFleetContext.Provider>
+  </SimulationControlsContext.Provider>;
 }
 
-export function useSimulation() {
-  const value = useContext(SimulationContext);
+export function useSimulationControls() {
+  const value = useContext(SimulationControlsContext);
   if (!value) throw new Error('SimulationProvider is required');
   return value;
+}
+
+export function useSimulationFleet() {
+  const value = useContext(SimulationFleetContext);
+  if (!value) throw new Error('SimulationProvider is required');
+  return value;
+}
+
+export function useSimulation(): Simulation {
+  const fleet = useSimulationFleet();
+  const controls = useSimulationControls();
+  return useMemo(() => ({ fleet, ...controls }), [fleet, controls]);
 }

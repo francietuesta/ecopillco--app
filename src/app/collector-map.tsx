@@ -8,7 +8,7 @@ import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, routeLength, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
-import { useSimulation } from '@/lib/simulation';
+import { useSimulation, useSimulationControls } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
 
 /**
@@ -16,37 +16,12 @@ import { fetchReports } from '@/lib/reports';
  * junto con los reportes vecinales de la zona.
  */
 export default function CollectorMapScreen() {
-  const { fleet, assignedRouteId } = useSimulation();
+  const { assignedRouteId } = useSimulationControls();
   const { data: reports, error, refresh } = useRemoteData(fetchReports, []);
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
-  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
-  const running = vehicle.status === 'en_curso';
-  const outside = vehicleOutside(vehicle);
-  const position = vehiclePosition(vehicle);
-  const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
 
   return <AppScreen title="Mapa de mi ruta" subtitle="EcoPillco · Conductor" action={<ConductorMenu active="Mapa" />}>
-    <Card style={styles.routeCard}>
-      <View style={styles.routeHead}>
-        <View style={[styles.routeIcon, { backgroundColor: `${route.color}18` }]}>
-          <Text style={styles.routeEmoji}>🗺️</Text>
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text type="title" style={styles.routeName}>{route.name}</Text>
-          <Text type="small" themeColor="textSecondary">{route.sector}</Text>
-        </View>
-        <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
-      </View>
-      <View style={styles.pills}>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🕒</Text><Text style={styles.pillText}>{route.schedule}</Text></View>
-        <View style={styles.pill}><Text style={styles.pillIcon}>🚚</Text><Text style={styles.pillText}>{route.truck}</Text></View>
-      </View>
-      <ProgressBar value={percent} color={route.color} />
-      <View style={styles.statusRow}>
-        <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
-        <Text type="small" themeColor="textSecondary">{percent}% del recorrido</Text>
-      </View>
-    </Card>
+    <CollectorMapRouteCard />
 
     <SectionTitle>Ruta en el mapa</SectionTitle>
     {error ? <Notice error>No pudimos cargar los reportes de la comunidad. Intenta actualizar el mapa.</Notice> : null}
@@ -54,21 +29,60 @@ export default function CollectorMapScreen() {
     <AppButton title="Ver mapa en pantalla completa" icon="⛶"
       onPress={() => router.push('/collector-live-map')} />
 
-    <Card>
-      <View style={styles.gpsRow}>
-        <View style={styles.gpsIcon}><Text style={styles.gpsEmoji}>📡</Text></View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text type="smallBold">Ubicación del camión</Text>
-          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
-        </View>
-        <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Alerta' : 'Normal'}</Badge>
-      </View>
-      <Text type="small" themeColor="textSecondary">{route.streets}</Text>
-    </Card>
+    <CollectorMapGpsCard />
 
     <AppButton title="Volver a mi recorrido" variant="secondary" icon="🚛" onPress={() => router.replace('/collector-route')} />
     <AppButton title="Actualizar mapa" variant="secondary" icon="🔄" onPress={refresh} />
   </AppScreen>;
+}
+
+function CollectorMapRouteCard() {
+  const { fleet, assignedRouteId } = useSimulation();
+  const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
+  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
+  const running = vehicle.status === 'en_curso';
+  const outside = vehicleOutside(vehicle);
+  const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
+  return <Card style={styles.routeCard}>
+    <View style={styles.routeHead}>
+      <View style={[styles.routeIcon, { backgroundColor: `${route.color}18` }]}>
+        <Text style={styles.routeEmoji}>🗺️</Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text type="title" style={styles.routeName}>{route.name}</Text>
+        <Text type="small" themeColor="textSecondary">{route.sector}</Text>
+      </View>
+      <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
+    </View>
+    <View style={styles.pills}>
+      <View style={styles.pill}><Text style={styles.pillIcon}>🕒</Text><Text style={styles.pillText}>{route.schedule}</Text></View>
+      <View style={styles.pill}><Text style={styles.pillIcon}>🚚</Text><Text style={styles.pillText}>{route.truck}</Text></View>
+    </View>
+    <ProgressBar value={percent} color={route.color} />
+    <View style={styles.statusRow}>
+      <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
+      <Text type="small" themeColor="textSecondary">{percent}% del recorrido</Text>
+    </View>
+  </Card>;
+}
+
+function CollectorMapGpsCard() {
+  const { fleet, assignedRouteId } = useSimulation();
+  const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
+  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
+  const outside = vehicleOutside(vehicle);
+  const position = vehiclePosition(vehicle);
+  return <Card>
+    <View style={styles.gpsRow}>
+      <View style={styles.gpsIcon}><Text style={styles.gpsEmoji}>📡</Text></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text type="smallBold">Ubicación del camión</Text>
+        <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+      </View>
+      <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Alerta' : 'Normal'}</Badge>
+    </View>
+    <Text type="small" themeColor="textSecondary">{route.streets}</Text>
+  </Card>;
 }
 
 const styles = StyleSheet.create({

@@ -107,7 +107,7 @@ export default function AccountScreen() {
       {role === 'ciudadano'
         ? <DataRow icon="♻️" label="Código de segregación" value={details?.codigoSegregacion || 'Sin vincular'} selectable />
         : null}
-      <DataRow icon="🔐" label="Verificación en dos pasos" value="Activada · código al correo" />
+      <DataRow icon="🔐" label="Inicio de sesión" value="Correo y contraseña" />
       <DataRow icon="🆔" label="ID de usuario" value={details?.id || profile?.id || 'No disponible'} selectable />
       {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando datos de la cuenta" /> : null}
     </Card>
@@ -199,7 +199,7 @@ export default function AccountScreen() {
 
     <SectionTitle>Seguridad y privacidad</SectionTitle>
     <Card style={styles.section}>
-      <DataRow icon="🔐" label="Verificación en dos pasos" value="Activada · cada inicio de sesión pide un código enviado a tu correo" />
+      <DataRow icon="🔐" label="Inicio de sesión" value="Correo y contraseña" />
       <AppButton variant="outline" icon="🛡️" title="Política de privacidad" onPress={() => router.push('/privacy')} />
       <AppButton variant="outline" icon="📄" title="Cómo eliminar mi cuenta" onPress={() => router.push(DELETE_ACCOUNT_PATH)} />
       {error ? <Notice error>{error}</Notice> : null}

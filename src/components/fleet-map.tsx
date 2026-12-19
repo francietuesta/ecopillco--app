@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { CollectionMap } from '@/components/collection-map';
 import { Badge } from '@/components/ui/app-ui';
@@ -63,26 +63,28 @@ function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = 
   const routes = useMemo(() => DEMO_ROUTES.filter((r) =>
     (!routeId || r.id === routeId) && (service === 'all' || r.service === service)), [routeId, service]);
   const routeIds = useMemo(() => new Set(routes.map((route) => route.id)), [routes]);
-  const vehicles = fleet.filter((v) => routeIds.has(v.routeId) && (!routeId || v.routeId === routeId)).map((v) => {
-    const route = DEMO_ROUTES.find((r) => r.id === v.routeId)!;
-    const live = positions[v.routeId];
-    const fresh = !!live && isLivePositionFresh(live);
-    const stale = !!live && !fresh;
-    const coordinate = live ? { latitude: live.latitude, longitude: live.longitude } : vehiclePosition(v);
-    const status = live ? live.status : v.status;
-    const vehicle = live && live.vehicle ? live.vehicle : route.truck;
-    return {
-      id: vehicle,
-      routeId: route.id,
-      title: `${vehicle} · ${route.name}${fresh ? ' · en vivo' : stale ? ' · sin señal' : ''}`,
-      coordinate,
-      outside: live ? live.outside : vehicleOutside(v),
-      color: route.color,
-      status,
-      live: fresh,
-      stale,
-    };
-  });
+  const vehicles = useMemo(() => fleet
+    .filter((v) => routeIds.has(v.routeId) && (!routeId || v.routeId === routeId))
+    .map((v) => {
+      const route = DEMO_ROUTES.find((r) => r.id === v.routeId)!;
+      const live = positions[v.routeId];
+      const fresh = !!live && isLivePositionFresh(live);
+      const stale = !!live && !fresh;
+      const coordinate = live ? { latitude: live.latitude, longitude: live.longitude } : vehiclePosition(v);
+      const status = live ? live.status : v.status;
+      const vehicle = live && live.vehicle ? live.vehicle : route.truck;
+      return {
+        id: vehicle,
+        routeId: route.id,
+        title: `${vehicle} · ${route.name}${fresh ? ' · en vivo' : stale ? ' · sin señal' : ''}`,
+        coordinate,
+        outside: live ? live.outside : vehicleOutside(v),
+        color: route.color,
+        status,
+        live: fresh,
+        stale,
+      };
+    }), [fleet, positions, routeId, routeIds]);
   const markers = useMemo<MapPoint[]>(() => {
     const driverAlerts: MapPoint[] = driverIncidents.flatMap((incident) => {
       if (incident.estado === 'atendida') return [];
@@ -118,15 +120,15 @@ function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = 
       })),
     ];
   }, [recyclingPoints, segregationHouses, showSegregationHouses, driverIncidents, extraMarkers, home, reports]);
-  const visibleAlerts = alerts.filter((alert) =>
-    routeIds.has(alert.routeId) && (!routeId || alert.routeId === routeId));
+  const visibleAlerts = useMemo(() => alerts.filter((alert) =>
+    routeIds.has(alert.routeId) && (!routeId || alert.routeId === routeId)), [alerts, routeId, routeIds]);
   const liveCount = vehicles.filter((v) => v.live).length;
   const staleCount = vehicles.filter((v) => v.stale).length;
   const outsideVehicles = vehicles.filter((v) => v.outside);
   return { routes, vehicles, markers, outside: outsideVehicles, alerts: visibleAlerts, connected, liveCount, staleCount };
 }
 
-export function FleetMap({ routeId, reports, selected, onSelect, home, extraMarkers, service = 'all', showSegregationHouses = true }: FleetMapProps) {
+export const FleetMap = memo(function FleetMap({ routeId, reports, selected, onSelect, home, extraMarkers, service = 'all', showSegregationHouses = true }: FleetMapProps) {
   const { routes, vehicles, markers, outside, connected, liveCount, staleCount } = useFleetScene({ routeId, reports, home, extraMarkers, service, showSegregationHouses });
   const houseCount = markers.filter((marker) => marker.kind === 'segregation').length;
   return <View style={{ gap: 12 }}>
@@ -140,13 +142,13 @@ export function FleetMap({ routeId, reports, selected, onSelect, home, extraMark
     <CollectionMap routes={routes} vehicles={vehicles} markers={markers} selected={selected} onSelect={onSelect}
       viewportKey={`${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} />
   </View>;
-}
+});
 
 /**
  * Mismo mapa de flota a pantalla completa, sin tarjetas alrededor.
  * Se usa en la vista de mapa en vivo del ciudadano.
  */
-export function LiveFleetMap({ routeId, reports, home, extraMarkers, service = 'all', showSegregationHouses = true, mapType, showRoutes = true, viewportKey, chromeBottomInset, ...rest }: FleetMapProps & {
+export const LiveFleetMap = memo(function LiveFleetMap({ routeId, reports, home, extraMarkers, service = 'all', showSegregationHouses = true, mapType, showRoutes = true, viewportKey, chromeBottomInset, ...rest }: FleetMapProps & {
   mapType?: MapType; showRoutes?: boolean; viewportKey?: string; chromeBottomInset?: number;
   recenterSignal?: number; focusSignal?: number; focusCoordinate?: Coordinate | null;
 }) {
@@ -154,4 +156,4 @@ export function LiveFleetMap({ routeId, reports, home, extraMarkers, service = '
   return <CollectionMap chrome="full" mapType={mapType} chromeBottomInset={chromeBottomInset}
     routes={showRoutes ? routes : []} vehicles={vehicles}
     markers={markers} viewportKey={viewportKey || `${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} {...rest} />;
-}
+});

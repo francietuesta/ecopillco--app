@@ -215,6 +215,16 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
       stroke=null;
       if(points.length>1)post({channel:'ecopillco-map',type:'draw',action:'free',points:points});
     }
+    function updateVehicles(vehicles, routes){
+      Object.keys(trucks).forEach(function(id){if(!vehicles.some(function(v){return v.id===id;})){map.removeLayer(trucks[id]);delete trucks[id];}});
+      vehicles.forEach(function(v){var c=v.outside?'#dc2626':color(v.color);var title=v.title+' · '+(v.outside?'Fuera de geocerca':v.status.replace('_',' '));
+        if(!trucks[v.id]){trucks[v.id]=L.marker(xy(v.coordinate),{icon:icon('truck',c),title:title,alt:title,zIndexOffset:500}).bindPopup(popup(title)).addTo(map);trucks[v.id].ecoColor=c;}
+        trucks[v.id].setLatLng(xy(v.coordinate)).setPopupContent(popup(title));
+        if(trucks[v.id].ecoColor!==c){trucks[v.id].setIcon(icon('truck',c));trucks[v.id].ecoColor=c;}
+        var element=trucks[v.id].getElement();if(element){element.title=title;element.setAttribute('aria-label',title);}
+      });
+      Object.keys(fences).forEach(function(id){var outside=vehicles.some(function(v){return v.routeId===id&&v.outside;});var route=(routes||[]).find(function(r){return r.id===id;});if(route)fences[id].setStyle({color:outside?'#dc2626':color(route.color),fillOpacity:outside?0.13:0.05});});
+    }
     window.ecopillcoRender=function(next){
       if(!next||!Array.isArray(next.routes)||!Array.isArray(next.vehicles))return;
       // Los marcadores estáticos (casas del padrón) se envían una sola vez. En
@@ -267,14 +277,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
         });
         signature=nextSignature;
       }
-      Object.keys(trucks).forEach(function(id){if(!next.vehicles.some(function(v){return v.id===id;})){map.removeLayer(trucks[id]);delete trucks[id];}});
-      next.vehicles.forEach(function(v){var c=v.outside?'#dc2626':color(v.color);var title=v.title+' · '+(v.outside?'Fuera de geocerca':v.status.replace('_',' '));
-        if(!trucks[v.id]){trucks[v.id]=L.marker(xy(v.coordinate),{icon:icon('truck',c),title:title,alt:title,zIndexOffset:500}).bindPopup(popup(title)).addTo(map);trucks[v.id].ecoColor=c;}
-        trucks[v.id].setLatLng(xy(v.coordinate)).setPopupContent(popup(title));
-        if(trucks[v.id].ecoColor!==c){trucks[v.id].setIcon(icon('truck',c));trucks[v.id].ecoColor=c;}
-        var element=trucks[v.id].getElement();if(element){element.title=title;element.setAttribute('aria-label',title);}
-      });
-      Object.keys(fences).forEach(function(id){var outside=next.vehicles.some(function(v){return v.routeId===id&&v.outside;});var route=next.routes.find(function(r){return r.id===id;});fences[id].setStyle({color:outside?'#dc2626':color(route.color),fillOpacity:outside?0.13:0.05});});
+      updateVehicles(next.vehicles, next.routes);
       if(selection){map.removeLayer(selection);selection=null;}
       if(next.selected)selection=L.marker(xy(next.selected),{icon:icon('selected','#0F2137'),title:'Ubicación elegida'}).addTo(map);
       if(viewport!==next.viewportKey){
@@ -284,6 +287,11 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
         if(bounds.length)map.fitBounds(bounds,{padding:[16,16],maxZoom:16});else map.setView([-9.9615,-76.2442],15);
         viewport=next.viewportKey;
       }
+    };
+    window.ecopillcoVehicles=function(vehicles){
+      if(!Array.isArray(vehicles)||!scene)return;
+      scene.vehicles=vehicles;
+      updateVehicles(vehicles,Array.isArray(scene.routes)?scene.routes:[]);
     };
     map.on('click',selectAt);
     map.on('click',function(e){
@@ -306,6 +314,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     drawingContainer.addEventListener('touchend',function(){endStroke();});
     window.addEventListener('message',function(e){if(e.source!==window.parent)return;var data=e.data;if(!data||data.channel!=='ecopillco-map')return;
       if(data.type==='scene')window.ecopillcoRender(data.scene);
+      if(data.type==='vehicles'&&window.ecopillcoVehicles)window.ecopillcoVehicles(data.vehicles);
       if(data.type==='focus'&&window.ecopillcoFocus)window.ecopillcoFocus(data.latitude,data.longitude);});
     if(window.ResizeObserver)new ResizeObserver(function(){map.invalidateSize();}).observe(document.getElementById('map'));
     window.ecopillcoRecenter=function(){viewport='';if(scene)window.ecopillcoRender(scene);};

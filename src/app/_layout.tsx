@@ -78,6 +78,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="news" /><Stack.Screen name="works" />
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
       <Stack.Screen name="citizen-map" /><Stack.Screen name="citizen-live-map" /><Stack.Screen name="explore" />
+      <Stack.Screen name="data-policy" />
       <Stack.Screen name="citizen-tour" />
       <Stack.Screen name="tutorials" />
       <Stack.Screen name="alert-residuos" />

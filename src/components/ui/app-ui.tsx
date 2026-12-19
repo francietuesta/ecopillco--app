@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
+import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 
 /**
  * Brand header backdrop: a solid brand blue plus soft light blobs, including
@@ -201,10 +203,15 @@ const tabs: { label: string; icon: string; href: Href }[] = [
 ];
 
 export function CitizenNav({ active }: { active: string }) {
+  const { profile } = useSession();
   return <View style={s.nav}>{tabs.map((t) => {
     const selected = active === t.label;
     return <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label}
-      accessibilityState={{ selected }} onPress={() => router.replace(t.href)}
+      accessibilityState={{ selected }}
+      onPress={() => {
+        if (!profile) { goToLogin('register'); return; }
+        router.replace(t.href);
+      }}
       style={({ pressed }) => [s.navItem, pressed && s.pressed]}>
       <View style={[s.navIconWrap, selected && s.navIconWrapActive]}>
         <Text style={[s.navIcon, { color: selected ? UI.primary : '#8CA0B8' }]}>{t.icon}</Text>

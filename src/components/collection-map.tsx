@@ -16,24 +16,59 @@ export function CollectionMap(props: CollectionMapProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const lastSentMarkers = useRef('');
-  // Los marcadores (casas del padrón, puntos críticos) casi no cambian; solo se
-  // serializan cuando cambia su firma. Cada segundo únicamente viajan los camiones.
-  const markersSignature = useMemo(() => JSON.stringify(props.markers ?? []), [props.markers]);
+  const sent = useRef({ ready: false, core: '', markers: '', vehicles: '' });
+  // El resto de la escena (rutas, casas, puntos) cambia poco; los vehículos
+  // viajan solos cada segundo con un mensaje mínimo al WebView para no
+  // bloquear el hilo de interfaz con el mapa completo.
+  const coreJson = useMemo(() => JSON.stringify(mapScene({
+    routes: props.routes,
+    selected: props.selected,
+    onSelect: props.onSelect,
+    onLongPress: props.onLongPress,
+    draw: props.draw,
+    viewportKey: props.viewportKey,
+    mapType: props.mapType,
+    chrome: props.chrome,
+    chromeBottomInset: props.chromeBottomInset,
+    showGeofence: props.showGeofence,
+    vehicles: [],
+    markers: [],
+  })), [
+    props.routes, props.selected, props.onSelect, props.onLongPress, props.draw,
+    props.viewportKey, props.mapType, props.chrome, props.chromeBottomInset, props.showGeofence,
+  ]);
+  const markersJson = useMemo(() => JSON.stringify((props.markers ?? [])
+    .filter((marker) => isCoordinate(marker.coordinate))
+    .map((marker) => ({ ...marker, kind: marker.kind || 'report' }))), [props.markers]);
+  const vehiclesJson = useMemo(() => JSON.stringify((props.vehicles ?? [])
+    .filter((vehicle) => isCoordinate(vehicle.coordinate))), [props.vehicles]);
   useEffect(() => {
-    if (!ready) return;
-    const payload = { ...mapScene({ ...props, markers: [] }) } as unknown as Record<string, unknown>;
-    if (markersSignature === lastSentMarkers.current) {
-      delete payload.markers;
-    } else {
-      payload.markers = (props.markers ?? [])
-        .filter((marker) => isCoordinate(marker.coordinate))
-        .map((marker) => ({ ...marker, kind: marker.kind || 'report' }));
-      lastSentMarkers.current = markersSignature;
+    if (!ready) {
+      sent.current = { ready: false, core: '', markers: '', vehicles: '' };
+      return;
     }
-    const payloadScene = JSON.stringify(payload).replace(/</g, '\\u003c');
-    web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${payloadScene}); true;`);
-  }, [markersSignature, props, ready]);
+    const last = sent.current;
+    const markersChanged = markersJson !== last.markers;
+    const coreChanged = !last.ready || coreJson !== last.core;
+    if (!coreChanged && !markersChanged) {
+      if (vehiclesJson !== last.vehicles) {
+        web.current?.injectJavaScript(`window.ecopillcoVehicles && window.ecopillcoVehicles(${vehiclesJson}); true;`);
+        sent.current = { ...last, vehicles: vehiclesJson };
+      }
+      return;
+    }
+    const payload = coreJson
+      .replace('"vehicles":[]', `"vehicles":${vehiclesJson}`)
+      .replace('"markers":[]', markersChanged ? `"markers":${markersJson}` : '"markers":null')
+      .replace(/</g, '\\u003c');
+    web.current?.injectJavaScript(`window.ecopillcoRender && window.ecopillcoRender(${payload}); true;`);
+    sent.current = {
+      ready: true,
+      core: coreJson,
+      markers: markersChanged ? markersJson : last.markers,
+      vehicles: vehiclesJson,
+    };
+  }, [coreJson, markersJson, vehiclesJson, ready]);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
@@ -48,7 +83,10 @@ export function CollectionMap(props: CollectionMapProps) {
     if (!ready || !props.focusSignal || !target) return;
     web.current?.injectJavaScript(`window.ecopillcoFocus && window.ecopillcoFocus(${target.latitude}, ${target.longitude}); true;`);
   }, [props.focusSignal, props.focusCoordinate, ready]);
-  const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const retry = () => {
+    sent.current = { ready: false, core: '', markers: '', vehicles: '' };
+    setReady(false); setError(''); setAttempt((n) => n + 1);
+  };
   const map = <WebView<object> key={attempt} ref={web} source={SOURCE} style={{ flex: 1, backgroundColor: '#E9EFF7' }}
     originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} mixedContentMode="never"
     onShouldStartLoadWithRequest={(request) => request.url === 'about:blank' || request.url === SOURCE.baseUrl || request.url === `${SOURCE.baseUrl}/`}

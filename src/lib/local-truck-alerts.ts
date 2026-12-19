@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '@/lib/session';
-import { useSimulation } from '@/lib/simulation';
+import { useSimulationFleet } from '@/lib/simulation';
 import {
   distanceMeters, SIMULATION_TIME_SCALE, TRUCK_SPEED_MPS, type Coordinate,
 } from '@/lib/georeferencing';
@@ -118,7 +118,7 @@ export async function sendTestTruckAlert(home: HomeAddress): Promise<boolean> {
 
 export function useLocalTruckAlert(): void {
   const { profile } = useSession();
-  const { fleet } = useSimulation();
+  const fleet = useSimulationFleet();
   const fleetRef = useRef(fleet);
   const [home, setHome] = useState<HomeAddress | null>(null);
 

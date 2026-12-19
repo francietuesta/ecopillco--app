@@ -12,13 +12,16 @@ import { formatKg, formatRecordDate, materialColor, materialIcon } from '@/lib/w
  * camión de segregación. Mientras la cuenta no esté vinculada a un código
  * `ECO-SEG`, muestra cifras de ejemplo con el distintivo "Ejemplo".
  */
-export function CitizenBalanceCard({ userId, userEmail, onLinked, readOnly = false }: {
+export function CitizenBalanceCard({ userId, userEmail, onLinked, readOnly = false, guest = false, onRequireAccount }: {
   userId?: string;
   /** Correo de la cuenta; habilita la vista previa de la cuenta de demostración. */
   userEmail?: string;
   onLinked?: () => void;
   /** Oculta los controles de vinculación (vista previa del panel administrativo). */
   readOnly?: boolean;
+  /** Modo invitado: el saldo es de ejemplo y cualquier acción pide crear cuenta o iniciar sesión. */
+  guest?: boolean;
+  onRequireAccount?: () => void;
 }) {
   const load = useCallback(() => loadCitizenBalance(userId, userEmail), [userId, userEmail]);
   const { data, loading, error, refresh } = useRemoteData<CitizenBalance | null>(load, null);
@@ -47,6 +50,7 @@ export function CitizenBalanceCard({ userId, userEmail, onLinked, readOnly = fal
 
   const submitLink = async () => {
     if (linking) return;
+    if (guest) { onRequireAccount?.(); return; }
     setLinking(true);
     setLinkError('');
     try {
@@ -106,15 +110,20 @@ export function CitizenBalanceCard({ userId, userEmail, onLinked, readOnly = fal
     </View>
 
     {demo ? <Notice>
-      Datos de ejemplo. Vincula tu DNI o el código ECO-SEG de tu tarjeta para ver tu saldo real.
+      {guest
+        ? 'Estás viendo datos de ejemplo. Crea tu cuenta o inicia sesión para vincular tu DNI y ver tu saldo real.'
+        : 'Datos de ejemplo. Vincula tu DNI o el código ECO-SEG de tu tarjeta para ver tu saldo real.'}
     </Notice> : null}
 
-    {!readOnly && !demo && !changeCode ? <Pressable accessibilityRole="button" hitSlop={8}
+    {!readOnly && guest ? <AppButton icon="👤" title="Crear cuenta o iniciar sesión"
+      onPress={() => onRequireAccount?.()} /> : null}
+
+    {!readOnly && !guest && !demo && !changeCode ? <Pressable accessibilityRole="button" hitSlop={8}
       onPress={() => { setChangeCode(true); setLinkError(''); }}>
       <Text type="smallBold" style={styles.changeCode}>Usar otro DNI o código</Text>
     </Pressable> : null}
 
-    {!readOnly && (demo || changeCode) ? <View style={styles.linkBox}>
+    {!readOnly && !guest && (demo || changeCode) ? <View style={styles.linkBox}>
       <Text type="smallBold">Vincula tu DNI al programa</Text>
       <Text type="small" themeColor="textSecondary">
         Escribe los 8 dígitos de tu DNI si estás en el padrón de segregación. También puedes usar el

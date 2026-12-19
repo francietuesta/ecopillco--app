@@ -16,7 +16,7 @@ import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, routeLength, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { useDriverGps } from '@/lib/driver-gps';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
-import { useSimulation } from '@/lib/simulation';
+import { useSimulation, useSimulationControls } from '@/lib/simulation';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords,
@@ -29,7 +29,7 @@ import { useNotifications } from '@/lib/notifications';
 
 export default function CollectorRouteScreen() {
   const { profile } = useSession();
-  const { fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation } = useSimulation();
+  const { assignedRouteId } = useSimulationControls();
   const gps = useDriverGps();
   const { notifications, unreadCount } = useNotifications('conductor');
   const { data: reports, loading, error, refresh } = useRemoteData(fetchReports, []);
@@ -39,16 +39,6 @@ export default function CollectorRouteScreen() {
   const [showFieldModal, setShowFieldModal] = useState(false);
   const [assignment, setAssignment] = useState<RouteAssignment | null>(null);
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
-  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
-  const running = vehicle.status === 'en_curso';
-  const { positions } = useLiveFleet();
-  const liveCandidate = positions[route.id];
-  const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
-  const position = livePosition
-    ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
-    : vehiclePosition(vehicle);
-  const outside = livePosition ? livePosition.outside : vehicleOutside(vehicle);
-  const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
   const routeDays = assignment ? daysLabel(assignment.days) : route.days;
 
   useEffect(() => {
@@ -163,34 +153,7 @@ export default function CollectorRouteScreen() {
       </Text>
     </Card>
 
-    <Card>
-      <View style={styles.progressRow}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text type="subtitle">Avance del recorrido</Text>
-          <Text type="small" themeColor="textSecondary">{routeDays}</Text>
-        </View>
-        <Text style={styles.percent}>{percent}%</Text>
-      </View>
-      <ProgressBar value={percent} color={route.color} />
-      <View style={styles.statusRow}>
-        <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(livePosition?.status ?? vehicle.status)}</Badge>
-        <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
-      </View>
-      <View style={styles.gpsBox}>
-        <Text style={styles.gpsIcon}>📡</Text>
-        <View style={{ flex: 1 }}>
-          <Text type="smallBold">Ubicación del camión</Text>
-          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
-        </View>
-      </View>
-      <AppButton icon={running ? '⏹' : '▶'} title={running ? 'Finalizar recorrido' : vehicle.status === 'completada' ? 'Iniciar nuevo recorrido' : 'Iniciar recorrido'}
-        onPress={running ? finishAssigned : startAssigned} />
-      <AppButton variant="secondary" title={vehicle.deviating ? 'Volver a la ruta asignada' : 'Probar salida de geocerca'}
-        disabled={!running} onPress={toggleDeviation} />
-      <Text type="small" themeColor="textSecondary" style={styles.help}>
-        El movimiento avanza cada segundo. Finalizar detiene el camión. La asignación se guarda en este dispositivo.
-      </Text>
-    </Card>
+    <CollectorProgressCard routeDays={routeDays} />
 
     <WeighingControl />
 
@@ -250,6 +213,50 @@ export default function CollectorRouteScreen() {
       </SafeAreaView>
     </Modal>
   </AppScreen>;
+}
+
+/** Tarjeta reactiva del recorrido: se actualiza con el camión sin repintar el resto. */
+function CollectorProgressCard({ routeDays }: { routeDays: string }) {
+  const { fleet, assignedRouteId, startAssigned, finishAssigned, toggleDeviation } = useSimulation();
+  const { positions } = useLiveFleet();
+  const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
+  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
+  const running = vehicle.status === 'en_curso';
+  const liveCandidate = positions[route.id];
+  const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
+  const position = livePosition
+    ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
+    : vehiclePosition(vehicle);
+  const outside = livePosition ? livePosition.outside : vehicleOutside(vehicle);
+  const percent = Math.min(100, Math.round(vehicle.meters / routeLength(route.points) * 100));
+  return <Card>
+    <View style={styles.progressRow}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text type="subtitle">Avance del recorrido</Text>
+        <Text type="small" themeColor="textSecondary">{routeDays}</Text>
+      </View>
+      <Text style={styles.percent}>{percent}%</Text>
+    </View>
+    <ProgressBar value={percent} color={route.color} />
+    <View style={styles.statusRow}>
+      <Badge tone={running ? 'green' : 'gray'} dot>{routeStatus(livePosition?.status ?? vehicle.status)}</Badge>
+      <Badge tone={outside ? 'amber' : 'green'} dot>{outside ? 'Fuera de geocerca' : 'Dentro del sector'}</Badge>
+    </View>
+    <View style={styles.gpsBox}>
+      <Text style={styles.gpsIcon}>📡</Text>
+      <View style={{ flex: 1 }}>
+        <Text type="smallBold">Ubicación del camión</Text>
+        <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+      </View>
+    </View>
+    <AppButton icon={running ? '⏹' : '▶'} title={running ? 'Finalizar recorrido' : vehicle.status === 'completada' ? 'Iniciar nuevo recorrido' : 'Iniciar recorrido'}
+      onPress={running ? finishAssigned : startAssigned} />
+    <AppButton variant="secondary" title={vehicle.deviating ? 'Volver a la ruta asignada' : 'Probar salida de geocerca'}
+      disabled={!running} onPress={toggleDeviation} />
+    <Text type="small" themeColor="textSecondary" style={styles.help}>
+      El movimiento avanza cada segundo. Finalizar detiene el camión. La asignación se guarda en este dispositivo.
+    </Text>
+  </Card>;
 }
 
 const styles = StyleSheet.create({

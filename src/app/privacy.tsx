@@ -101,7 +101,7 @@ const SECTIONS: Section[] = [
     bullets: [
       'Las comunicaciones viajan cifradas mediante HTTPS.',
       'El acceso a la información está limitado por rol y por reglas de seguridad en la base de datos.',
-      'Las cuentas de conductor y administrador usan verificación en dos pasos con un código enviado al correo.',
+      'El acceso a las cuentas requiere correo y contraseña, y el panel administrativo está limitado a personal autorizado.',
       'Las contraseñas se almacenan cifradas y nunca se muestran en la app.',
     ],
   },

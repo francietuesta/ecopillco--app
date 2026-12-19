@@ -46,10 +46,10 @@ export type NewManagedUser = {
 export const MANAGED_ROLES: {
   id: ManagedRole; label: string; detail: string; icon: string;
 }[] = [
-  { id: 'conductor', label: 'Conductor', detail: 'App de campo · 2FA por correo', icon: '🚛' },
-  { id: 'cuadrilla', label: 'Cuadrilla', detail: 'App del conductor · 2FA por correo', icon: '👷' },
-  { id: 'supervisor', label: 'Supervisor', detail: 'Panel operativo · 2FA por correo', icon: '📋' },
-  { id: 'administrativo', label: 'Administrativo', detail: 'Panel completo · 2FA por correo', icon: '🏛️' },
+  { id: 'conductor', label: 'Conductor', detail: 'App de campo', icon: '🚛' },
+  { id: 'cuadrilla', label: 'Cuadrilla', detail: 'App del conductor', icon: '👷' },
+  { id: 'supervisor', label: 'Supervisor', detail: 'Panel operativo', icon: '📋' },
+  { id: 'administrativo', label: 'Administrativo', detail: 'Panel completo', icon: '🏛️' },
   { id: 'ciudadano', label: 'Ciudadano', detail: 'Portal ciudadano', icon: '👤' },
 ];
 

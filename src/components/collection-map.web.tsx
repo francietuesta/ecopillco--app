@@ -13,7 +13,7 @@ export function CollectionMap(props: CollectionMapProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const lastSentMarkers = useRef('');
+  const sent = useRef({ ready: false, core: '', markers: '', vehicles: '', center: 0, recenter: 0 });
   const callback = useRef(props.onSelect || props.onLongPress);
   useEffect(() => { callback.current = props.onSelect || props.onLongPress; }, [props.onSelect, props.onLongPress]);
   const drawCallback = useRef(props.draw?.onChange);
@@ -33,10 +33,28 @@ export function CollectionMap(props: CollectionMapProps) {
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
-  const fullScene = mapScene({ ...props, markers: [] }) as unknown as Record<string, unknown>;
-  // Los marcadores (casas del padrón, puntos críticos) casi no cambian; solo se
-  // serializan cuando cambia su firma. Cada segundo únicamente viajan los camiones.
-  const markersSignature = useMemo(() => JSON.stringify(props.markers ?? []), [props.markers]);
+  const coreJson = useMemo(() => JSON.stringify(mapScene({
+    routes: props.routes,
+    selected: props.selected,
+    onSelect: props.onSelect,
+    onLongPress: props.onLongPress,
+    draw: props.draw,
+    viewportKey: props.viewportKey,
+    mapType: props.mapType,
+    chrome: props.chrome,
+    chromeBottomInset: props.chromeBottomInset,
+    showGeofence: props.showGeofence,
+    vehicles: [],
+    markers: [],
+  })), [
+    props.routes, props.selected, props.onSelect, props.onLongPress, props.draw,
+    props.viewportKey, props.mapType, props.chrome, props.chromeBottomInset, props.showGeofence,
+  ]);
+  const markersJson = useMemo(() => JSON.stringify((props.markers ?? [])
+    .filter((marker) => isCoordinate(marker.coordinate))
+    .map((marker) => ({ ...marker, kind: marker.kind || 'report' }))), [props.markers]);
+  const vehiclesJson = useMemo(() => JSON.stringify((props.vehicles ?? [])
+    .filter((vehicle) => isCoordinate(vehicle.coordinate))), [props.vehicles]);
   useEffect(() => {
     if (ready) return;
     const timer = setTimeout(() => setError('No pudimos cargar el mapa. Revisa tu conexión y vuelve a intentarlo.'), 18000);
@@ -44,27 +62,47 @@ export function CollectionMap(props: CollectionMapProps) {
   }, [attempt, ready]);
   const [centerVersion, setCenterVersion] = useState(0);
   const recenterVersion = props.recenterSignal || 0;
-  // A viewport key change recenters without reloading the document or its tiles.
+  // La escena estática se envía una sola vez; cada segundo solo viajan los
+  // vehículos con un mensaje pequeño, sin reenviar rutas ni marcadores.
   useEffect(() => {
-    if (!ready) return;
-    // Las casas del padrón se envían una sola vez; después solo actualizan los
-    // camiones, para no reenviar cientos de marcadores cada segundo.
-    const parsed: Record<string, unknown> = { ...fullScene };
-    if (markersSignature === lastSentMarkers.current) delete parsed.markers;
-    else {
-      parsed.markers = (props.markers ?? [])
-        .filter((marker) => isCoordinate(marker.coordinate))
-        .map((marker) => ({ ...marker, kind: marker.kind || 'report' }));
-      lastSentMarkers.current = markersSignature;
+    if (!ready) {
+      sent.current = { ready: false, core: '', markers: '', vehicles: '', center: 0, recenter: 0 };
+      return;
     }
-    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene: { ...parsed, viewportKey: `${String(parsed.viewportKey || '')}:${centerVersion}:${recenterVersion}` } }, window.location.origin);
-  }, [centerVersion, fullScene, markersSignature, props.markers, recenterVersion, ready]);
+    const last = sent.current;
+    const markersChanged = markersJson !== last.markers;
+    const coreChanged = !last.ready || coreJson !== last.core;
+    const viewChanged = centerVersion !== last.center || recenterVersion !== last.recenter;
+    if (!coreChanged && !markersChanged && !viewChanged) {
+      if (vehiclesJson !== last.vehicles) {
+        frame.current?.contentWindow?.postMessage({
+          channel: 'ecopillco-map', type: 'vehicles', vehicles: JSON.parse(vehiclesJson),
+        }, window.location.origin);
+        sent.current = { ...last, vehicles: vehiclesJson };
+      }
+      return;
+    }
+    const scene: Record<string, unknown> = JSON.parse(coreJson);
+    scene.vehicles = JSON.parse(vehiclesJson);
+    if (markersChanged) scene.markers = JSON.parse(markersJson);
+    else delete scene.markers;
+    scene.viewportKey = `${String(scene.viewportKey || '')}:${centerVersion}:${recenterVersion}`;
+    frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'scene', scene }, window.location.origin);
+    sent.current = {
+      ready: true, core: coreJson,
+      markers: markersChanged ? markersJson : last.markers,
+      vehicles: vehiclesJson, center: centerVersion, recenter: recenterVersion,
+    };
+  }, [centerVersion, coreJson, markersJson, recenterVersion, ready, vehiclesJson]);
   useEffect(() => {
     const target = props.focusCoordinate;
     if (!ready || !props.focusSignal || !target) return;
     frame.current?.contentWindow?.postMessage({ channel: 'ecopillco-map', type: 'focus', latitude: target.latitude, longitude: target.longitude }, window.location.origin);
   }, [props.focusSignal, props.focusCoordinate, ready]);
-  const retry = () => { lastSentMarkers.current = ''; setReady(false); setError(''); setAttempt((n) => n + 1); };
+  const retry = () => {
+    sent.current = { ready: false, core: '', markers: '', vehicles: '', center: 0, recenter: 0 };
+    setReady(false); setError(''); setAttempt((n) => n + 1);
+  };
   const map = <iframe key={attempt} ref={frame} srcDoc={WEB_MAP_DOCUMENT} title="Mapa interactivo de Pillcomarca"
     sandbox="allow-scripts allow-same-origin allow-popups" referrerPolicy="strict-origin-when-cross-origin" loading="eager"
     style={{ width: '100%', height: '100%', border: 0, display: 'block' }} />;

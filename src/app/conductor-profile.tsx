@@ -9,7 +9,7 @@ import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES } from '@/lib/georeferencing';
-import { useSimulation } from '@/lib/simulation';
+import { useSimulation, useSimulationControls } from '@/lib/simulation';
 import { useSession } from '@/lib/session';
 import { fetchFieldRecords, formatKg, summarizeFieldRecords } from '@/lib/field-records';
 
@@ -19,14 +19,13 @@ import { fetchFieldRecords, formatKg, summarizeFieldRecords } from '@/lib/field-
  */
 export default function ConductorProfileScreen() {
   const { profile, signOut } = useSession();
-  const { fleet, assignedRouteId } = useSimulation();
+  const { assignedRouteId } = useSimulationControls();
   const loadFieldRecords = useCallback(() => fetchFieldRecords(profile?.id), [profile?.id]);
   const { data: records, error } = useRemoteData(loadFieldRecords, []);
   const [busy, setBusy] = useState(false);
   const [signOutError, setSignOutError] = useState('');
 
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
-  const vehicle = fleet.find((v) => v.routeId === assignedRouteId)!;
   const summary = summarizeFieldRecords(records);
   const name = profile?.name?.trim() || 'Conductor';
   const initial = name.charAt(0).toUpperCase();
@@ -59,14 +58,14 @@ export default function ConductorProfileScreen() {
         <View style={styles.dataRow}>
           <Text style={styles.dataIcon}>🛡️</Text>
           <Text type="small" themeColor="textSecondary" style={styles.dataText}>
-            Acceso protegido con verificación en dos pasos
+            Acceso con correo y contraseña
           </Text>
         </View>
       </View>
       <Badge tone="green" dot>Cuenta activa</Badge>
     </Card>
 
-    <SectionTitle action={<Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>}>
+    <SectionTitle action={<AssignedRouteStatusBadge />}>
       Mi ruta asignada
     </SectionTitle>
     <Card style={styles.routeCard}>
@@ -104,9 +103,9 @@ export default function ConductorProfileScreen() {
       <View style={styles.securityRow}>
         <View style={styles.securityIcon}><Text style={styles.securityEmoji}>🔐</Text></View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text type="smallBold">Verificación en dos pasos</Text>
+          <Text type="smallBold">Inicio de sesión</Text>
           <Text type="small" themeColor="textSecondary">
-            Cada vez que inicias sesión enviamos un código de 6 dígitos a tu correo.
+            Entras directamente con tu correo y contraseña.
           </Text>
         </View>
       </View>
@@ -128,6 +127,13 @@ export default function ConductorProfileScreen() {
       Si tus datos no son correctos, escríbenos desde el Centro de ayuda para actualizar tu cuenta.
     </Text>
   </AppScreen>;
+}
+
+function AssignedRouteStatusBadge() {
+  const { fleet, assignedRouteId } = useSimulation();
+  const vehicle = fleet.find((v) => v.routeId === assignedRouteId);
+  const status = vehicle?.status ?? 'pendiente';
+  return <Badge tone={status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(status)}</Badge>;
 }
 
 const styles = StyleSheet.create({

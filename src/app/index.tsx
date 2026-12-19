@@ -8,7 +8,7 @@ import { NoticeBanner } from '@/components/ui/notice-banner';
 import { CitizenBalanceCard, CitizenPointsPill } from '@/components/citizen-balance-card';
 import { CitizenMenu } from '@/components/ui/citizen-menu';
 import { FleetMap } from '@/components/fleet-map';
-import { useSession } from '@/lib/session';
+import { useSession, type Profile } from '@/lib/session';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, arrivalTo, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
@@ -16,6 +16,8 @@ import { homeCoordinate, homeRoute, loadHomeAddress, type HomeAddress } from '@/
 import { useSimulation } from '@/lib/simulation';
 import { useNotifications } from '@/lib/notifications';
 import { cachedCitizenTourSeen, hasSeenCitizenTour } from '@/lib/citizen-tour';
+import { cachedDataPolicyAccepted, hasAcceptedDataPolicy } from '@/lib/data-policy';
+import { goToLogin } from '@/lib/auth-gate';
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
@@ -30,56 +32,70 @@ export default function EntryScreen() {
   const { profile } = useSession();
   const dims = useWindowDimensions();
   const isDesktop = dims.width >= 1024;
-  if (!profile) return <Redirect href="/login" />;
   // En escritorio: panel para administrativos y vista móvil para conductores.
   if (isDesktop) {
+    if (!profile) return <Redirect href="/login" />;
     if (profile.role === 'administrativo' || profile.role === 'supervisor') return <Redirect href="/admin-dashboard" />;
     if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
     return <Redirect href="/login" />;
   }
-  if (profile.role === 'conductor') return <Redirect href="/collector-route" />;
-  if (profile.role === 'administrativo' || profile.role === 'supervisor') return <Redirect href="/admin-dashboard" />;
+  // En el celular el ciudadano entra directo, incluso sin cuenta (modo invitado).
+  if (profile?.role === 'conductor') return <Redirect href="/collector-route" />;
+  if (profile?.role === 'administrativo' || profile?.role === 'supervisor') return <Redirect href="/admin-dashboard" />;
   return <CitizenHome />;
 }
 
 /**
- * Puerta del inicio ciudadano: la primera vez que la cuenta entra se muestra
- * la guía de bienvenida; después se recuerda en el dispositivo.
+ * Puerta del inicio ciudadano: la primera vez que la cuenta entra debe aceptar
+ * la política de tratamiento de datos; luego se muestra la guía de bienvenida.
+ * Ambas decisiones se recuerdan en el dispositivo.
  */
 function CitizenHome() {
   const { profile } = useSession();
-  const [tourSeen, setTourSeen] = useState<boolean | null>(() => cachedCitizenTourSeen(profile?.id));
+  const isGuest = !profile;
+  const [policyAccepted, setPolicyAccepted] = useState<boolean | null>(() => (
+    isGuest ? true : cachedDataPolicyAccepted(profile?.id)
+  ));
+  const [tourSeen, setTourSeen] = useState<boolean | null>(() => (isGuest ? true : cachedCitizenTourSeen(profile?.id)));
 
   useEffect(() => {
-    if (!profile?.id || tourSeen !== null) return;
+    if (isGuest || !profile?.id || policyAccepted !== null) return;
+    let active = true;
+    void hasAcceptedDataPolicy(profile.id).then((accepted) => { if (active) setPolicyAccepted(accepted); });
+    return () => { active = false; };
+  }, [isGuest, profile?.id, policyAccepted]);
+
+  useEffect(() => {
+    if (isGuest || !profile?.id || !policyAccepted || tourSeen !== null) return;
     let active = true;
     void hasSeenCitizenTour(profile.id).then((seen) => { if (active) setTourSeen(seen); });
     return () => { active = false; };
-  }, [profile?.id, tourSeen]);
+  }, [isGuest, profile?.id, policyAccepted, tourSeen]);
 
-  if (tourSeen === null) return <View style={styles.tourGate}>
+  if (!isGuest && policyAccepted === null) return <View style={styles.tourGate}>
+    <ActivityIndicator color={UI.primary} accessibilityLabel="Preparando tu ingreso" />
+  </View>;
+  if (!isGuest && !policyAccepted) return <Redirect href="/data-policy" />;
+  if (!isGuest && tourSeen === null) return <View style={styles.tourGate}>
     <ActivityIndicator color={UI.primary} accessibilityLabel="Preparando la guía de bienvenida" />
   </View>;
-  if (!tourSeen) return <Redirect href="/citizen-tour" />;
+  if (!isGuest && !tourSeen) return <Redirect href="/citizen-tour" />;
   return <HomeScreen />;
 }
 
 function HomeScreen() {
   const { profile } = useSession();
-  const { fleet, resetDemo } = useSimulation();
+  const isGuest = !profile;
+  const requireAccount = (action: () => void, mode: 'login' | 'register' = 'register') => {
+    if (isGuest) { goToLogin(mode); return; }
+    action();
+  };
   const { notifications, unreadCount } = useNotifications('ciudadano');
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
   const [routeService, setRouteService] = useState<'segregacion' | 'general'>('segregacion');
   const [home, setHome] = useState<HomeAddress | null>(null);
-  // El resumen del camión arranca reducido para que el mapa quede a la vista.
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const showingGeneral = routeService === 'general';
   const serviceRoutes = DEMO_ROUTES.filter((item) => item.service === routeService);
-  const truck = fleet.find((v) => v.routeId === routeId)!;
-  const homeInfo = home ? homeRoute(home) : null;
-  const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
-  const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
 
   // La dirección puede cambiar en "Mi domicilio"; se relee al volver.
   const appliedHomeRoute = useRef(false);
@@ -98,82 +114,34 @@ function HomeScreen() {
     return () => { active = false; };
   }, [profile]));
 
-  const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
-  const position = vehiclePosition(truck);
-  const outside = vehicleOutside(truck);
-  const online = truck.status === 'en_curso' && !outside;
-  const arrivalTarget = home && homeInfo?.id === routeId ? 'tu punto' : 'la parada';
-  const { title: stateTitle, detail: stateDetail } = truck.status === 'completada'
-    ? { title: 'Recorrido de prueba finalizado', detail: 'Puedes reiniciar la simulación para volver a seguir el camión.' }
-    : arrival.passed
-      ? { title: `El camión ya pasó por ${arrivalTarget}`, detail: 'La próxima visita depende del cronograma de tu zona.' }
-      : outside
-        ? { title: 'Camión fuera del sector', detail: 'La unidad se alejó de la geocerca asignada en esta simulación.' }
-        : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de ${arrivalTarget === 'tu punto' ? 'tu punto de recolección' : 'la parada de referencia de la ruta'}.` };
-
   return <AppScreen title="EcoPillco." subtitle="Pillcomarca · Portal ciudadano" back={false}
     action={<CitizenMenu active="Inicio" />} footer={<CitizenNav active="Inicio" />}
-    headerExtra={<View style={styles.compactHeader}>
-      <View style={styles.headerTopRow}>
-        <Text style={styles.greeting} numberOfLines={1}>Hola, {profile?.name.split(' ')[0]} 👋</Text>
-        <CitizenPointsPill userId={profile?.id} userEmail={profile?.email} />
-      </View>
-      {showingGeneral ? <View style={styles.summaryPill}>
-        <View style={[styles.summaryDot, { backgroundColor: 'rgba(255,255,255,0.55)' }]} />
-        <Text style={styles.summaryText} numberOfLines={1}>
-          Camión recolector · Aún no hay rutas registradas
-        </Text>
-      </View> : <Pressable accessibilityRole="button"
-        accessibilityLabel={summaryOpen ? 'Ocultar resumen del camión' : 'Mostrar resumen del camión'}
-        accessibilityState={{ expanded: summaryOpen }}
-        onPress={() => setSummaryOpen((current) => !current)}
-        style={({ pressed }) => [styles.summaryPill, pressed && styles.pressed]}>
-        <View style={[styles.summaryDot, {
-          backgroundColor: online ? '#7EE3A6' : outside ? '#FFC46B' : 'rgba(255,255,255,0.55)',
-        }]} />
-        <Text style={styles.summaryText} numberOfLines={1}>
-          {route.name} · {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)} · {arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`}
-        </Text>
-        <Text style={styles.summaryChevron}>{summaryOpen ? '⌃' : '⌄'}</Text>
-      </Pressable>}
+    headerExtra={<HomeHeaderExtra profile={profile} routeId={routeId} showingGeneral={showingGeneral} home={home} />}>
 
-      {!showingGeneral && summaryOpen ? <View style={styles.liveCard}>
-        <View style={styles.liveRow}>
-          <View style={styles.liveIcon}><Text style={styles.liveEmoji}>🚛</Text></View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text type="smallBold" numberOfLines={1}>{route.name}</Text>
-            <Text style={styles.liveMeta} numberOfLines={1}>{route.truck} · {route.schedule}</Text>
-          </View>
-          <Badge dot tone={online ? 'green' : outside ? 'amber' : 'gray'}>
-            {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)}
-          </Badge>
-        </View>
-        <View style={styles.liveStats}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.liveValue}>{arrival.passed ? '—' : `≈ ${arrival.minutes} min`}</Text>
-            <Text style={styles.liveLabel}>Llegada estimada</Text>
-          </View>
-          <View style={styles.liveDivider} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.liveValue}>{arrival.meters} m</Text>
-            <Text style={styles.liveLabel}>{home && homeInfo?.id === routeId ? 'Distancia a tu punto' : 'Distancia a la parada'}</Text>
-          </View>
-        </View>
-        <Text style={styles.liveHint}>{route.sector}</Text>
-      </View> : null}
-    </View>}>
+    {isGuest ? <Pressable accessibilityRole="button" accessibilityLabel="Crear cuenta o iniciar sesión"
+      onPress={() => goToLogin('register')}
+      style={({ pressed }) => [styles.guestBanner, pressed && styles.pressed]}>
+      <Text style={styles.guestBannerEmoji}>👋</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text type="smallBold">Estás explorando como invitado</Text>
+        <Text type="small" themeColor="textSecondary">
+          Toca aquí o en cualquier opción para crear tu cuenta o iniciar sesión.
+        </Text>
+      </View>
+      <Text style={styles.guestBannerArrow}>›</Text>
+    </Pressable> : null}
 
     <View style={styles.serviceTabs}>
       <Chips
         values={['Segregación', 'Camión recolector']}
         value={showingGeneral ? 'Camión recolector' : 'Segregación'}
-        onChange={(value) => {
+        onChange={(value) => requireAccount(() => {
           const next = value === 'Camión recolector' ? 'general' : 'segregacion';
           setRouteService(next);
           if (next === 'segregacion' && !DEMO_ROUTES.some((item) => item.id === routeId && item.service === 'segregacion')) {
             setRouteId(DEMO_ROUTES.find((item) => item.service === 'segregacion')?.id ?? DEMO_ROUTES[0].id);
           }
-        }}
+        })}
       />
     </View>
 
@@ -193,89 +161,29 @@ function HomeScreen() {
         {serviceRoutes.map((item) => {
           const selected = item.id === routeId;
           return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
-            onPress={() => setRouteId(item.id)}
+            onPress={() => requireAccount(() => setRouteId(item.id))}
             style={({ pressed }) => [styles.routeChip, selected && styles.routeChipActive, pressed && styles.pressed]}>
             <Text type="smallBold" style={{ color: selected ? '#FFFFFF' : UI.muted, fontSize: 12.5 }}>{item.name}</Text>
           </Pressable>;
         })}
       </ScrollView>
       <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
-        onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
+        onPress={() => requireAccount(() => router.push({ pathname: '/citizen-live-map', params: { routeId } }))} />
     </>}
 
     <NoticeBanner location="inicio" />
 
     <SectionTitle action={home ? <Badge tone="green" dot>Definida</Badge> : <Badge tone="amber">Pendiente</Badge>}>Mi punto de recolección</SectionTitle>
-    <Card>
-      {home && homeInfo && homeArrival ? <>
-        <View style={styles.homeRow}>
-          <View style={styles.homeIcon}><Text style={styles.homeEmoji}>📍</Text></View>
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text type="smallBold">{home.label}</Text>
-            <Text type="small" themeColor="textSecondary">{home.latitude.toFixed(5)}, {home.longitude.toFixed(5)}</Text>
-          </View>
-        </View>
-        <View style={styles.pickupBox}>
-          <Text style={styles.pickupTag}>TU CAMIÓN DE RECOLECCIÓN</Text>
-          <Text type="smallBold">{homeInfo.name} · {homeInfo.truck}</Text>
-          <Text type="small" themeColor="textSecondary">{homeInfo.schedule} · {homeInfo.days}</Text>
-        </View>
-        <View style={styles.etaRow}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.etaValue}>{homeArrival.passed ? 'Ya pasó' : `≈ ${homeArrival.minutes} min`}</Text>
-            <Text style={styles.etaLabel}>
-              {homeArrival.passed ? 'La próxima visita depende del cronograma' : `${homeArrival.meters} m para llegar a tu punto`}
-            </Text>
-          </View>
-          <Badge tone={homeArrival.passed ? 'gray' : 'green'} dot>{homeArrival.passed ? 'Pasó' : 'En camino'}</Badge>
-        </View>
-        <AppButton icon="✏️" title="Cambiar mi ubicación" variant="secondary" onPress={() => router.push('/citizen-map')} />
-        <AppButton icon="🗺️" title="Ver mi punto en el mapa"
-          onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId: homeInfo.id } })} />
-      </> : <>
-        <View style={styles.intro}>
-          <View style={styles.introIcon}><Text style={styles.introEmoji}>📍</Text></View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text type="subtitle">¿Dónde recogemos tus residuos?</Text>
-            <Text type="small" themeColor="textSecondary">Marca tu casa o el punto de recojo y te avisaremos qué camión llega y a qué hora.</Text>
-          </View>
-        </View>
-        <AppButton icon="📍" title="Definir mi ubicación" onPress={() => router.push('/citizen-map')} />
-      </>}
-    </Card>
+    <HomePickupCard home={home} isGuest={isGuest} />
 
     <SectionTitle>Tu saldo ecológico</SectionTitle>
-    <CitizenBalanceCard userId={profile?.id} userEmail={profile?.email} />
+    <CitizenBalanceCard userId={profile?.id} userEmail={profile?.email}
+      guest={isGuest} onRequireAccount={() => goToLogin('register')} />
 
-    <Card>
-      <View style={styles.stateRow}>
-        <Badge tone={online ? 'green' : outside ? 'amber' : 'gray'} dot>{routeStatus(truck.status)}</Badge>
-        <Text type="small" style={styles.stateMeta}>{route.truck}</Text>
-      </View>
-      <Text type="subtitle">{stateTitle}</Text>
-      <Text type="small" themeColor="textSecondary">{stateDetail}</Text>
-      <View style={styles.detailBox}>
-        <View style={styles.detailItem}>
-          <Text style={styles.detailIcon}>🕒</Text>
-          <View style={{ flex: 1 }}>
-            <Text type="smallBold">{route.schedule}</Text>
-            <Text type="small" themeColor="textSecondary">{route.days}</Text>
-          </View>
-        </View>
-        <View style={styles.detailItem}>
-          <Text style={styles.detailIcon}>📡</Text>
-          <View style={{ flex: 1 }}>
-            <Text type="smallBold">Ubicación del camión</Text>
-            <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
-          </View>
-        </View>
-      </View>
-      <AppButton icon="📍" title="Reportar un punto crítico" onPress={() => router.push('/alert-residuos')} />
-      {truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary" onPress={resetDemo} />}
-    </Card>
+    <HomeTruckStateCard routeId={routeId} home={home} isGuest={isGuest} />
 
     <Pressable accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
-      onPress={() => router.push('/notifications')}
+      onPress={() => requireAccount(() => router.push('/notifications'))}
       style={({ pressed }) => [styles.noticesCard, pressed && { opacity: 0.9 }]}>
       <View style={styles.noticesIcon}><Text style={styles.noticesEmoji}>🔔</Text></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -288,7 +196,7 @@ function HomeScreen() {
     </Pressable>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Abrir tutoriales de convivencia"
-      onPress={() => router.push('/tutorials')}
+      onPress={() => requireAccount(() => router.push('/tutorials'))}
       style={({ pressed }) => [styles.tutorialsCard, pressed && { opacity: 0.9 }]}>
       <View style={styles.tutorialsIcon}><Text style={styles.tutorialsEmoji}>📚</Text></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -303,7 +211,7 @@ function HomeScreen() {
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>
       {shortcuts.map((item) => <ActionTile key={item.title} icon={item.icon} title={item.title}
-        detail={item.detail} onPress={() => router.push(item.href)} />)}
+        detail={item.detail} onPress={() => requireAccount(() => router.push(item.href))} />)}
     </View>
 
     <HeroCard>
@@ -315,10 +223,198 @@ function HomeScreen() {
         </View>
         <Text style={styles.benefitEmoji}>🎁</Text>
       </View>
-      <AppButton variant="outline" title="Explorar beneficios  →" onPress={() => router.push('/promotions')} />
+      <AppButton variant="outline" title="Explorar beneficios  →"
+        onPress={() => requireAccount(() => router.push('/promotions'))} />
     </HeroCard>
     {profile ? <CampaignPopup userId={profile.id} /> : null}
   </AppScreen>;
+}
+
+/**
+ * Cabecera reactiva: solo esta parte se vuelve a pintar con el movimiento del
+ * camión, sin re-renderizar toda la pantalla de inicio cada segundo.
+ */
+function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
+  profile: Profile | null;
+  routeId: string;
+  showingGeneral: boolean;
+  home: HomeAddress | null;
+}) {
+  const { fleet } = useSimulation();
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const isGuest = !profile;
+  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
+  const truck = fleet.find((v) => v.routeId === routeId)!;
+  const homeInfo = home ? homeRoute(home) : null;
+  const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
+  const outside = vehicleOutside(truck);
+  const online = truck.status === 'en_curso' && !outside;
+  const toggleSummary = () => {
+    if (isGuest) { goToLogin('register'); return; }
+    setSummaryOpen((current) => !current);
+  };
+  return <View style={styles.compactHeader}>
+    <View style={styles.headerTopRow}>
+      <Text style={styles.greeting} numberOfLines={1}>
+        Hola, {profile ? profile.name.split(' ')[0] : 'vecino'} 👋
+      </Text>
+      {isGuest
+        ? <Pressable accessibilityRole="button" accessibilityLabel="Iniciar sesión o crear cuenta"
+          onPress={() => goToLogin('login')}
+          style={({ pressed }) => [styles.enterButton, pressed && styles.pressed]}>
+          <Text style={styles.enterButtonText}>Entrar</Text>
+        </Pressable>
+        : <CitizenPointsPill userId={profile?.id} userEmail={profile?.email} />}
+    </View>
+    {showingGeneral ? <View style={styles.summaryPill}>
+      <View style={[styles.summaryDot, { backgroundColor: 'rgba(255,255,255,0.55)' }]} />
+      <Text style={styles.summaryText} numberOfLines={1}>
+        Camión recolector · Aún no hay rutas registradas
+      </Text>
+    </View> : <Pressable accessibilityRole="button"
+      accessibilityLabel={summaryOpen ? 'Ocultar resumen del camión' : 'Mostrar resumen del camión'}
+      accessibilityState={{ expanded: summaryOpen }}
+      onPress={toggleSummary}
+      style={({ pressed }) => [styles.summaryPill, pressed && styles.pressed]}>
+      <View style={[styles.summaryDot, {
+        backgroundColor: online ? '#7EE3A6' : outside ? '#FFC46B' : 'rgba(255,255,255,0.55)',
+      }]} />
+      <Text style={styles.summaryText} numberOfLines={1}>
+        {route.name} · {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)} · {arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`}
+      </Text>
+      <Text style={styles.summaryChevron}>{summaryOpen ? '⌃' : '⌄'}</Text>
+    </Pressable>}
+
+    {!showingGeneral && summaryOpen ? <View style={styles.liveCard}>
+      <View style={styles.liveRow}>
+        <View style={styles.liveIcon}><Text style={styles.liveEmoji}>🚛</Text></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text type="smallBold" numberOfLines={1}>{route.name}</Text>
+          <Text style={styles.liveMeta} numberOfLines={1}>{route.truck} · {route.schedule}</Text>
+        </View>
+        <Badge dot tone={online ? 'green' : outside ? 'amber' : 'gray'}>
+          {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)}
+        </Badge>
+      </View>
+      <View style={styles.liveStats}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.liveValue}>{arrival.passed ? '—' : `≈ ${arrival.minutes} min`}</Text>
+          <Text style={styles.liveLabel}>Llegada estimada</Text>
+        </View>
+        <View style={styles.liveDivider} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.liveValue}>{arrival.meters} m</Text>
+          <Text style={styles.liveLabel}>{home && homeInfo?.id === routeId ? 'Distancia a tu punto' : 'Distancia a la parada'}</Text>
+        </View>
+      </View>
+      <Text style={styles.liveHint}>{route.sector}</Text>
+    </View> : null}
+  </View>;
+}
+
+function HomePickupCard({ home, isGuest }: { home: HomeAddress | null; isGuest: boolean }) {
+  const { fleet } = useSimulation();
+  const homeInfo = home ? homeRoute(home) : null;
+  const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
+  const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
+  const requireAccount = (action: () => void) => {
+    if (isGuest) { goToLogin('register'); return; }
+    action();
+  };
+  return <Card>
+    {home && homeInfo && homeArrival ? <>
+      <View style={styles.homeRow}>
+        <View style={styles.homeIcon}><Text style={styles.homeEmoji}>📍</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Text type="smallBold">{home.label}</Text>
+          <Text type="small" themeColor="textSecondary">{home.latitude.toFixed(5)}, {home.longitude.toFixed(5)}</Text>
+        </View>
+      </View>
+      <View style={styles.pickupBox}>
+        <Text style={styles.pickupTag}>TU CAMIÓN DE RECOLECCIÓN</Text>
+        <Text type="smallBold">{homeInfo.name} · {homeInfo.truck}</Text>
+        <Text type="small" themeColor="textSecondary">{homeInfo.schedule} · {homeInfo.days}</Text>
+      </View>
+      <View style={styles.etaRow}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.etaValue}>{homeArrival.passed ? 'Ya pasó' : `≈ ${homeArrival.minutes} min`}</Text>
+          <Text style={styles.etaLabel}>
+            {homeArrival.passed ? 'La próxima visita depende del cronograma' : `${homeArrival.meters} m para llegar a tu punto`}
+          </Text>
+        </View>
+        <Badge tone={homeArrival.passed ? 'gray' : 'green'} dot>{homeArrival.passed ? 'Pasó' : 'En camino'}</Badge>
+      </View>
+      <AppButton icon="✏️" title="Cambiar mi ubicación" variant="secondary"
+        onPress={() => requireAccount(() => router.push('/citizen-map'))} />
+      <AppButton icon="🗺️" title="Ver mi punto en el mapa"
+        onPress={() => requireAccount(() => router.push({ pathname: '/citizen-live-map', params: { routeId: homeInfo.id } }))} />
+    </> : <>
+      <View style={styles.intro}>
+        <View style={styles.introIcon}><Text style={styles.introEmoji}>📍</Text></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text type="subtitle">¿Dónde recogemos tus residuos?</Text>
+          <Text type="small" themeColor="textSecondary">Marca tu casa o el punto de recojo y te avisaremos qué camión llega y a qué hora.</Text>
+        </View>
+      </View>
+      <AppButton icon="📍" title="Definir mi ubicación"
+        onPress={() => requireAccount(() => router.push('/citizen-map'))} />
+    </>}
+  </Card>;
+}
+
+function HomeTruckStateCard({ routeId, home, isGuest }: {
+  routeId: string;
+  home: HomeAddress | null;
+  isGuest: boolean;
+}) {
+  const { fleet, resetDemo } = useSimulation();
+  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
+  const truck = fleet.find((v) => v.routeId === routeId)!;
+  const homeInfo = home ? homeRoute(home) : null;
+  const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
+  const position = vehiclePosition(truck);
+  const outside = vehicleOutside(truck);
+  const online = truck.status === 'en_curso' && !outside;
+  const arrivalTarget = home && homeInfo?.id === routeId ? 'tu punto' : 'la parada';
+  const { title: stateTitle, detail: stateDetail } = truck.status === 'completada'
+    ? { title: 'Recorrido de prueba finalizado', detail: 'Puedes reiniciar la simulación para volver a seguir el camión.' }
+    : arrival.passed
+      ? { title: `El camión ya pasó por ${arrivalTarget}`, detail: 'La próxima visita depende del cronograma de tu zona.' }
+      : outside
+        ? { title: 'Camión fuera del sector', detail: 'La unidad se alejó de la geocerca asignada en esta simulación.' }
+        : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de ${arrivalTarget === 'tu punto' ? 'tu punto de recolección' : 'la parada de referencia de la ruta'}.` };
+  const requireAccount = (action: () => void) => {
+    if (isGuest) { goToLogin('register'); return; }
+    action();
+  };
+  return <Card>
+    <View style={styles.stateRow}>
+      <Badge tone={online ? 'green' : outside ? 'amber' : 'gray'} dot>{routeStatus(truck.status)}</Badge>
+      <Text type="small" style={styles.stateMeta}>{route.truck}</Text>
+    </View>
+    <Text type="subtitle">{stateTitle}</Text>
+    <Text type="small" themeColor="textSecondary">{stateDetail}</Text>
+    <View style={styles.detailBox}>
+      <View style={styles.detailItem}>
+        <Text style={styles.detailIcon}>🕒</Text>
+        <View style={{ flex: 1 }}>
+          <Text type="smallBold">{route.schedule}</Text>
+          <Text type="small" themeColor="textSecondary">{route.days}</Text>
+        </View>
+      </View>
+      <View style={styles.detailItem}>
+        <Text style={styles.detailIcon}>📡</Text>
+        <View style={{ flex: 1 }}>
+          <Text type="smallBold">Ubicación del camión</Text>
+          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+        </View>
+      </View>
+    </View>
+    <AppButton icon="📍" title="Reportar un punto crítico"
+      onPress={() => requireAccount(() => router.push('/alert-residuos'))} />
+    {truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary"
+      onPress={() => requireAccount(resetDemo)} />}
+  </Card>;
 }
 
 const styles = StyleSheet.create({
@@ -336,6 +432,18 @@ const styles = StyleSheet.create({
   summaryText: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 12.5, lineHeight: 17, fontWeight: '700' },
   summaryChevron: { color: 'rgba(255,255,255,0.9)', fontSize: 13, lineHeight: 17, fontWeight: '800' },
   pressed: { opacity: 0.85 },
+
+  enterButton: {
+    backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.38)',
+    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7,
+  },
+  enterButtonText: { color: '#FFFFFF', fontSize: 12.5, lineHeight: 17, fontWeight: '800' },
+  guestBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.tint,
+    borderWidth: 1, borderColor: UI.tintStrong, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12,
+  },
+  guestBannerEmoji: { fontSize: 20, lineHeight: 26 },
+  guestBannerArrow: { fontSize: 22, lineHeight: 26, color: UI.primary, fontWeight: '800' },
 
   serviceTabs: { marginBottom: 4 },
   emptyService: { gap: 8, alignItems: 'flex-start' },

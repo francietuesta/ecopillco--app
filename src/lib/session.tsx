@@ -51,11 +51,9 @@ async function writeViewRole(id: string, role: 'ciudadano' | 'conductor' | null)
 }
 
 const SessionContext = createContext<{
-  profile: Profile | null; ready: boolean; pendingEmail: string | null;
+  profile: Profile | null; ready: boolean;
   signIn: (email: string, password: string, selectedRole?: Role) => Promise<SignInResult>;
   signInAsAdmin: (email: string, password: string) => Promise<SignInResult>;
-  verifyCode: (code: string) => Promise<void>;
-  cancelCode: () => Promise<void>;
   signOut: () => Promise<void>;
   /**
    * Limpia la sesión local sin consultar al servidor. Se usa después de
@@ -65,8 +63,8 @@ const SessionContext = createContext<{
   resetSession: () => Promise<void>;
 } | null>(null);
 
-/** Resultado del primer paso del acceso: sesión lista o código enviado al correo. */
-export type SignInResult = { status: 'ok' } | { status: 'code_sent'; email: string };
+/** Resultado del acceso: la sesión queda lista tras validar correo y contraseña. */
+export type SignInResult = { status: 'ok' };
 
 function signInError(error: { code?: string; status?: number; message?: string; name?: string }): string {
   // Some self-hosted gateways do not expose the API-version header, so Auth
@@ -98,33 +96,6 @@ function signInError(error: { code?: string; status?: number; message?: string; 
   }
   const reference = error.code && /^[a-z0-9_]+$/i.test(error.code) ? error.code : error.status ? `HTTP ${error.status}` : 'AUTH_UNKNOWN';
   return `No pudimos iniciar sesión. Contacta a la administración indicando esta referencia: ${reference}.`;
-}
-
-function codeSendError(error: { code?: string; status?: number; message?: string }): string {
-  const message = error.message || '';
-  if (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit' || /rate limit/i.test(message)) {
-    return 'Se enviaron demasiados códigos en poco tiempo. Espera unos minutos y vuelve a intentarlo.';
-  }
-  if (error.code === 'email_provider_disabled') {
-    return 'El envío de correos está deshabilitado en Supabase. Contacta a la administración.';
-  }
-  if (error.code === 'email_address_not_authorized') {
-    return 'El servidor de correo no tiene autorizada esta dirección. La administración debe revisar el SMTP de Supabase.';
-  }
-  if (/failed to fetch|network request failed|fetch failed/i.test(message)) {
-    return 'No pudimos comunicarnos con el servidor de cuentas. Revisa tu conexión. (AUTH_NETWORK)';
-  }
-  return 'No pudimos enviar el código de verificación a tu correo. Inténtalo de nuevo en unos minutos.';
-}
-
-/**
- * Envía un código de 6 dígitos al correo para el segundo paso del acceso.
- * Nunca crea cuentas: la cuenta debe existir y haber sido validada por
- * contraseña y rol antes de llegar aquí.
- */
-async function sendEmailCode(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-  if (error) throw new Error(codeSendError(error));
 }
 
 function normalizeRole(value: string): Role | null {
@@ -284,7 +255,6 @@ async function signInRemoteAdmin(email: string, password: string): Promise<Admin
 export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
-  const [pending, setPending] = useState<{ email: string; role?: Role } | null>(null);
   useEffect(() => {
     let active = true;
     // Si la restauración de la sesión tarda o se queda esperando red, liberamos
@@ -324,11 +294,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const normalizedEmail = email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw new Error(signInError(error));
-    // La cuadrilla reutiliza el acceso del conductor, con la misma verificación 2FA.
+    // La cuadrilla reutiliza el acceso del conductor.
     const expectedRole = selectedRole === 'cuadrilla' ? 'conductor' : selectedRole;
     try {
-      // Valida rol y estado antes de enviar el código: una cuenta suspendida
-      // no debe recibir el paso de 2FA.
+      // Valida rol y estado antes de abrir la sesión: una cuenta suspendida
+      // no debe entrar a la app.
       const next = await loadProfile(data.user);
       const panelAccount = isPanelRole(next.role);
       // Una cuenta del panel puede entrar a la app móvil como ciudadano o
@@ -340,23 +310,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const mobileView = panelAccount && isMobileRole(requestedRole) && requestedRole !== next.role
         ? requestedRole
         : null;
-      // El segundo factor depende de la vista con la que se entra: conductor,
-      // cuadrilla o panel. El ciudadano entra directo con su correo y
-      // contraseña, incluso si es una cuenta del panel usando la vista
-      // ciudadana de la app móvil.
-      const requiresCode = requestedRole === 'conductor' || isPanelRole(requestedRole);
-      if (requiresCode) {
-        await sendEmailCode(normalizedEmail);
-        setPending({ email: normalizedEmail, role: requestedRole });
-        return { status: 'code_sent', email: normalizedEmail };
-      }
       resetCampaignSession();
       await writeViewRole(next.id, mobileView);
       setProfile(mobileView ? { ...next, role: mobileView } : next);
       return { status: 'ok' };
-    } catch (codeError) {
+    } catch (profileError) {
       await supabase.auth.signOut().catch(() => undefined);
-      throw codeError;
+      throw profileError;
     }
   };
 
@@ -371,45 +331,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const error = remote.authError as { code?: string; status?: number; message?: string; name?: string } | null;
       throw new Error(signInError(error ?? {}));
     }
-    // La contraseña y el rol son correctos, pero el panel no se abre todavía:
-    // se cierra la sesión de contraseña y se exige el código enviado al correo.
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-    await sendEmailCode(cleanEmail);
-    setPending({ email: cleanEmail, role: 'administrativo' });
-    return { status: 'code_sent', email: cleanEmail };
-  };
-
-  /** Segundo paso: valida el código enviado al correo y abre la sesión. */
-  const verifyCode = async (code: string) => {
-    if (!pending) throw new Error('Vuelve a iniciar sesión para recibir un código nuevo.');
-    const token = code.replace(/\D/g, '');
-    if (token.length < 6) throw new Error('Escribe el código de 6 dígitos que enviamos a tu correo.');
-    const { data, error } = await supabase.auth.verifyOtp({ email: pending.email, token, type: 'email' });
-    if (error || !data.user) {
-      if (error?.status === 429 || error?.code === 'over_request_rate_limit') {
-        throw new Error('Demasiados intentos. Espera unos minutos antes de volver a probar.');
-      }
-      throw new Error('El código no es correcto o ya venció. Revisa tu correo o solicita uno nuevo.');
-    }
-    const next = await loadProfile(data.user);
-    const requestedRole = pending.role;
-    const mobileView = isPanelRole(next.role) && isMobileRole(requestedRole) && requestedRole !== next.role
-      ? requestedRole
-      : null;
-    await writeViewRole(next.id, mobileView);
-    setPending(null);
-    setProfile(mobileView ? { ...next, role: mobileView } : next);
-  };
-
-  /** Cancela el segundo paso y cierra la sesión temporal abierta por la contraseña. */
-  const cancelCode = async () => {
-    setPending(null);
-    await supabase.auth.signOut().catch(() => undefined);
+    // La sesión de Supabase ya quedó abierta por signInRemoteAdmin; el panel
+    // entra directo con correo y contraseña, sin código adicional.
+    resetCampaignSession();
+    return { status: 'ok' };
   };
 
   const resetSession = async () => {
     if (profile?.id) await writeViewRole(profile.id, null);
-    setPending(null);
     resetCampaignSession();
     setProfile(null);
   };
@@ -421,7 +350,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     await resetSession();
   };
-  return <SessionContext.Provider value={{ profile, ready, pendingEmail: pending?.email ?? null, signIn, signInAsAdmin, verifyCode, cancelCode, signOut, resetSession }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ profile, ready, signIn, signInAsAdmin, signOut, resetSession }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {
