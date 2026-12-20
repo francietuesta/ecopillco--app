@@ -11,6 +11,7 @@ create table if not exists public.tutoriales (
   titulo text not null,
   resumen text not null,
   introduccion text not null default '',
+  imagen_url text,
   categoria text not null default 'casa'
     check (categoria in ('casa', 'calle', 'comunidad')),
   icono text not null default '📘',

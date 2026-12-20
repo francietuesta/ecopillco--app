@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { RemoteImage } from '@/components/ui/remote-image';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import {
@@ -10,6 +11,7 @@ import {
   tutorialCategory, type Tutorial,
 } from '@/lib/tutorials';
 import { loadCitizenTutorials } from '@/lib/tutorials-db';
+import { openPdfTutorial, openVideoTutorial } from '@/lib/tutorial-media';
 
 const ALL = 'Todos';
 
@@ -26,10 +28,29 @@ export default function TutorialsScreen() {
   const [filter, setFilter] = useState(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [mediaError, setMediaError] = useState('');
 
   const reloadTutorials = () => {
     setLoading(true);
     setReloadKey((value) => value + 1);
+  };
+
+  const watchVideo = async () => {
+    setMediaError('');
+    try {
+      await openVideoTutorial();
+    } catch {
+      setMediaError('No pudimos abrir el tutorial en video. Revisa tu conexión e inténtalo de nuevo.');
+    }
+  };
+
+  const readPdf = async () => {
+    setMediaError('');
+    try {
+      await openPdfTutorial();
+    } catch {
+      setMediaError('No pudimos abrir el tutorial en PDF. Revisa tu conexión e inténtalo de nuevo.');
+    }
   };
 
   useEffect(() => {
@@ -75,6 +96,22 @@ export default function TutorialsScreen() {
   const current = tutorial ? tutorialCategory(tutorial.category) : null;
 
   return <AppScreen title="Tutoriales" subtitle="Aprende a cuidar tu barrio">
+    <Card style={styles.feature}>
+      <View style={styles.featureHead}>
+        <View style={styles.featureIcon}><Text style={styles.featureEmoji}>🎬</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Badge tone="blue" dot>Video + PDF</Badge>
+          <Text style={styles.featureTitle}>Cómo funciona la app</Text>
+          <Text type="small" themeColor="textSecondary">
+            Tutorial completo del portal ciudadano. Elige cómo quieres verlo:
+          </Text>
+        </View>
+      </View>
+      {mediaError ? <Notice error>{mediaError}</Notice> : null}
+      <AppButton icon="🎬" title="Ver tutorial en video" onPress={() => void watchVideo()} />
+      <AppButton icon="📄" title="Ver tutorial en PDF" variant="secondary" onPress={() => void readPdf()} />
+    </Card>
+
     <Card style={styles.hero}>
       <View style={styles.heroRow}>
         <View style={styles.heroIcon}><Text style={styles.heroEmoji}>📚</Text></View>
@@ -121,20 +158,26 @@ export default function TutorialsScreen() {
           accessibilityHint={learned ? 'Marcado como aprendido' : `Duración ${item.minutes} minutos`}
           onPress={() => setOpenId(item.id)}
           style={({ pressed }) => [styles.tutorialCard, pressed && styles.pressed]}>
-          <View style={[styles.tutorialIcon, { backgroundColor: `${category.color}16` }]}>
-            <Text style={styles.tutorialEmoji}>{item.icon}</Text>
-          </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={styles.tutorialTitle} numberOfLines={2}>{item.title}</Text>
-            <Text type="small" themeColor="textSecondary" numberOfLines={2}>{item.summary}</Text>
-            <View style={styles.metaRow}>
-              <Text style={[styles.metaText, { color: category.color }]}>⏱ {item.minutes} min</Text>
-              <View style={styles.metaDot} />
-              <Text style={styles.metaText}>{category.icon} {category.label}</Text>
-              {learned ? <Badge tone="green" dot>Aprendido</Badge> : null}
+          {item.imageUrl
+            ? <RemoteImage uri={item.imageUrl} style={styles.tutorialBanner}
+                accessibilityLabel={`Imagen del tutorial: ${item.title}`} />
+            : null}
+          <View style={styles.tutorialRow}>
+            <View style={[styles.tutorialIcon, { backgroundColor: `${category.color}16` }]}>
+              <Text style={styles.tutorialEmoji}>{item.icon}</Text>
             </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text style={styles.tutorialTitle} numberOfLines={2}>{item.title}</Text>
+              <Text type="small" themeColor="textSecondary" numberOfLines={2}>{item.summary}</Text>
+              <View style={styles.metaRow}>
+                <Text style={[styles.metaText, { color: category.color }]}>⏱ {item.minutes} min</Text>
+                <View style={styles.metaDot} />
+                <Text style={styles.metaText}>{category.icon} {category.label}</Text>
+                {learned ? <Badge tone="green" dot>Aprendido</Badge> : null}
+              </View>
+            </View>
+            <Text style={styles.chevron}>›</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
         </Pressable>;
       })}
 
@@ -161,6 +204,10 @@ export default function TutorialsScreen() {
               </View>
             </View>
 
+            {tutorial.imageUrl
+              ? <RemoteImage uri={tutorial.imageUrl} style={styles.sheetImage}
+                  accessibilityLabel={`Imagen del tutorial: ${tutorial.title}`} />
+              : null}
             <Text type="small" themeColor="textSecondary">{tutorial.summary}</Text>
             {tutorial.intro ? <View style={styles.introBox}>
               <Text style={styles.introText}>{tutorial.intro}</Text>
@@ -205,6 +252,12 @@ export default function TutorialsScreen() {
 }
 
 const styles = StyleSheet.create({
+  feature: { gap: 12, backgroundColor: '#FFFFFF', borderColor: '#C6DBFB' },
+  featureHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  featureIcon: { width: 52, height: 52, borderRadius: 17, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center' },
+  featureEmoji: { fontSize: 25, lineHeight: 31 },
+  featureTitle: { color: UI.ink, fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3 },
+
   hero: { gap: 14, backgroundColor: UI.tint, borderColor: UI.tintStrong },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.surface, alignItems: 'center', justifyContent: 'center', ...softShadow },
@@ -217,9 +270,11 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 4, backgroundColor: UI.primary },
 
   tutorialCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.surface,
+    gap: 10, backgroundColor: UI.surface,
     borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 13, ...cardShadow,
   },
+  tutorialRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tutorialBanner: { width: '100%', height: 150, borderRadius: 14, backgroundColor: '#E6EBF3' },
   tutorialIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   tutorialEmoji: { fontSize: 23, lineHeight: 29 },
   tutorialTitle: { color: UI.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '800', letterSpacing: -0.2 },
@@ -239,6 +294,7 @@ const styles = StyleSheet.create({
   sheetIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   sheetEmoji: { fontSize: 27, lineHeight: 34 },
   sheetTitle: { color: UI.ink, fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.3 },
+  sheetImage: { width: '100%', height: 190, borderRadius: 14, backgroundColor: '#E6EBF3' },
 
   introBox: { backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
   introText: { color: UI.primaryDark, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },

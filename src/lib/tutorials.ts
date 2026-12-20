@@ -27,6 +27,8 @@ export type Tutorial = {
   minutes: number;
   steps: string[];
   tips: string[];
+  /** Imagen opcional que el administrador puede subir desde el panel. */
+  imageUrl?: string | null;
 };
 
 export const TUTORIAL_CATEGORIES: TutorialCategory[] = [

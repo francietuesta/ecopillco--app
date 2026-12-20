@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { isRemoteImage } from '@/lib/remote-image';
+import { describeLastUploadFailure, uploadImage } from '@/lib/storage-upload';
+import { safeUploadName } from '@/lib/upload-guard';
 import {
   CITIZEN_TUTORIALS, TUTORIAL_CATEGORIES,
   type Tutorial, type TutorialCategoryId,
@@ -17,6 +20,7 @@ import {
 export type TutorialSource = 'supabase' | 'local' | 'demo';
 
 export type ManagedTutorial = Tutorial & {
+  imageUrl: string | null;
   order: number;
   active: boolean;
   createdAt: string;
@@ -36,6 +40,7 @@ const CACHE_KEY = 'ecopillco:tutoriales-cms:v1';
 const PENDING_KEY = 'ecopillco:tutoriales-cms-pendientes:v1';
 const HIDDEN_KEY = 'ecopillco:tutoriales-cms-ocultos:v1';
 const TABLE = 'tutoriales';
+const IMAGE_BUCKET = 'tutoriales';
 const MAX_TUTORIALS = 200;
 
 const CATEGORY_ORDER: Record<TutorialCategoryId, number> = { casa: 0, calle: 1, comunidad: 2 };
@@ -92,6 +97,7 @@ function normalizeTutorial(row: Record<string, unknown>): ManagedTutorial {
     minutes: normalizeInteger(row.minutos ?? row.minutes, 4, 1, 120),
     steps: normalizeLines(row.pasos ?? row.steps),
     tips: normalizeLines(row.consejos ?? row.tips),
+    imageUrl: text(row.imagen_url ?? row.imageUrl).trim() || null,
     order: normalizeInteger(row.orden ?? row.order, 0, 0, 9999),
     active: row.activo === undefined && row.active === undefined
       ? true
@@ -112,6 +118,7 @@ function toRow(tutorial: ManagedTutorial) {
     minutos: tutorial.minutes,
     pasos: tutorial.steps,
     consejos: tutorial.tips,
+    imagen_url: tutorial.imageUrl && isRemoteImage(tutorial.imageUrl) ? tutorial.imageUrl : null,
     orden: tutorial.order,
     activo: tutorial.active,
     created_at: tutorial.createdAt,
@@ -166,6 +173,10 @@ export function validateTutorialDraft(draft: TutorialDraft): string | null {
   if (draft.tips.some((tip) => tip.length < 2 || tip.length > 500)) {
     return 'Cada consejo debe tener entre 2 y 500 caracteres.';
   }
+  const image = draft.imageUrl?.trim();
+  if (image && !/^(https?:\/\/|blob:|data:|file:)/i.test(image)) {
+    return 'La imagen debe ser una URL http(s) o un archivo seleccionado desde tu dispositivo.';
+  }
   if (!Number.isInteger(draft.order) || draft.order < 0 || draft.order > 9999) {
     return 'El orden debe ser un número entero entre 0 y 9999.';
   }
@@ -182,6 +193,7 @@ export function emptyTutorialDraft(): TutorialDraft {
     minutes: 4,
     steps: [],
     tips: [],
+    imageUrl: null,
     order: 0,
     active: true,
   };
@@ -198,6 +210,7 @@ export function draftFromTutorial(tutorial: ManagedTutorial): TutorialDraft {
     minutes: tutorial.minutes,
     steps: [...tutorial.steps],
     tips: [...tutorial.tips],
+    imageUrl: tutorial.imageUrl && isRemoteImage(tutorial.imageUrl) ? tutorial.imageUrl : null,
     order: tutorial.order,
     active: tutorial.active,
     createdAt: tutorial.createdAt,
@@ -212,6 +225,7 @@ function seedManagedTutorials(): ManagedTutorial[] {
     ...tutorial,
     steps: [...tutorial.steps],
     tips: [...tutorial.tips],
+    imageUrl: tutorial.imageUrl ?? null,
     order: index + 1,
     active: true,
     createdAt: now,
@@ -314,6 +328,7 @@ export async function saveTutorial(input: TutorialDraft): Promise<{ tutorial: Ma
     minutes: input.minutes,
     steps: input.steps.map((item) => item.trim()).filter(Boolean),
     tips: input.tips.map((item) => item.trim()).filter(Boolean),
+    imageUrl: input.imageUrl?.trim() || null,
     order: input.order,
     active: input.active,
     createdAt: input.createdAt || existing?.createdAt || now,
@@ -325,10 +340,36 @@ export async function saveTutorial(input: TutorialDraft): Promise<{ tutorial: Ma
   const hidden = await readHidden();
   if (hidden.includes(tutorial.id)) await writeHidden(hidden.filter((id) => id !== tutorial.id));
 
-  const { error } = await supabase.from(TABLE).upsert(toRow(tutorial), { onConflict: 'id' });
+  const row = toRow(tutorial);
+  let { error } = await supabase.from(TABLE).upsert(row, { onConflict: 'id' });
+  // Instalaciones con la migración 003 pero sin la 004: reintenta sin la imagen.
+  if (error && /imagen_url/i.test(`${error.message || ''} ${error.details || ''}`)) {
+    const { imagen_url: _ignored, ...legacyRow } = row;
+    ({ error } = await supabase.from(TABLE).upsert(legacyRow, { onConflict: 'id' }));
+  }
   const nextPending = (pending ?? []).filter((item) => item.id !== tutorial.id);
   await writeList(PENDING_KEY, error ? [tutorial, ...nextPending] : nextPending);
   return { tutorial, synced: !error };
+}
+
+/**
+ * Sube la imagen de un tutorial al bucket público `tutoriales`. Lanza un error
+ * legible si no se puede guardar, para no almacenar rutas temporales que otros
+ * dispositivos no puedan abrir.
+ */
+export async function uploadTutorialImage(uri: string, userId: string): Promise<string> {
+  if (isRemoteImage(uri)) return uri;
+  const uploaded = await uploadImage({
+    uri,
+    bucket: IMAGE_BUCKET,
+    label: 'La imagen del tutorial',
+    path: (extension) => safeUploadName(userId || 'admin', extension, 'tutorial-'),
+  });
+  if (uploaded) return uploaded;
+  const reason = describeLastUploadFailure();
+  throw new Error(reason
+    ? `No se pudo subir la imagen (${reason}). Revisa tu conexión e inténtalo de nuevo.`
+    : 'No se pudo subir la imagen. Usa una imagen JPG, PNG o WebP de menos de 5 MB.');
 }
 
 export async function deleteTutorial(id: string): Promise<{ synced: boolean }> {
@@ -368,6 +409,7 @@ export async function loadCitizenTutorials(): Promise<{ tutorials: Tutorial[]; s
       minutes: tutorial.minutes,
       steps: tutorial.steps,
       tips: tutorial.tips,
+      imageUrl: tutorial.imageUrl,
     }));
   return { tutorials: sortTutorials(active), source: 'supabase' };
 }

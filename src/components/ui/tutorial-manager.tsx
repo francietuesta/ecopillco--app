@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
+import { pickImageFromLibrary } from '@/lib/pick-image';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { useSession } from '@/lib/session';
+import { isRemoteImage } from '@/lib/remote-image';
 import { TUTORIAL_CATEGORIES, tutorialCategory, type TutorialCategoryId } from '@/lib/tutorials';
 import {
   TUTORIAL_ICON_OPTIONS, deleteTutorial, draftFromTutorial, emptyTutorialDraft,
   formatTutorialLines, loadManagedTutorials, parseTutorialLines, saveTutorial,
-  sortTutorials, validateTutorialDraft,
+  sortTutorials, uploadTutorialImage, validateTutorialDraft,
   type ManagedTutorial, type TutorialDraft, type TutorialSource,
 } from '@/lib/tutorials-db';
 
@@ -30,6 +33,7 @@ type TutorialForm = {
   minutes: string;
   stepsText: string;
   tipsText: string;
+  imageUrl: string | null;
   order: string;
   active: boolean;
   createdAt?: string;
@@ -46,6 +50,7 @@ function emptyForm(): TutorialForm {
     minutes: String(draft.minutes),
     stepsText: '',
     tipsText: '',
+    imageUrl: null,
     order: String(draft.order),
     active: true,
   };
@@ -63,6 +68,7 @@ function formFromTutorial(tutorial: ManagedTutorial): TutorialForm {
     minutes: String(draft.minutes),
     stepsText: formatTutorialLines(draft.steps),
     tipsText: formatTutorialLines(draft.tips),
+    imageUrl: draft.imageUrl ?? null,
     order: String(draft.order ?? 0),
     active: draft.active,
     createdAt: draft.createdAt,
@@ -74,6 +80,7 @@ function formFromTutorial(tutorial: ManagedTutorial): TutorialForm {
  * los tutoriales que los ciudadanos leen en `/tutorials`.
  */
 export function TutorialManager() {
+  const { profile } = useSession();
   const [tutorials, setTutorials] = useState<ManagedTutorial[]>([]);
   const [source, setSource] = useState<TutorialSource>('demo');
   const [loading, setLoading] = useState(true);
@@ -81,6 +88,7 @@ export function TutorialManager() {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<TutorialForm>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -116,8 +124,22 @@ export function TutorialManager() {
     setEditing(true);
   };
 
+  const pickImage = async () => {
+    if (picking || saving) return;
+    setPicking(true);
+    setError('');
+    try {
+      const picked = await pickImageFromLibrary({ aspect: [16, 9] });
+      if (picked) patch({ imageUrl: picked.uri });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No pudimos abrir la galería de imágenes.');
+    } finally {
+      setPicking(false);
+    }
+  };
+
   const submit = async () => {
-    if (saving) return;
+    if (saving || picking) return;
     const minutes = Number(form.minutes);
     const order = Number(form.order);
     if (!Number.isFinite(minutes) || !Number.isInteger(minutes)) {
@@ -138,6 +160,7 @@ export function TutorialManager() {
       minutes: minutes || 0,
       steps: parseTutorialLines(form.stepsText),
       tips: parseTutorialLines(form.tipsText),
+      imageUrl: form.imageUrl?.trim() || null,
       order: order || 0,
       active: form.active,
       createdAt: form.createdAt,
@@ -146,7 +169,16 @@ export function TutorialManager() {
     if (problem) { setError(problem); return; }
     setSaving(true); setError(''); setNotice('');
     try {
-      const result = await saveTutorial(draft);
+      let imageUrl = draft.imageUrl || null;
+      if (imageUrl && !isRemoteImage(imageUrl)) {
+        try {
+          imageUrl = await uploadTutorialImage(imageUrl, profile?.id || 'admin');
+        } catch (uploadError) {
+          setError(`No se pudo subir la imagen: ${uploadError instanceof Error ? uploadError.message : 'inténtalo otra vez.'}`);
+          return;
+        }
+      }
+      const result = await saveTutorial({ ...draft, imageUrl });
       setTutorials((list) => sortTutorials([
         result.tutorial,
         ...list.filter((item) => item.id !== result.tutorial.id),
@@ -209,6 +241,7 @@ export function TutorialManager() {
     publicados: tutorials.filter((item) => item.active).length,
     ocultos: tutorials.filter((item) => !item.active).length,
   };
+  const localImage = !!form.imageUrl && !isRemoteImage(form.imageUrl);
 
   return <View style={styles.wrap}>
     <View style={styles.titleRow}>
@@ -260,6 +293,8 @@ export function TutorialManager() {
             </View>
             <Text style={styles.cardTitle} numberOfLines={2}>{tutorial.title}</Text>
           </View>
+          {tutorial.imageUrl ? <Image source={{ uri: tutorial.imageUrl }} style={styles.thumbnail}
+            accessibilityLabel="Imagen del tutorial" resizeMode="cover" /> : null}
         </View>
 
         <Text style={styles.cardDescription} numberOfLines={3}>{tutorial.summary}</Text>
@@ -353,6 +388,30 @@ export function TutorialManager() {
             <Text type="small" style={styles.hint}>Máximo 2000 caracteres. Se muestra al abrir el tutorial.</Text>
           </View>
 
+          <View style={styles.formGroup}>
+            <Text type="smallBold" style={styles.formLabel}>Imagen del tutorial (opcional)</Text>
+            {form.imageUrl ? <Image source={{ uri: form.imageUrl }} style={styles.preview}
+              accessibilityLabel="Vista previa de la imagen del tutorial" resizeMode="cover" /> :
+              <View style={styles.previewEmpty}>
+                <Text style={styles.previewIcon}>🖼️</Text>
+                <Text type="small" style={{ color: UI.muted }}>Sin imagen seleccionada</Text>
+              </View>}
+            <View style={styles.imageActions}>
+              <AppButton compact variant="secondary" title={picking ? 'Abriendo galería…' : 'Elegir imagen'}
+                loading={picking} disabled={saving} onPress={() => void pickImage()} />
+              {form.imageUrl ? <AppButton compact variant="secondary" title="Quitar imagen"
+                disabled={saving || picking} onPress={() => patch({ imageUrl: null })} /> : null}
+            </View>
+            <Field icon="🔗" placeholder="https://… (opcional)" autoCapitalize="none" autoCorrect={false}
+              value={form.imageUrl && isRemoteImage(form.imageUrl) ? form.imageUrl : ''}
+              onChangeText={(value) => patch({ imageUrl: value.trim() || null })} editable={!saving} />
+            <Text type="small" style={styles.hint}>
+              {localImage
+                ? 'Imagen seleccionada desde este dispositivo. Se subirá al bucket tutoriales al guardar.'
+                : 'Sube una imagen 16:9 o pega una URL pública de imagen. Se mostrará en la tarjeta y al abrir el tutorial.'}
+            </Text>
+          </View>
+
           <View style={styles.formRow}>
             <View style={{ flex: 1, minWidth: 0, gap: 9 }}>
               <Text type="smallBold" style={styles.formLabel}>Duración (minutos)</Text>
@@ -412,6 +471,7 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 22, lineHeight: 28 },
   badges: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   cardTitle: { color: UI.ink, fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.3 },
+  thumbnail: { width: 66, height: 66, borderRadius: 12, backgroundColor: '#E6EBF3' },
   cardDescription: { color: '#334155', fontSize: 13.5, lineHeight: 20 },
   metaBox: { backgroundColor: UI.input, borderRadius: 12, padding: 11, gap: 5 },
   metaText: { color: UI.muted, fontSize: 11.5, lineHeight: 17, fontWeight: '600' },
@@ -433,6 +493,14 @@ const styles = StyleSheet.create({
   formRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
   formLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
   hint: { color: UI.muted, fontSize: 11.5, lineHeight: 16 },
+  preview: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: '#E6EBF3' },
+  previewEmpty: {
+    width: '100%', aspectRatio: 16 / 9, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
+    borderColor: UI.border, backgroundColor: UI.surface,
+    alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
+  previewIcon: { fontSize: 26, lineHeight: 32 },
+  imageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   modalFooter: {
     padding: 16, paddingTop: 10, gap: 8, borderTopWidth: 1,
     borderTopColor: UI.border, backgroundColor: UI.surface,
