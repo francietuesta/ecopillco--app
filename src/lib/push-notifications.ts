@@ -7,13 +7,13 @@ import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 
 /**
- * Notificaciones push · camión a 5 minutos del domicilio.
+ * Notificaciones push · camión a 15, 10 y 5 minutos y llegada al domicilio.
  *
  * La app registra el token de Expo Push del dispositivo en Supabase
  * (`push_tokens`). El servidor (Edge Function `notificar-camion-cerca`) compara
  * la última posición publicada por cada camión con la casa del vecino y envía
- * la push cuando la ETA es de 5 minutos o menos. Esa push la entrega el sistema
- * operativo, por lo que llega aunque la app esté cerrada.
+ * las cuatro push de la ruta. Esas push las entrega el sistema operativo, por
+ * lo que llegan aunque la app esté bloqueada o cerrada.
  */
 
 export const TRUCK_CHANNEL_ID = 'camion-cerca';
@@ -78,7 +78,7 @@ export async function ensureTruckChannel(sound?: string): Promise<void> {
   try {
     await N.setNotificationChannelAsync(TRUCK_CHANNEL_ID, {
       name: 'Camión cerca de casa',
-      description: 'Aviso cuando el camión de recolección está a 5 minutos de tu domicilio.',
+      description: 'Avisos cuando el camión está a 15, 10 y 5 minutos de tu domicilio y cuando llega.',
       importance: N.AndroidImportance.HIGH,
       ...(sound ? { sound } : {}),
       vibrationPattern: [0, 250, 200, 250],

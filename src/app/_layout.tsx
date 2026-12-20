@@ -12,6 +12,7 @@ import { DriverGpsProvider } from '@/lib/driver-gps';
 import { LiveFleetProvider } from '@/lib/fleet-live';
 import { usePushNotifications } from '@/lib/push-notifications';
 import { useLocalTruckAlert } from '@/lib/local-truck-alerts';
+import { ArrivalRatingPrompt } from '@/components/ui/arrival-rating-prompt';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -126,6 +127,7 @@ function BackgroundServices() {
   return <>
     <PushNotificationsBridge />
     <LocalTruckAlertBridge />
+    <ArrivalRatingPrompt />
   </>;
 }
 

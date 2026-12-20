@@ -75,7 +75,7 @@ export default function CitizenMapScreen() {
     setTestingAlert(true);
     setHomeError('');
     setHomeSuccess('');
-    const ok = await sendTestTruckAlert(home);
+    const ok = await sendTestTruckAlert(home, profile?.id);
     setTestingAlert(false);
     if (ok) setHomeSuccess('Aviso de prueba enviado. Debe sonar y aparecer en el centro de notificaciones.');
     else setHomeError('No pudimos mostrar el aviso. Revisa que las notificaciones estén permitidas para EcoPillco en los ajustes del teléfono.');
@@ -100,7 +100,7 @@ export default function CitizenMapScreen() {
         <AppButton icon="🔔" title="Probar aviso de camión" variant="secondary"
           loading={testingAlert} disabled={homeBusy || testingAlert} onPress={() => void testTruckAlert()} />
         <Text type="small" themeColor="textSecondary">
-          Mientras la app esté abierta programaremos un aviso con sonido para cuando el camión esté a 5 minutos de tu domicilio. Puedes cerrar la app: el teléfono lo mostrará igual.
+          Al abrir la app programamos avisos con sonido: cuando el camión esté a 15, 10 y 5 minutos de tu domicilio, cuando llegue y para calificar el servicio 1 y 5 minutos después de que se haya ido. Puedes bloquear o cerrar la app: el teléfono los mostrará igual.
         </Text>
         <AppButton icon="✏️" title="Actualizar ubicación" variant="secondary" disabled={homeBusy}
           onPress={() => {

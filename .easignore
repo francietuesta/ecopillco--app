@@ -45,3 +45,8 @@ example
 builds/
 *.aab
 *.apk
+
+# documentacion y archivos solo para la web
+docs/
+public/tutoriales/
+FORMATO DE INFORME.docx

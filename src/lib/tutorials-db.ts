@@ -3,10 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { isRemoteImage } from '@/lib/remote-image';
 import { describeLastUploadFailure, uploadImage } from '@/lib/storage-upload';
 import { safeUploadName } from '@/lib/upload-guard';
-import {
-  CITIZEN_TUTORIALS, TUTORIAL_CATEGORIES,
-  type Tutorial, type TutorialCategoryId,
-} from '@/lib/tutorials';
+import { CITIZEN_TUTORIALS, type Tutorial } from '@/lib/tutorials';
 
 /**
  * Tutoriales administrables desde el panel administrativo.
@@ -43,8 +40,6 @@ const TABLE = 'tutoriales';
 const IMAGE_BUCKET = 'tutoriales';
 const MAX_TUTORIALS = 200;
 
-const CATEGORY_ORDER: Record<TutorialCategoryId, number> = { casa: 0, calle: 1, comunidad: 2 };
-
 function localId(): string {
   const cryptoApi = globalThis.crypto as { randomUUID?: () => string } | undefined;
   if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
@@ -56,14 +51,6 @@ function localId(): string {
 
 function text(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
-}
-
-function normalizeCategory(value: unknown, fallback: TutorialCategoryId = 'casa'): TutorialCategoryId {
-  const raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  if (raw === 'casa' || raw === 'en casa') return 'casa';
-  if (raw === 'calle' || raw === 'en tu calle') return 'calle';
-  if (raw === 'comunidad' || raw === 'con tu comunidad') return 'comunidad';
-  return fallback;
 }
 
 function normalizeLines(value: unknown): string[] {
@@ -89,7 +76,6 @@ function normalizeTutorial(row: Record<string, unknown>): ManagedTutorial {
   const createdAt = text(row.created_at ?? row.createdAt, new Date().toISOString());
   return {
     id: text(row.id) || localId(),
-    category: normalizeCategory(row.categoria ?? row.category),
     icon: text(row.icono ?? row.icon, '📘').trim() || '📘',
     title: text(row.titulo ?? row.title, 'Tutorial de EcoPillco'),
     summary: text(row.resumen ?? row.summary),
@@ -113,7 +99,6 @@ function toRow(tutorial: ManagedTutorial) {
     titulo: tutorial.title,
     resumen: tutorial.summary,
     introduccion: tutorial.intro,
-    categoria: tutorial.category,
     icono: tutorial.icon,
     minutos: tutorial.minutes,
     pasos: tutorial.steps,
@@ -126,15 +111,12 @@ function toRow(tutorial: ManagedTutorial) {
   };
 }
 
-/** Los tutoriales activos primero y luego por orden/categoría. */
+/** Los tutoriales activos primero y luego por orden y título. */
 export function sortTutorials<T extends ManagedTutorial | Tutorial>(list: T[]): T[] {
   return [...list].sort((a, b) => {
     const orderA = 'order' in a ? a.order : 0;
     const orderB = 'order' in b ? b.order : 0;
     if (orderA !== orderB) return orderA - orderB;
-    const categoryA = CATEGORY_ORDER[normalizeCategory(a.category)];
-    const categoryB = CATEGORY_ORDER[normalizeCategory(b.category)];
-    if (categoryA !== categoryB) return categoryA - categoryB;
     return a.title.localeCompare(b.title, 'es');
   });
 }
@@ -154,15 +136,12 @@ export function validateTutorialDraft(draft: TutorialDraft): string | null {
   const icon = draft.icon.trim();
   if (title.length < 3) return 'Escribe un título de al menos 3 caracteres.';
   if (title.length > 160) return 'El título no puede superar los 160 caracteres.';
-  if (summary.length < 5) return 'Escribe un resumen de al menos 5 caracteres.';
-  if (summary.length > 300) return 'El resumen no puede superar los 300 caracteres.';
+  if (summary.length < 5) return 'Escribe una explicación de al menos 5 caracteres.';
+  if (summary.length > 2000) return 'La explicación no puede superar los 2000 caracteres.';
   if (intro.length > 2000) return 'La introducción no puede superar los 2000 caracteres.';
   if (icon.length > 8) return 'Usa un emoji o símbolo corto para el icono.';
   if (!Number.isInteger(draft.minutes) || draft.minutes < 1 || draft.minutes > 120) {
     return 'La duración debe ser un número entero entre 1 y 120 minutos.';
-  }
-  if (!TUTORIAL_CATEGORIES.some((category) => category.id === draft.category)) {
-    return 'Selecciona una categoría válida.';
   }
   if (!draft.steps.length) return 'Agrega al menos un paso (uno por línea).';
   if (draft.steps.length > 30) return 'Puedes agregar como máximo 30 pasos.';
@@ -185,7 +164,6 @@ export function validateTutorialDraft(draft: TutorialDraft): string | null {
 
 export function emptyTutorialDraft(): TutorialDraft {
   return {
-    category: 'casa',
     icon: '📘',
     title: '',
     summary: '',
@@ -202,7 +180,6 @@ export function emptyTutorialDraft(): TutorialDraft {
 export function draftFromTutorial(tutorial: ManagedTutorial): TutorialDraft {
   return {
     id: tutorial.id,
-    category: tutorial.category,
     icon: tutorial.icon,
     title: tutorial.title,
     summary: tutorial.summary,
@@ -320,7 +297,6 @@ export async function saveTutorial(input: TutorialDraft): Promise<{ tutorial: Ma
   const now = new Date().toISOString();
   const tutorial: ManagedTutorial = {
     id: input.id || localId(),
-    category: input.category,
     icon: input.icon.trim() || '📘',
     title: input.title.trim(),
     summary: input.summary.trim(),
@@ -401,7 +377,6 @@ export async function loadCitizenTutorials(): Promise<{ tutorials: Tutorial[]; s
     .filter((tutorial) => tutorial.active)
     .map((tutorial): Tutorial => ({
       id: tutorial.id,
-      category: tutorial.category,
       icon: tutorial.icon,
       title: tutorial.title,
       summary: tutorial.summary,

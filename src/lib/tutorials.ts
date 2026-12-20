@@ -8,21 +8,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * El progreso se guarda por cuenta en el dispositivo.
  */
 
-export type TutorialCategoryId = 'casa' | 'calle' | 'comunidad';
-
-export type TutorialCategory = {
-  id: TutorialCategoryId;
-  label: string;
-  icon: string;
-  color: string;
-};
-
 export type Tutorial = {
   id: string;
-  category: TutorialCategoryId;
   icon: string;
   title: string;
+  /** Explicación del tutorial: se muestra en la tarjeta y al abrirlo. */
   summary: string;
+  /** Se conserva por compatibilidad con tutoriales antiguos. */
   intro: string;
   minutes: number;
   steps: string[];
@@ -31,21 +23,10 @@ export type Tutorial = {
   imageUrl?: string | null;
 };
 
-export const TUTORIAL_CATEGORIES: TutorialCategory[] = [
-  { id: 'casa', label: 'En casa', icon: '🏠', color: '#0F62D6' },
-  { id: 'calle', label: 'En tu calle', icon: '🛣️', color: '#C2660B' },
-  { id: 'comunidad', label: 'Con tu comunidad', icon: '🤝', color: '#0E8A5F' },
-];
-
-export function tutorialCategory(id: TutorialCategoryId): TutorialCategory {
-  return TUTORIAL_CATEGORIES.find((category) => category.id === id) ?? TUTORIAL_CATEGORIES[0];
-}
-
 export const CITIZEN_TUTORIALS: Tutorial[] = [
   /* ------------------------------- En casa ------------------------------- */
   {
     id: 'separar-bolsas',
-    category: 'casa',
     icon: '🗑️',
     title: 'Separa tus residuos en dos bolsas',
     summary: 'El hábito más simple y el que más ayuda: una bolsa para aprovechables y otra para lo no aprovechable.',
@@ -66,7 +47,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'organicos',
-    category: 'casa',
     icon: '🥬',
     title: 'Convierte tus restos de comida en compost',
     summary: 'Cáscaras, restos de verduras y café pueden volver a la tierra en lugar de convertirse en basura.',
@@ -87,7 +67,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'reciclables',
-    category: 'casa',
     icon: '🧴',
     title: 'Prepara plásticos, papel y vidrio para reciclar',
     summary: 'Limpios, secos y compactados, estos materiales se pueden recuperar y volver a usarse.',
@@ -108,7 +87,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'peligrosos',
-    category: 'casa',
     icon: '🔋',
     title: 'Pilas, medicamentos y residuos peligrosos',
     summary: 'Un solo elemento mal botado puede contaminar mucha agua. Estos residuos necesitan un punto especial.',
@@ -129,7 +107,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'reducir-plastico',
-    category: 'casa',
     icon: '🛍️',
     title: 'Reduce el plástico de un solo uso',
     summary: 'La mejor basura es la que no se genera. Pequeños cambios diarios hacen una gran diferencia.',
@@ -152,7 +129,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   /* ------------------------------ En tu calle ----------------------------- */
   {
     id: 'sacar-dia',
-    category: 'calle',
     icon: '🗓️',
     title: 'Saca tu basura solo el día de recolección',
     summary: 'Sacarla antes llena las calles de bolsas, atrae animales y ensucia tu cuadra.',
@@ -173,7 +149,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'bolsas-cerradas',
-    category: 'calle',
     icon: '🐕',
     title: 'Bolsas bien cerradas y fuera del alcance de animales',
     summary: 'Un nudo simple evita que perros, moscas y roedores rieguen la basura por tu vereda.',
@@ -194,7 +169,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'no-quemar',
-    category: 'calle',
     icon: '🔥',
     title: 'No quemes basura ni poda',
     summary: 'El humo de plásticos y residuos afecta tus pulmones y los de tus vecinos, sobre todo niños y adultos mayores.',
@@ -215,7 +189,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'acequias',
-    category: 'calle',
     icon: '🌊',
     title: 'No arrojes residuos a acequias, calles o terrenos',
     summary: 'Los desagües y acequias se tapan con basura y el agua termina inundando viviendas.',
@@ -236,7 +209,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'areas-comunes',
-    category: 'calle',
     icon: '🌳',
     title: 'Cuida los parques y áreas comunes',
     summary: 'Los espacios que compartes también son tu casa: mantenerlos limpios beneficia a todos.',
@@ -259,7 +231,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   /* --------------------------- Con tu comunidad --------------------------- */
   {
     id: 'reciclador',
-    category: 'comunidad',
     icon: '🤝',
     title: 'Respeta y apoya el trabajo de recicladores y conductores',
     summary: 'Ellos recuperan material valioso y sostienen el sistema de limpieza de tu distrito.',
@@ -280,7 +251,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'reportar',
-    category: 'comunidad',
     icon: '📍',
     title: 'Reporta un punto crítico correctamente',
     summary: 'Un reporte con foto y ubicación exacta permite que el equipo de limpieza actúe más rápido.',
@@ -301,7 +271,6 @@ export const CITIZEN_TUTORIALS: Tutorial[] = [
   },
   {
     id: 'cronograma',
-    category: 'comunidad',
     icon: '📅',
     title: 'Consulta el cronograma y los avisos de tu zona',
     summary: 'Conoce el día, el turno y el camión que pasa por tu calle para no perder la recolección.',

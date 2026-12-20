@@ -7,7 +7,6 @@ import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle,
 import { UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { isRemoteImage } from '@/lib/remote-image';
-import { TUTORIAL_CATEGORIES, tutorialCategory, type TutorialCategoryId } from '@/lib/tutorials';
 import {
   TUTORIAL_ICON_OPTIONS, deleteTutorial, draftFromTutorial, emptyTutorialDraft,
   formatTutorialLines, loadManagedTutorials, parseTutorialLines, saveTutorial,
@@ -26,10 +25,8 @@ const FILTERS: { id: TutorialFilter; label: string }[] = [
 type TutorialForm = {
   id?: string;
   title: string;
-  category: TutorialCategoryId;
   icon: string;
   summary: string;
-  intro: string;
   minutes: string;
   stepsText: string;
   tipsText: string;
@@ -43,10 +40,8 @@ function emptyForm(): TutorialForm {
   const draft = emptyTutorialDraft();
   return {
     title: draft.title,
-    category: draft.category,
     icon: draft.icon,
     summary: draft.summary,
-    intro: draft.intro,
     minutes: String(draft.minutes),
     stepsText: '',
     tipsText: '',
@@ -61,10 +56,8 @@ function formFromTutorial(tutorial: ManagedTutorial): TutorialForm {
   return {
     id: draft.id,
     title: draft.title,
-    category: draft.category,
     icon: draft.icon,
     summary: draft.summary,
-    intro: draft.intro,
     minutes: String(draft.minutes),
     stepsText: formatTutorialLines(draft.steps),
     tipsText: formatTutorialLines(draft.tips),
@@ -152,11 +145,10 @@ export function TutorialManager() {
     }
     const draft: TutorialDraft = {
       id: form.id,
-      category: form.category,
       icon: form.icon.trim() || '📘',
       title: form.title,
       summary: form.summary,
-      intro: form.intro,
+      intro: form.summary,
       minutes: minutes || 0,
       steps: parseTutorialLines(form.stepsText),
       tips: parseTutorialLines(form.tipsText),
@@ -277,15 +269,13 @@ export function TutorialManager() {
       onChange={(label) => setFilter(FILTERS.find((item) => item.label === label)?.id ?? 'todos')} />
 
     {loading ? <ActivityIndicator color={UI.primary} /> : visible.length ? visible.map((tutorial) => {
-      const category = tutorialCategory(tutorial.category);
       return <Card key={tutorial.id} style={styles.card}>
         <View style={styles.cardHead}>
-          <View style={[styles.icon, { backgroundColor: `${category.color}16` }]}>
+          <View style={[styles.icon, { backgroundColor: UI.tint }]}>
             <Text style={styles.emoji}>{tutorial.icon}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <View style={styles.badges}>
-              <Badge tone="blue">{category.icon} {category.label}</Badge>
               <Badge tone={tutorial.active ? 'green' : 'amber'} dot={tutorial.active}>
                 {tutorial.active ? 'Publicado' : 'Oculto'}
               </Badge>
@@ -303,7 +293,6 @@ export function TutorialManager() {
           <Text style={styles.metaText}>
             ⏱ {tutorial.minutes} min · {tutorial.steps.length} paso(s) · {tutorial.tips.length} consejo(s)
           </Text>
-          {tutorial.intro ? <Text style={styles.metaText} numberOfLines={2}>{tutorial.intro}</Text> : null}
         </View>
 
         <View style={styles.actionRow}>
@@ -356,16 +345,6 @@ export function TutorialManager() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Categoría</Text>
-            <Chips values={TUTORIAL_CATEGORIES.map((category) => category.label)}
-              value={tutorialCategory(form.category).label}
-              onChange={(label) => {
-                const match = TUTORIAL_CATEGORIES.find((category) => category.label === label);
-                if (match) patch({ category: match.id });
-              }} />
-          </View>
-
-          <View style={styles.formGroup}>
             <Text type="smallBold" style={styles.formLabel}>Icono</Text>
             <Field icon={form.icon || '📘'} placeholder="📘" maxLength={8}
               value={form.icon} onChangeText={(icon) => patch({ icon })} editable={!saving} />
@@ -375,17 +354,10 @@ export function TutorialManager() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Resumen</Text>
-            <Field multiline icon="📝" placeholder="Una o dos líneas que expliquen de qué trata el tutorial…" maxLength={300}
+            <Text type="smallBold" style={styles.formLabel}>Explicación</Text>
+            <Field multiline icon="📝" placeholder="Explica de qué trata el tutorial y por qué es importante este hábito…" maxLength={2000}
               value={form.summary} onChangeText={(summary) => patch({ summary })} editable={!saving} />
-            <Text type="small" style={styles.hint}>Máximo 300 caracteres. Se muestra en la tarjeta del tutorial.</Text>
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text type="smallBold" style={styles.formLabel}>Introducción (opcional)</Text>
-            <Field multiline icon="💬" placeholder="Explica por qué es importante este hábito…" maxLength={2000}
-              value={form.intro} onChangeText={(intro) => patch({ intro })} editable={!saving} />
-            <Text type="small" style={styles.hint}>Máximo 2000 caracteres. Se muestra al abrir el tutorial.</Text>
+            <Text type="small" style={styles.hint}>Máximo 2000 caracteres. Se muestra en la tarjeta y al abrir el tutorial.</Text>
           </View>
 
           <View style={styles.formGroup}>

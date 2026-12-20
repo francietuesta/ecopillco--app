@@ -332,8 +332,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       throw new Error(signInError(error ?? {}));
     }
     // La sesión de Supabase ya quedó abierta por signInRemoteAdmin; el panel
-    // entra directo con correo y contraseña, sin código adicional.
+    // entra directo con correo y contraseña, sin código adicional. Hay que
+    // publicar el perfil para que la navegación abra el dashboard sin recargar.
     resetCampaignSession();
+    await writeViewRole(remote.profile.id, null);
+    setProfile(remote.profile);
     return { status: 'ok' };
   };
 

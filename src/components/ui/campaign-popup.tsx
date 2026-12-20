@@ -213,15 +213,6 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
             <Text style={styles.content}>{campaign.content}</Text>
 
             {campaign.pdfUrl ? <View style={styles.pdfCard}>
-              <View style={styles.pdfHead}>
-                <Text style={styles.pdfIcon}>📄</Text>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.pdfLabel}>Ver o descargar PDF</Text>
-                  <Text style={styles.pdfName} numberOfLines={1}>
-                    {campaignPdfFileName(campaign.pdfName, campaign.pdfUrl)}
-                  </Text>
-                </View>
-              </View>
               <View style={styles.pdfActions}>
                 <View style={styles.pdfAction}>
                   <AppButton compact color={CAMPAIGN_UI.primary} icon="👁️" title="Ver PDF"
@@ -319,10 +310,6 @@ const styles = StyleSheet.create({
     backgroundColor: CAMPAIGN_UI.background, borderRadius: 14, borderWidth: 1,
     borderColor: CAMPAIGN_UI.border, padding: 12, gap: 10,
   },
-  pdfHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pdfIcon: { fontSize: 22, lineHeight: 28 },
-  pdfLabel: { color: CAMPAIGN_UI.ink, fontSize: 13.5, lineHeight: 18, fontWeight: '800' },
-  pdfName: { color: CAMPAIGN_UI.muted, fontSize: 11.5, lineHeight: 16, fontWeight: '600' },
   pdfActions: { flexDirection: 'row', gap: 8 },
   pdfAction: { flex: 1, minWidth: 0 },
   pdfError: { color: CAMPAIGN_UI.danger, fontSize: 11.5, lineHeight: 16, fontWeight: '600' },

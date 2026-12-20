@@ -2,18 +2,15 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { RemoteImage } from '@/components/ui/remote-image';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import {
-  CITIZEN_TUTORIALS, TUTORIAL_CATEGORIES, loadTutorialProgress, saveTutorialProgress,
-  tutorialCategory, type Tutorial,
+  CITIZEN_TUTORIALS, loadTutorialProgress, saveTutorialProgress, type Tutorial,
 } from '@/lib/tutorials';
 import { loadCitizenTutorials } from '@/lib/tutorials-db';
 import { openPdfTutorial, openVideoTutorial } from '@/lib/tutorial-media';
-
-const ALL = 'Todos';
 
 /**
  * Sección de tutoriales del ciudadano: hábitos de convivencia, separación en
@@ -25,7 +22,6 @@ export default function TutorialsScreen() {
   const [tutorials, setTutorials] = useState<Tutorial[]>(CITIZEN_TUTORIALS);
   const [completed, setCompleted] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [mediaError, setMediaError] = useState('');
@@ -75,10 +71,6 @@ export default function TutorialsScreen() {
   const percent = total ? Math.round((done / total) * 100) : 0;
   const progress = `${percent}%` as `${number}%`;
 
-  const visible = filter === ALL
-    ? tutorials
-    : tutorials.filter((tutorial) => tutorialCategory(tutorial.category).label === filter);
-
   const tutorial = tutorials.find((item) => item.id === openId) ?? null;
   const isDone = (id: string) => completed.includes(id);
 
@@ -92,8 +84,6 @@ export default function TutorialsScreen() {
     const next = tutorials.find((item) => !completed.includes(item.id)) ?? tutorials[0];
     if (next) setOpenId(next.id);
   };
-
-  const current = tutorial ? tutorialCategory(tutorial.category) : null;
 
   return <AppScreen title="Tutoriales" subtitle="Aprende a cuidar tu barrio">
     <Card style={styles.feature}>
@@ -140,18 +130,11 @@ export default function TutorialsScreen() {
         onPress={openNext} />
     </Card>
 
-    <SectionTitle action={<Badge tone="gray">{visible.length}</Badge>}>Elige un tutorial</SectionTitle>
-    <Chips values={[ALL, ...TUTORIAL_CATEGORIES.map((category) => category.label)]}
-      value={filter} onChange={setFilter} />
-
     {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando los tutoriales" />
-      : !visible.length ? <EmptyState icon="📚"
-          title={tutorials.length ? 'Sin tutoriales en esta categoría' : 'Aún no hay tutoriales publicados'}
-          description={tutorials.length
-            ? 'Elige otra categoría para ver los tutoriales disponibles.'
-            : 'La municipalidad publicará tutoriales aquí pronto. Vuelve a revisar más tarde.'} />
-      : visible.map((item) => {
-        const category = tutorialCategory(item.category);
+      : !tutorials.length ? <EmptyState icon="📚"
+          title="Aún no hay tutoriales publicados"
+          description="La municipalidad publicará tutoriales aquí pronto. Vuelve a revisar más tarde." />
+      : tutorials.map((item) => {
         const learned = isDone(item.id);
         return <Pressable key={item.id} accessibilityRole="button"
           accessibilityLabel={`Abrir tutorial: ${item.title}`}
@@ -163,16 +146,14 @@ export default function TutorialsScreen() {
                 accessibilityLabel={`Imagen del tutorial: ${item.title}`} />
             : null}
           <View style={styles.tutorialRow}>
-            <View style={[styles.tutorialIcon, { backgroundColor: `${category.color}16` }]}>
+            <View style={[styles.tutorialIcon, { backgroundColor: UI.tint }]}>
               <Text style={styles.tutorialEmoji}>{item.icon}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <Text style={styles.tutorialTitle} numberOfLines={2}>{item.title}</Text>
               <Text type="small" themeColor="textSecondary" numberOfLines={2}>{item.summary}</Text>
               <View style={styles.metaRow}>
-                <Text style={[styles.metaText, { color: category.color }]}>⏱ {item.minutes} min</Text>
-                <View style={styles.metaDot} />
-                <Text style={styles.metaText}>{category.icon} {category.label}</Text>
+                <Text style={styles.metaText}>⏱ {item.minutes} min</Text>
                 {learned ? <Badge tone="green" dot>Aprendido</Badge> : null}
               </View>
             </View>
@@ -190,16 +171,16 @@ export default function TutorialsScreen() {
       <View style={styles.modalOverlay}>
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar tutorial"
           style={StyleSheet.absoluteFill} onPress={() => setOpenId(null)} />
-        {tutorial && current ? <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        {tutorial ? <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.sheetHandle} />
           <ScrollView showsVerticalScrollIndicator={false} style={styles.sheetScroll}
             contentContainerStyle={styles.sheetContent}>
             <View style={styles.sheetHead}>
-              <View style={[styles.sheetIcon, { backgroundColor: `${current.color}16` }]}>
+              <View style={[styles.sheetIcon, { backgroundColor: UI.tint }]}>
                 <Text style={styles.sheetEmoji}>{tutorial.icon}</Text>
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-                <Badge tone="blue">{current.label} · {tutorial.minutes} min</Badge>
+                <Badge tone="blue">⏱ {tutorial.minutes} min</Badge>
                 <Text style={styles.sheetTitle}>{tutorial.title}</Text>
               </View>
             </View>
@@ -208,17 +189,18 @@ export default function TutorialsScreen() {
               ? <RemoteImage uri={tutorial.imageUrl} style={styles.sheetImage}
                   accessibilityLabel={`Imagen del tutorial: ${tutorial.title}`} />
               : null}
-            <Text type="small" themeColor="textSecondary">{tutorial.summary}</Text>
-            {tutorial.intro ? <View style={styles.introBox}>
-              <Text style={styles.introText}>{tutorial.intro}</Text>
-            </View> : null}
+            <View style={styles.introBox}>
+              <Text style={styles.introText}>
+                {tutorial.intro && tutorial.intro !== tutorial.summary ? tutorial.intro : tutorial.summary}
+              </Text>
+            </View>
 
             {tutorial.steps.length ? <>
               <SectionTitle>Paso a paso</SectionTitle>
               <View style={styles.steps}>
                 {tutorial.steps.map((step, index) => <View key={`${index}-${step}`} style={styles.step}>
-                  <View style={[styles.stepNumber, { backgroundColor: `${current.color}18` }]}>
-                    <Text style={[styles.stepNumberText, { color: current.color }]}>{index + 1}</Text>
+                  <View style={[styles.stepNumber, { backgroundColor: UI.tint }]}>
+                    <Text style={[styles.stepNumberText, { color: UI.primary }]}>{index + 1}</Text>
                   </View>
                   <Text style={styles.stepText}>{step}</Text>
                 </View>)}

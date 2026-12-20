@@ -84,9 +84,11 @@ function normalizeDeclaredMime(value: string): string {
 }
 
 /**
- * Valida tamaño y formato. La firma binaria es la fuente de verdad; si no se
- * puede leer (o el formato es nuevo), se acepta el `type` declarado por el
- * navegador/sistema siempre que sea una imagen admitida. Lanza
+ * Valida tamaño y formato. La firma binaria es la fuente de verdad: en web el
+ * `type` del `Blob` lo controla quien sube el archivo y no se puede confiar en
+ * él (un texto disfrazado de `image/png` debe rechazarse). Solo en el celular
+ * se acepta el `fallbackMime` que entrega el sistema operativo cuando la firma
+ * no se pudo reconocer, para no bloquear formatos recientes. Lanza
  * `UnsafeUploadError` con un mensaje para el usuario.
  */
 export async function validateImageBlob(blob: Blob, label = 'La imagen', fallbackMime?: string): Promise<ImageMime> {
@@ -98,10 +100,10 @@ export async function validateImageBlob(blob: Blob, label = 'La imagen', fallbac
   }
   const detected = await sniffImageMime(blob);
   if (detected) return detected;
-  // Si la firma no se reconoce, se admite el tipo declarado (o el que envía el
-  // sistema en el celular) para no rechazar fotos válidas por una lectura fallida.
-  const declared = normalizeDeclaredMime(String(fallbackMime || (blob as Blob).type || '').toLowerCase());
-  if ((ALLOWED_IMAGE_MIME as readonly string[]).includes(declared)) {
+  // Solo se confía en el MIME declarado si proviene del sistema operativo
+  // (parámetro explícito en Android/iOS), nunca del `type` del Blob web.
+  const declared = normalizeDeclaredMime(String(fallbackMime || '').toLowerCase());
+  if (declared && (ALLOWED_IMAGE_MIME as readonly string[]).includes(declared)) {
     return declared as ImageMime;
   }
   const preview = await readFirstBytes(blob, 8);

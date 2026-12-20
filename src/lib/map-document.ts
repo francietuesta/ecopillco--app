@@ -329,7 +329,7 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     },{passive:false});
     drawingContainer.addEventListener('touchend',function(){endStroke();});
     window.addEventListener('message',function(e){if(e.source!==window.parent)return;var data=e.data;if(!data||data.channel!=='ecopillco-map')return;
-      if(data.type==='scene')window.ecopillcoRender(data.scene);
+      if(data.type==='scene'){clearInterval(readyPing);window.ecopillcoRender(data.scene);}
       if(data.type==='vehicles'&&window.ecopillcoVehicles)window.ecopillcoVehicles(data.vehicles);
       if(data.type==='focus'&&window.ecopillcoFocus)window.ecopillcoFocus(data.latitude,data.longitude);});
     if(window.ResizeObserver)new ResizeObserver(function(){map.invalidateSize();}).observe(document.getElementById('map'));
@@ -362,6 +362,10 @@ html,body,#map{height:100%;width:100%;margin:0;background:#E9EFF7;font-family:sy
     });
     map.addControl(new FitHousesControl());
     send('ready');
+    // Reintenta el aviso de mapa listo hasta recibir la escena: si el mensaje
+    // inicial se pierde mientras carga la página, el mapa igual se dibuja.
+    var readyPing=setInterval(function(){send('ready');},400);
+    setTimeout(function(){clearInterval(readyPing);},15000);
   };
 })();
 </script>
