@@ -7,6 +7,7 @@ export type Permission =
   | 'usuarios'
   | 'campanas'
   | 'novedades'
+  | 'tutoriales'
   | 'segregacion'
   | 'equipo'
   | 'exportaciones'
@@ -15,7 +16,7 @@ export type Permission =
 
 export const ALL_PERMISSIONS: Permission[] = [
   'monitoreo', 'programacion', 'reportes', 'usuarios', 'campanas',
-  'novedades', 'segregacion', 'equipo', 'exportaciones', 'avisos', 'puntos',
+  'novedades', 'tutoriales', 'segregacion', 'equipo', 'exportaciones', 'avisos', 'puntos',
 ];
 
 export const PERMISSION_META: { id: Permission; label: string; detail: string }[] = [
@@ -25,6 +26,7 @@ export const PERMISSION_META: { id: Permission; label: string; detail: string }[
   { id: 'usuarios', label: 'Usuarios', detail: 'Crear cuentas, roles y permisos.' },
   { id: 'campanas', label: 'Campañas', detail: 'Campañas de beneficios y pop-ups informativos.' },
   { id: 'novedades', label: 'Novedades', detail: 'Noticias, campañas y avisos para los ciudadanos.' },
+  { id: 'tutoriales', label: 'Tutoriales', detail: 'Tutoriales de convivencia para la app del ciudadano.' },
   { id: 'segregacion', label: 'Segregación', detail: 'Padrón de vecinos identificados por DNI.' },
   { id: 'equipo', label: 'Equipo', detail: 'Titulares, auxiliares y vehículos.' },
   { id: 'exportaciones', label: 'Exportaciones', detail: 'Descargar la información en Excel.' },

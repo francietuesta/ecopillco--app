@@ -39,6 +39,8 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   const [pdfBusy, setPdfBusy] = useState<'view' | 'download' | null>(null);
   const [pdfError, setPdfError] = useState('');
   const [pdfNote, setPdfNote] = useState('');
+  const queueRef = useRef<Campaign[]>([]);
+  useEffect(() => { queueRef.current = queue; }, [queue]);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +48,12 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
       try {
         const { campaigns } = await loadCampaigns();
         const due = await listCampaignsForUser(userId, campaigns, role);
-        if (!active || !due.length) return;
+        if (!active) return;
+        if (!due.length) {
+          setQueue([]);
+          setTotal(0);
+          return;
+        }
         setPdfViewerOpen(false);
         setPdfBusy(null);
         setPdfError('');
@@ -69,14 +76,16 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
     playNotificationSound();
   }, [campaign, userId]);
 
-  // Each return to the app starts a new display session, so "every app start"
-  // campaigns appear again. Other frequencies are still gated by their timestamps.
+  // Cada regreso a la app inicia una sesión nueva para los avisos de tipo
+  // "cada vez que abre la app". Si todavía hay pop-ups en pantalla o en cola,
+  // no se reinicia nada: se continúa en el mismo orden sin repetirlos.
   useEffect(() => {
     let background = false;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') { background = true; return; }
       if (!background) return;
       background = false;
+      if (queueRef.current.length > 0) return;
       resetCampaignSession();
       setCheck((value) => value + 1);
     });

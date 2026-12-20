@@ -59,22 +59,6 @@ export const WASTE_TYPING_KINDS: {
   { id: 'segregacion', label: 'Segregación', detail: 'Material separado en origen; escanea el QR del vecino.', icon: '♻️' },
 ];
 
-/**
- * Categorías simples para el formulario del conductor. Agrupan el catálogo
- * detallado del manifiesto en seis opciones fáciles de elegir y cada una se
- * guarda con un material válido de `registros_residuos`.
- */
-export const SIMPLE_MATERIAL_CATEGORIES: {
-  label: string; material: MaterialType; icon: string; color: string;
-}[] = [
-  { label: 'Papel', material: 'papel_mixto', icon: '📄', color: '#0284C7' },
-  { label: 'Cartón', material: 'carton_a', icon: '📦', color: '#B45309' },
-  { label: 'Plástico', material: 'plastico_pet', icon: '🧴', color: '#2563EB' },
-  { label: 'Vidrio', material: 'botella_vidrio', icon: '🍾', color: '#0E7490' },
-  { label: 'Metal', material: 'chatarra', icon: '🔩', color: '#4B5563' },
-  { label: 'Otros', material: 'otros', icon: '♻️', color: '#F28A1E' },
-];
-
 export const MATERIAL_TYPES: {
   id: MaterialType; label: string; detail: string; icon: string; color: string; group: MaterialGroup;
 }[] = [
@@ -102,6 +86,19 @@ export const MATERIAL_TYPES: {
   { id: 'fierro_alambres', label: 'Fierro y alambres', detail: 'Fierro', icon: '⛓', color: '#374151', group: 'fierro_cobre' },
   { id: 'otros', label: 'Otros', detail: 'Aprovechables', icon: '♻', color: '#F28A1E', group: 'otros' },
 ];
+
+/**
+ * Opciones del menú desplegable de tipificación del conductor: todos los
+ * puntos del manifiesto de entrega de residuos inorgánicos.
+ */
+export const SIMPLE_MATERIAL_CATEGORIES: {
+  label: string; material: MaterialType; icon: string; color: string;
+}[] = MATERIAL_TYPES.map((type) => ({
+  label: type.label,
+  material: type.id,
+  icon: type.icon,
+  color: type.color,
+}));
 
 export const MATERIAL_STATES: {
   id: MaterialState; label: string; tone: 'green' | 'amber' | 'gray'; icon: string;

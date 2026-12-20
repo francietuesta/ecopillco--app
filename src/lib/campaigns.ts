@@ -429,11 +429,19 @@ function toRow(campaign: Campaign) {
 
 const STATUS_ORDER: Record<CampaignStatus, number> = { activa: 0, programada: 1, vencida: 2, desactivada: 3 };
 
+function campaignTimestamp(value: string): number {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function sortCampaigns(list: Campaign[]): Campaign[] {
   return [...list].sort((a, b) => {
     const byStatus = STATUS_ORDER[campaignStatus(a)] - STATUS_ORDER[campaignStatus(b)];
     if (byStatus !== 0) return byStatus;
-    return b.updatedAt.localeCompare(a.updatedAt);
+    // Los avisos creados más recientemente se presentan primero.
+    const byCreated = campaignTimestamp(b.createdAt) - campaignTimestamp(a.createdAt);
+    if (byCreated !== 0) return byCreated;
+    return campaignTimestamp(b.updatedAt) - campaignTimestamp(a.updatedAt);
   });
 }
 
@@ -765,6 +773,41 @@ async function readSeen(userId: string): Promise<SeenMap> {
   }
 }
 
+/**
+ * Caché en memoria de lo ya mostrado por usuario. Se actualiza al instante al
+ * presentar cada aviso y las escrituras se encadenan, así dos pop-ups seguidos
+ * no se pisan entre sí ni vuelven a mostrarse por una lectura tardía.
+ */
+const seenCache = new Map<string, SeenMap>();
+const seenLoading = new Map<string, Promise<SeenMap>>();
+const seenWriteQueue = new Map<string, Promise<void>>();
+
+async function loadSeen(userId: string): Promise<SeenMap> {
+  const cached = seenCache.get(userId);
+  if (cached) return cached;
+  const pending = seenLoading.get(userId);
+  if (pending) return pending;
+  const request = readSeen(userId)
+    .then((seen) => {
+      seenCache.set(userId, seen);
+      return seen;
+    })
+    .finally(() => { seenLoading.delete(userId); });
+  seenLoading.set(userId, request);
+  return request;
+}
+
+function persistSeen(userId: string, seen: SeenMap): Promise<void> {
+  const snapshot = JSON.stringify(seen);
+  const previous = seenWriteQueue.get(userId) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(() => AsyncStorage.setItem(`${SEEN_PREFIX}${userId}`, snapshot))
+    .catch(() => undefined);
+  seenWriteQueue.set(userId, next);
+  return next;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Applies the configured frequency rule for one campaign. */
@@ -806,10 +849,15 @@ export async function listCampaignsForUser(
 ): Promise<Campaign[]> {
   beginCampaignSession(userId);
   const today = campaignDateStamp();
-  const seen = await readSeen(userId);
-  const live = sortCampaigns(campaigns.filter((campaign) =>
-    isCampaignLive(campaign, today)
-    && (campaign.audience === 'todos' || campaign.audience === role)));
+  const seen = await loadSeen(userId);
+  const seenIds = new Set<string>();
+  const live = sortCampaigns(campaigns.filter((campaign) => {
+    if (!isCampaignLive(campaign, today)) return false;
+    if (campaign.audience !== 'todos' && campaign.audience !== role) return false;
+    if (seenIds.has(campaign.id)) return false;
+    seenIds.add(campaign.id);
+    return true;
+  }));
 
   return live.filter((campaign) => isCampaignDue(campaign, seen[campaign.id], sessionCampaigns));
 }
@@ -821,9 +869,11 @@ export async function markCampaignShown(userId: string, campaign: Campaign): Pro
     sessionCampaigns.add(campaign.id);
     return;
   }
-  const seen = await readSeen(userId);
+  const seen = await loadSeen(userId);
   seen[campaign.id] = Date.now();
   // Keep the history bounded; the newest entries win.
   const entries = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 250);
-  await AsyncStorage.setItem(`${SEEN_PREFIX}${userId}`, JSON.stringify(Object.fromEntries(entries)));
+  for (const key of Object.keys(seen)) delete seen[key];
+  for (const [key, value] of entries) seen[key] = value;
+  await persistSeen(userId, seen);
 }

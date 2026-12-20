@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText as Text } from '@/components/themed-text';
-import { AppButton, AppScreen, Badge, Card, Chips, Notice, SectionTitle } from '@/components/ui/app-ui';
+import { AppButton, AppScreen, Badge, Card, Chips, EmptyState, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import {
   CITIZEN_TUTORIALS, TUTORIAL_CATEGORIES, loadTutorialProgress, saveTutorialProgress,
-  tutorialCategory,
+  tutorialCategory, type Tutorial,
 } from '@/lib/tutorials';
+import { loadCitizenTutorials } from '@/lib/tutorials-db';
 
 const ALL = 'Todos';
 
@@ -19,31 +20,45 @@ const ALL = 'Todos';
 export default function TutorialsScreen() {
   const { profile } = useSession();
   const insets = useSafeAreaInsets();
+  const [tutorials, setTutorials] = useState<Tutorial[]>(CITIZEN_TUTORIALS);
   const [completed, setCompleted] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const reloadTutorials = () => {
+    setLoading(true);
+    setReloadKey((value) => value + 1);
+  };
 
   useEffect(() => {
     let active = true;
-    void loadTutorialProgress(profile?.id).then((items) => {
+    void Promise.all([
+      loadCitizenTutorials(),
+      loadTutorialProgress(profile?.id),
+    ]).then(([catalog, items]) => {
       if (!active) return;
+      setTutorials(catalog.tutorials);
       setCompleted(items);
-      setLoading(false);
+    }).catch(() => {
+      if (active) setTutorials(CITIZEN_TUTORIALS);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [profile?.id]);
+  }, [profile?.id, reloadKey]);
 
-  const total = CITIZEN_TUTORIALS.length;
-  const done = CITIZEN_TUTORIALS.filter((tutorial) => completed.includes(tutorial.id)).length;
-  const percent = Math.round((done / total) * 100);
+  const total = tutorials.length;
+  const done = tutorials.filter((tutorial) => completed.includes(tutorial.id)).length;
+  const percent = total ? Math.round((done / total) * 100) : 0;
   const progress = `${percent}%` as `${number}%`;
 
   const visible = filter === ALL
-    ? CITIZEN_TUTORIALS
-    : CITIZEN_TUTORIALS.filter((tutorial) => tutorialCategory(tutorial.category).label === filter);
+    ? tutorials
+    : tutorials.filter((tutorial) => tutorialCategory(tutorial.category).label === filter);
 
-  const tutorial = CITIZEN_TUTORIALS.find((item) => item.id === openId) ?? null;
+  const tutorial = tutorials.find((item) => item.id === openId) ?? null;
   const isDone = (id: string) => completed.includes(id);
 
   const toggle = (id: string) => {
@@ -53,8 +68,8 @@ export default function TutorialsScreen() {
   };
 
   const openNext = () => {
-    const next = CITIZEN_TUTORIALS.find((item) => !completed.includes(item.id)) ?? CITIZEN_TUTORIALS[0];
-    setOpenId(next.id);
+    const next = tutorials.find((item) => !completed.includes(item.id)) ?? tutorials[0];
+    if (next) setOpenId(next.id);
   };
 
   const current = tutorial ? tutorialCategory(tutorial.category) : null;
@@ -82,8 +97,9 @@ export default function TutorialsScreen() {
         </View>
       </View>
 
-      <AppButton icon={done === total ? '🔁' : '🎓'}
-        title={done === total ? 'Repasar los tutoriales' : done ? 'Continuar aprendiendo' : 'Empezar el primer tutorial'}
+      <AppButton icon={total && done === total ? '✅' : '🎓'}
+        title={!total ? 'Sin tutoriales disponibles' : done === total ? 'Repasar los tutoriales' : done ? 'Continuar aprendiendo' : 'Empezar el primer tutorial'}
+        disabled={!total}
         onPress={openNext} />
     </Card>
 
@@ -91,7 +107,12 @@ export default function TutorialsScreen() {
     <Chips values={[ALL, ...TUTORIAL_CATEGORIES.map((category) => category.label)]}
       value={filter} onChange={setFilter} />
 
-    {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando tu progreso" />
+    {loading ? <ActivityIndicator color={UI.primary} accessibilityLabel="Cargando los tutoriales" />
+      : !visible.length ? <EmptyState icon="📚"
+          title={tutorials.length ? 'Sin tutoriales en esta categoría' : 'Aún no hay tutoriales publicados'}
+          description={tutorials.length
+            ? 'Elige otra categoría para ver los tutoriales disponibles.'
+            : 'La municipalidad publicará tutoriales aquí pronto. Vuelve a revisar más tarde.'} />
       : visible.map((item) => {
         const category = tutorialCategory(item.category);
         const learned = isDone(item.id);
@@ -117,6 +138,8 @@ export default function TutorialsScreen() {
         </Pressable>;
       })}
 
+    <AppButton variant="secondary" title="Actualizar tutoriales" disabled={loading}
+      onPress={reloadTutorials} />
     <Text style={styles.footer}>Contenido de convivencia · EcoPillco</Text>
 
     <Modal visible={!!tutorial} transparent animationType="slide" statusBarTranslucent
@@ -139,27 +162,31 @@ export default function TutorialsScreen() {
             </View>
 
             <Text type="small" themeColor="textSecondary">{tutorial.summary}</Text>
-            <View style={styles.introBox}>
+            {tutorial.intro ? <View style={styles.introBox}>
               <Text style={styles.introText}>{tutorial.intro}</Text>
-            </View>
+            </View> : null}
 
-            <SectionTitle>Paso a paso</SectionTitle>
-            <View style={styles.steps}>
-              {tutorial.steps.map((step, index) => <View key={step} style={styles.step}>
-                <View style={[styles.stepNumber, { backgroundColor: `${current.color}18` }]}>
-                  <Text style={[styles.stepNumberText, { color: current.color }]}>{index + 1}</Text>
-                </View>
-                <Text style={styles.stepText}>{step}</Text>
-              </View>)}
-            </View>
+            {tutorial.steps.length ? <>
+              <SectionTitle>Paso a paso</SectionTitle>
+              <View style={styles.steps}>
+                {tutorial.steps.map((step, index) => <View key={`${index}-${step}`} style={styles.step}>
+                  <View style={[styles.stepNumber, { backgroundColor: `${current.color}18` }]}>
+                    <Text style={[styles.stepNumberText, { color: current.color }]}>{index + 1}</Text>
+                  </View>
+                  <Text style={styles.stepText}>{step}</Text>
+                </View>)}
+              </View>
+            </> : null}
 
-            <SectionTitle>Consejos</SectionTitle>
-            <View style={styles.tipsBox}>
-              {tutorial.tips.map((tip) => <View key={tip} style={styles.tipRow}>
-                <Text style={styles.tipEmoji}>💡</Text>
-                <Text style={styles.tipText}>{tip}</Text>
-              </View>)}
-            </View>
+            {tutorial.tips.length ? <>
+              <SectionTitle>Consejos</SectionTitle>
+              <View style={styles.tipsBox}>
+                {tutorial.tips.map((tip, index) => <View key={`${index}-${tip}`} style={styles.tipRow}>
+                  <Text style={styles.tipEmoji}>💡</Text>
+                  <Text style={styles.tipText}>{tip}</Text>
+                </View>)}
+              </View>
+            </> : null}
 
             {isDone(tutorial.id) ? <Notice success>
               ¡Buen trabajo! Este tutorial está marcado como aprendido. Compártelo con tu familia y vecinos.

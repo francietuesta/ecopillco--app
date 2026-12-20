@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { pickImageFromLibrary } from '@/lib/pick-image';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { SelectField } from '@/components/ui/select-field';
@@ -54,8 +53,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
   });
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [evidence, setEvidence] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
 
   const unlocked = codeState === 'valid' && !!verifiedEntry;
 
@@ -141,19 +138,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
     checkCode(code);
   };
 
-  const pickEvidence = async (source: 'camera' | 'library') => {
-    if (picking || busy) return;
-    setPicking(true); setError(''); setStatus('');
-    try {
-      const picked = await pickImageFromLibrary({ source, aspect: [4, 3] });
-      if (picked) setEvidence(picked.uri);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'No pudimos abrir la cámara o la galería.');
-    } finally {
-      setPicking(false);
-    }
-  };
-
   const changeVecino = () => {
     if (busy) return;
     setSegCode('');
@@ -161,14 +145,13 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
     setCodeMessage('');
     setVerifiedEntry(null);
     setRows([newRow()]);
-    setEvidence(null);
     setError('');
     setStatus('');
     setScannerOpen(true);
   };
 
   const submit = async () => {
-    if (busy || picking) return;
+    if (busy) return;
     if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
     if (!unlocked) { setError('Primero valida el DNI del vecino.'); return; }
     if (!sector.trim()) { setError('Falta el sector o la parada.'); return; }
@@ -181,7 +164,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
       state: 'limpio_seco' as const,
     }));
     const savedTotal = totalKg;
-    const savedEvidence = evidence;
 
     setBusy(true); setError(''); setStatus('');
     try {
@@ -193,7 +175,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
         observacion: '',
         tipo_registro: 'segregacion',
         codigo_segregacion: normalizeSegregationCode(segCode),
-        evidencia_local: savedEvidence,
         items,
       });
       setStatus(result.synced
@@ -205,7 +186,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
       setCodeState('idle');
       setCodeMessage('');
       setVerifiedEntry(null);
-      setEvidence(null);
       setLastSummary(formatKg(savedTotal));
       onSaved?.({ synced: result.synced, totalKg: savedTotal, items: items.length, tipificacionId: result.tipificacionId });
       setAskContinue(true);
@@ -252,7 +232,7 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
       </View>
       <Field label="Sector o parada" value={sector} editable={!busy} maxLength={120}
         onChangeText={(value) => { setSector(value); setError(''); }} />
-      <AppButton compact variant="secondary" icon="▣" title="Escanear otro DNI" disabled={busy || picking}
+      <AppButton compact variant="secondary" icon="▣" title="Escanear otro DNI" disabled={busy}
         onPress={changeVecino} />
     </Card> : <Card>
       <View style={{ gap: 2 }}>
@@ -260,7 +240,7 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
         <Text type="small" themeColor="textSecondary">Escanea el QR o escribe el DNI.</Text>
       </View>
       <View style={styles.segActions}>
-        <AppButton icon="▣" title="Escanear QR" disabled={busy || picking}
+        <AppButton icon="▣" title="Escanear QR" disabled={busy}
           onPress={() => setScannerOpen(true)} />
         <AppButton variant="secondary" icon="⌨" title="Validar" disabled={busy || !segCode.trim()}
           onPress={() => checkCode()} />
@@ -301,27 +281,6 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
     </Card> : null}
 
     {unlocked ? <Card>
-      <Text type="smallBold">Foto (opcional)</Text>
-      <View style={styles.evidenceRow}>
-        {evidence
-          ? <Image source={{ uri: evidence }} style={styles.thumb} accessibilityLabel="Evidencia de la segregación" />
-          : <View style={[styles.thumb, styles.thumbEmpty]}>
-              <Text style={{ fontSize: 22, color: UI.muted }}>▧</Text>
-            </View>}
-        <View style={styles.evidenceActions}>
-          <AppButton compact variant="secondary" title="Tomar foto" loading={picking} disabled={busy}
-            onPress={() => void pickEvidence('camera')} />
-          <AppButton compact variant="secondary" title="Subir imagen" disabled={picking || busy}
-            onPress={() => void pickEvidence('library')} />
-          {evidence ? <Pressable accessibilityRole="button" disabled={busy || picking}
-            onPress={() => setEvidence(null)} hitSlop={8}>
-            <Text style={styles.removeText}>Quitar foto</Text>
-          </Pressable> : null}
-        </View>
-      </View>
-    </Card> : null}
-
-    {unlocked ? <Card>
       <View style={styles.summaryHeading}>
         <View style={{ flex: 1, gap: 1 }}>
           <Text type="smallBold">Total</Text>
@@ -330,7 +289,7 @@ export function WasteTypingForm({ onSaved, onCancel, onContinue, onFinish }: Pro
         <Badge tone={ready ? 'green' : 'gray'}>{validRows.length} residuo(s)</Badge>
       </View>
       {error ? <Notice error>{error}</Notice> : null}
-      <AppButton title="Guardar tipificación" loading={busy} disabled={busy || picking}
+      <AppButton title="Guardar tipificación" loading={busy} disabled={busy}
         onPress={() => void submit()} />
     </Card> : null}
 
@@ -363,11 +322,6 @@ const styles = StyleSheet.create({
   rowDivider: { borderTopWidth: 1, borderTopColor: UI.border, paddingTop: 12 },
   rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   removeText: { color: UI.danger, fontSize: 12, lineHeight: 17, fontWeight: '700' },
-
-  evidenceRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  thumb: { width: 70, height: 70, borderRadius: 12, backgroundColor: '#E6EBF3' },
-  thumbEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: UI.border },
-  evidenceActions: { flex: 1, gap: 8 },
 
   summaryHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   totalValue: { fontSize: 25, lineHeight: 32, fontWeight: '800', color: UI.primaryDark, letterSpacing: -0.5 },

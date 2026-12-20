@@ -6,6 +6,7 @@ import { AppButton, AppScreen, Badge, Card, EmptyState, Notice, SectionTitle, St
 import { RouteProgramming } from '@/components/ui/route-programming';
 import { CampaignManager } from '@/components/ui/campaign-manager';
 import { NewsManager } from '@/components/ui/news-manager';
+import { TutorialManager } from '@/components/ui/tutorial-manager';
 import { RatingsManager } from '@/components/ui/ratings-manager';
 import { BenefitManager } from '@/components/ui/benefit-manager';
 import { SegregationRegistry } from '@/components/ui/segregation-registry';
@@ -60,6 +61,7 @@ const TABS = [
   { label: 'Campañas (beneficios)', icon: '🎁', permission: 'campanas' },
   { label: 'Pop-ups', icon: '📣', permission: 'campanas' },
   { label: 'Novedades', icon: '📰', permission: 'novedades' },
+  { label: 'Tutoriales', icon: '📚', permission: 'tutoriales' },
   { label: 'Equipo', icon: '◍', permission: 'equipo' },
   { label: 'Exportaciones', icon: '📥', permission: 'exportaciones' },
 ] as const satisfies readonly { label: string; icon: string; permission: Permission }[];
@@ -129,6 +131,11 @@ const PAGE_COPY: Record<TabId, { badge: string; title: string; subtitle: string 
     badge: 'Comunicación del distrito',
     title: 'Novedades para\ntu comunidad.',
     subtitle: 'Publica noticias, campañas y avisos que los ciudadanos verán en el menú «Novedades» de su app.',
+  },
+  Tutoriales: {
+    badge: 'Educación ciudadana',
+    title: 'Tutoriales para\ntu comunidad.',
+    subtitle: 'Crea y publica tutoriales que los ciudadanos verán en el menú «Tutoriales» de su app.',
   },
   Equipo: {
     badge: 'Talento del servicio',
@@ -677,6 +684,7 @@ export default function AdminDashboardScreen() {
         {activeTab === 'Pop-ups' ? <CampaignManager /> : null}
 
         {activeTab === 'Novedades' ? <NewsManager /> : null}
+        {activeTab === 'Tutoriales' ? <TutorialManager /> : null}
         {activeTab === 'Calificaciones' ? <RatingsManager /> : null}
 
         {activeTab === 'Segregación' ? <>
