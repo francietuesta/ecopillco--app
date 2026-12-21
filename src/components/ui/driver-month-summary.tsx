@@ -221,5 +221,5 @@ const styles = StyleSheet.create({
   activityKg: { color: UI.primaryDark, fontSize: 12.5, lineHeight: 17, fontWeight: '800' },
   activityDate: { color: UI.muted, fontSize: 9.5, lineHeight: 14, fontWeight: '600' },
 
-  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.8 },
 });

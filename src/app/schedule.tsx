@@ -199,5 +199,5 @@ const styles = StyleSheet.create({
   fullTitle: { color: UI.ink, fontSize: 14, lineHeight: 19, fontWeight: '800' },
   fullSubtitle: { color: UI.muted, fontSize: 10.5, lineHeight: 15, fontWeight: '600' },
 
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

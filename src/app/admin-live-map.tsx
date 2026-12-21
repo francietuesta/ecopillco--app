@@ -172,5 +172,5 @@ const styles = StyleSheet.create({
   bottomTitle: { color: UI.ink, fontSize: 14, lineHeight: 19, fontWeight: '800' },
   bottomMeta: { color: UI.muted, fontSize: 11, lineHeight: 16, fontWeight: '600' },
 
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

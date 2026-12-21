@@ -155,5 +155,5 @@ const styles = StyleSheet.create({
   error: { color: UI.danger, fontSize: 11.5, lineHeight: 16, textAlign: 'center', fontWeight: '600' },
   footnote: { color: UI.muted, fontSize: 10, lineHeight: 14, textAlign: 'center', fontWeight: '600' },
 
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

@@ -441,7 +441,11 @@ export function sortCampaigns(list: Campaign[]): Campaign[] {
     // Los avisos creados más recientemente se presentan primero.
     const byCreated = campaignTimestamp(b.createdAt) - campaignTimestamp(a.createdAt);
     if (byCreated !== 0) return byCreated;
-    return campaignTimestamp(b.updatedAt) - campaignTimestamp(a.updatedAt);
+    const byUpdated = campaignTimestamp(b.updatedAt) - campaignTimestamp(a.updatedAt);
+    if (byUpdated !== 0) return byUpdated;
+    // Desempate estable: sin esto, campañas con el mismo sello temporal podían
+    // cambiar de orden entre una carga y otra (pop-ups "desordenados").
+    return a.id.localeCompare(b.id);
   });
 }
 
@@ -738,9 +742,12 @@ function beginCampaignSession(userId: string) {
 
 /**
  * Starts a new display session (for example after a login) so campaigns with
- * frequency `apertura` are shown again on the next check.
+ * frequency `apertura` are shown again on the next check. Resets the owner too
+ * so a stale session from a previous user or a partial reset cannot leak the
+ * in-memory "already shown" set into the next session.
  */
 export function resetCampaignSession() {
+  sessionOwner = null;
   sessionCampaigns = new Set();
 }
 

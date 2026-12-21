@@ -231,7 +231,7 @@ export const s = StyleSheet.create({
   headerTitle: { color: '#FFFFFF', fontSize: 19, lineHeight: 25, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
   headerSubtitle: { color: 'rgba(255,255,255,0.84)', fontSize: 12, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   headerButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', ...softShadow },
-  headerButtonPressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+  headerButtonPressed: { opacity: 0.85 },
   headerArrow: { fontSize: 22, lineHeight: 26, fontWeight: '800', color: UI.primaryDark },
   headerLogo: { width: 34, height: 34 },
   headerSpacer: { width: 44, height: 44 },
@@ -261,7 +261,7 @@ export const s = StyleSheet.create({
   buttonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16, textAlign: 'center' },
   buttonCompact: { minHeight: 42, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 8, shadowOpacity: 0, elevation: 0 },
   buttonTextCompact: { fontSize: 13.5 },
-  disabled: { opacity: 0.5 }, pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
+  disabled: { opacity: 0.5 }, pressed: { opacity: 0.85 },
 
   field: { gap: 7 },
   fieldLabel: { color: '#40536B', fontSize: 12.5, letterSpacing: 0.2 },
@@ -290,7 +290,7 @@ export const s = StyleSheet.create({
   searchInput: { flex: 1, minHeight: 52, fontSize: 15, color: UI.ink, fontWeight: '500' },
 
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 132, backgroundColor: UI.surface, borderRadius: 20, borderWidth: 1, borderColor: UI.border, paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', gap: 6, ...cardShadow },
-  tilePressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  tilePressed: { opacity: 0.85 },
   tileBadge: { position: 'absolute', top: 10, right: 10, backgroundColor: UI.tint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   tileBadgeText: { fontSize: 9.5, lineHeight: 14, fontWeight: '800', color: UI.primaryDark, letterSpacing: 0.3 },
   tileIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: UI.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

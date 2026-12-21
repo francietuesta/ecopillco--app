@@ -510,5 +510,5 @@ const styles = StyleSheet.create({
   legendItem: { backgroundColor: UI.input, borderWidth: 1, borderColor: UI.border, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   legendText: { fontSize: 10.5, lineHeight: 15, color: UI.muted, fontWeight: '700' },
 
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

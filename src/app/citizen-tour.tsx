@@ -194,5 +194,5 @@ const styles = StyleSheet.create({
   footerItem: { flex: 1 },
   footerMain: { flex: 1.6 },
 
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

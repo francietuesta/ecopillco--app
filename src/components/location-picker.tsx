@@ -120,5 +120,5 @@ const styles = StyleSheet.create({
   card: { backgroundColor: UI.surface, borderRadius: 20, borderWidth: 1, borderColor: UI.border, padding: 12, gap: 8, ...cardShadow },
   pointRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.input, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12 },
   pointIcon: { fontSize: 20, lineHeight: 26 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });

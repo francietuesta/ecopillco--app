@@ -292,5 +292,5 @@ const styles = StyleSheet.create({
   tipEmoji: { fontSize: 14, lineHeight: 19 },
   tipText: { flex: 1, minWidth: 0, color: '#6B3F08', fontSize: 12, lineHeight: 17.5, fontWeight: '600' },
 
-  pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+  pressed: { opacity: 0.88 },
 });

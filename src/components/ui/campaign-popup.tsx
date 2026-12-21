@@ -42,13 +42,18 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   const queueRef = useRef<Campaign[]>([]);
   useEffect(() => { queueRef.current = queue; }, [queue]);
 
+  // Secuencia de carga: evita que una carga lenta (por ejemplo al volver a la
+  // app) pise el resultado de una carga más reciente y desordene la cola.
+  const loadSeq = useRef(0);
+
   useEffect(() => {
     let active = true;
+    const seq = ++loadSeq.current;
     void (async () => {
       try {
         const { campaigns } = await loadCampaigns();
         const due = await listCampaignsForUser(userId, campaigns, role);
-        if (!active) return;
+        if (!active || seq !== loadSeq.current) return;
         if (!due.length) {
           setQueue([]);
           setTotal(0);
@@ -79,12 +84,17 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   // Cada regreso a la app inicia una sesión nueva para los avisos de tipo
   // "cada vez que abre la app". Si todavía hay pop-ups en pantalla o en cola,
   // no se reinicia nada: se continúa en el mismo orden sin repetirlos.
+  //
+  // Solo se considera un "regreso" real pasar por el estado `background`. En
+  // iOS, abrir el centro de notificaciones o de control emite `active` →
+  // `inactive` → `active`; si tratáramos `inactive` como salida de la app, los
+  // pop-ups `apertura` reaparecerían sin que el usuario hubiera salido.
   useEffect(() => {
-    let background = false;
+    let wentToBackground = false;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') { background = true; return; }
-      if (!background) return;
-      background = false;
+      if (state === 'background') { wentToBackground = true; return; }
+      if (state !== 'active' || !wentToBackground) return;
+      wentToBackground = false;
       if (queueRef.current.length > 0) return;
       resetCampaignSession();
       setCheck((value) => value + 1);
@@ -325,5 +335,5 @@ const styles = StyleSheet.create({
 
   actions: { gap: 8, marginTop: 2 },
   footnote: { color: '#94A3B8', fontSize: 10.5, lineHeight: 15, textAlign: 'center', fontWeight: '600' },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.75 },
 });

@@ -167,5 +167,5 @@ const styles = StyleSheet.create({
   signOutLabel: { color: UI.danger, fontSize: 14, lineHeight: 19, fontWeight: '800' },
   error: { color: UI.danger, textAlign: 'center' },
   footnote: { textAlign: 'center', lineHeight: 19 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
 });
