@@ -58,34 +58,27 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   useEffect(() => {
     let active = true;
     const seq = ++loadSeq.current;
-    // En el arranque en frío (primera apertura tras instalar o actualizar) esta
-    // carga compite con la restauración de sesión, el mapa y el audio. Se difiere
-    // un instante para que el pop-up no se congele ni tarde en reaccionar: en la
-    // web el retardo es imperceptible y en el celular deja respirar al arranque.
-    const timer = setTimeout(() => {
-      if (!active || seq !== loadSeq.current) return;
-      void (async () => {
-        try {
-          const { campaigns } = await loadCampaigns();
-          const due = await listCampaignsForUser(userId, campaigns, role);
-          if (!active || seq !== loadSeq.current) return;
-          if (!due.length) {
-            setQueue([]);
-            setTotal(0);
-            return;
-          }
-          setPdfViewerOpen(false);
-          setPdfBusy(null);
-          setPdfError('');
-          setPdfNote('');
-          setTotal(due.length);
-          setQueue(due);
-        } catch {
-          // Publicidad no crítica: si falla, la app sigue funcionando.
+    void (async () => {
+      try {
+        const { campaigns } = await loadCampaigns();
+        const due = await listCampaignsForUser(userId, campaigns, role);
+        if (!active || seq !== loadSeq.current) return;
+        if (!due.length) {
+          setQueue([]);
+          setTotal(0);
+          return;
         }
-      })();
-    }, 500);
-    return () => { active = false; clearTimeout(timer); };
+        setPdfViewerOpen(false);
+        setPdfBusy(null);
+        setPdfError('');
+        setPdfNote('');
+        setTotal(due.length);
+        setQueue(due);
+      } catch {
+        // Publicidad no crítica: si falla, la app sigue funcionando.
+      }
+    })();
+    return () => { active = false; };
   }, [userId, role, check]);
 
   // Marca y suena cada pop-up justo cuando se muestra, no antes.

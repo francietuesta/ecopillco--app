@@ -560,7 +560,7 @@ function seedCampaigns(): Campaign[] {
  * red (o Supabase) puede tardar en responder; sin este tope el pop-up esperaría
  * a una consulta lenta en lugar de caer a la copia local o de demostración.
  */
-const REMOTE_FETCH_TIMEOUT_MS = 8000;
+const REMOTE_FETCH_TIMEOUT_MS = 4000;
 
 function raceWithTimeout<T>(promise: PromiseLike<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
