@@ -14,7 +14,7 @@ import {
   listCampaignsForUser, loadCampaigns, markCampaignShown, resetCampaignSession,
   type Campaign,
 } from '@/lib/campaigns';
-import { playNotificationSound } from '@/lib/notification-sound';
+import { playNotificationSound, prewarmNotificationSound } from '@/lib/notification-sound';
 
 /**
  * Popup of Module 4 for citizens and drivers. It loads the campaigns and queues
@@ -41,6 +41,15 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   const [pdfNote, setPdfNote] = useState('');
   const queueRef = useRef<Campaign[]>([]);
   useEffect(() => { queueRef.current = queue; }, [queue]);
+
+  // Precalienta el motor de audio nativo antes de que aparezca el primer pop-up:
+  // la primera reproducción inicializa el reproductor y, si ocurre justo al
+  // tocar el primer botón, hace que el pop-up se sienta lento en la primera
+  // entrada. Se lanza un instante después del montaje para no competir con él.
+  useEffect(() => {
+    const timer = setTimeout(() => prewarmNotificationSound(), 400);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Secuencia de carga: evita que una carga lenta (por ejemplo al volver a la
   // app) pise el resultado de una carga más reciente y desordene la cola.
@@ -188,7 +197,12 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
     }
   };
 
-  if (!campaign) return null;
+  if (!campaign) {
+    // Mantiene el Modal montado (invisible) desde el arranque. Así la primera
+    // apertura no tiene que crear la superficie nativa del diálogo en Android,
+    // que es lo que hacía que el primer pop-up tardara en reaccionar.
+    return <Modal visible={false} transparent animationType="fade" onRequestClose={() => {}} />;
+  }
   const meta = campaignTypeMeta(campaign.type);
   const hasLink = !!campaign.ctaUrl.trim();
   const actionLabel = campaign.ctaLabel.trim()

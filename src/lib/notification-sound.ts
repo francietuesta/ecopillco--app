@@ -29,6 +29,16 @@ function ensurePlayer(): AudioPlayer | null {
   }
 }
 
+/**
+ * Inicializa el reproductor de sonido antes de que se muestre el primer pop-up.
+ * La primera llamada a `createAudioPlayer` crea el motor de audio nativo; si
+ * eso ocurre justo cuando el usuario va a tocar el primer botón, el pop-up se
+ * siente lento. Precalentarlo en segundo plano evita ese pico.
+ */
+export function prewarmNotificationSound(): void {
+  ensurePlayer();
+}
+
 /** Reproduce el chime de notificación. Pensado para cada pop-up visible. */
 export function playNotificationSound(): void {
   const current = ensurePlayer();
