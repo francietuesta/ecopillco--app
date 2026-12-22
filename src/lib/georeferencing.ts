@@ -137,16 +137,40 @@ export function distanceMeters(a: Coordinate, b: Coordinate): number {
   return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, s))));
 }
 
+/**
+ * Distancias acumuladas a lo largo de un trazo, calculadas una sola vez y
+ * reutilizadas. `advanceFleet`, `positionAlongRoute`, `stopArrival` y
+ * `arrivalTo` las consultan cada segundo; recalcular los cosenos de la fórmula
+ * de Haversine en cada tick saturaba el hilo de JavaScript y hacía que los
+ * botones tardaran en reaccionar al abrir la app.
+ */
+const cumulativeCache = new WeakMap<Coordinate[], number[]>();
+
+function cumulativeDistances(points: Coordinate[]): number[] {
+  const cached = cumulativeCache.get(points);
+  if (cached) return cached;
+  const distances: number[] = [0];
+  let accumulated = 0;
+  for (let i = 1; i < points.length; i++) {
+    accumulated += distanceMeters(points[i - 1], points[i]);
+    distances.push(accumulated);
+  }
+  cumulativeCache.set(points, distances);
+  return distances;
+}
+
 export function routeLength(points: Coordinate[]): number {
-  return points.slice(1).reduce((sum, p, i) => sum + distanceMeters(points[i], p), 0);
+  const distances = cumulativeDistances(points);
+  return distances.length ? distances[distances.length - 1] : 0;
 }
 
 export function positionAlongRoute(points: Coordinate[], meters: number): Coordinate {
   if (!points.length) return { ...PILLCO };
+  const cumulative = cumulativeDistances(points);
   let remaining = Math.max(0, meters);
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
-    const length = distanceMeters(a, b);
+    const length = cumulative[i] - cumulative[i - 1];
     if (length === 0) continue;
     if (remaining <= length) {
       const t = remaining / length;
@@ -246,8 +270,9 @@ export function vehicleOutside(vehicle: SimulatedVehicle): boolean {
 
 export function stopArrival(vehicle: SimulatedVehicle): { passed: boolean; meters: number; minutes: number } {
   const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId) || DEMO_ROUTES[0];
-  const index = route.points.findIndex((p) => distanceMeters(p, route.referenceStop) < 1);
-  const targetMeters = routeLength(route.points.slice(0, Math.max(0, index) + 1));
+  // `routeOffset` devuelve los metros recorridos hasta la parada de referencia y
+  // queda en caché, así no se recorre el trazo entero en cada render por segundo.
+  const targetMeters = routeOffset(route.points, route.referenceStop).meters;
   const remaining = targetMeters - vehicle.meters;
   return { passed: remaining < -20, meters: Math.max(0, Math.round(remaining)), minutes: Math.max(1, Math.ceil(Math.max(0, remaining) / TRUCK_SPEED_MPS / 60)) };
 }
@@ -257,15 +282,24 @@ export function stopArrival(vehicle: SimulatedVehicle): { passed: boolean; meter
  * desde el inicio. Permite estimar la llegada del camión al punto exacto que
  * guardó el ciudadano, aunque no esté justo sobre la polilínea.
  */
+const offsetCache = new WeakMap<Coordinate[], Map<string, { meters: number; distance: number }>>();
+
 export function routeOffset(points: Coordinate[], target: Coordinate): { meters: number; distance: number } {
   if (!points.length || !isCoordinate(target)) return { meters: 0, distance: Number.POSITIVE_INFINITY };
   if (points.length === 1) return { meters: 0, distance: distanceMeters(points[0], target) };
+  // El resultado depende solo del trazo y del destino; ambos son estables entre
+  // ticks, así que se guarda para no repetir el barrido de todo el recorrido
+  // cada segundo (el domicilio y la parada de referencia no cambian solos).
+  const targetKey = `${target.latitude.toFixed(6)},${target.longitude.toFixed(6)}`;
+  let byTarget = offsetCache.get(points);
+  const cached = byTarget?.get(targetKey);
+  if (cached) return cached;
   // Local planar approximation around the target (adequate for a few kilometres).
   const latScale = 110540;
   const lngScale = 110320 * Math.cos(target.latitude * Math.PI / 180);
   const x = (p: Coordinate) => (p.longitude - target.longitude) * lngScale;
   const y = (p: Coordinate) => (p.latitude - target.latitude) * latScale;
-  let traveled = 0;
+  const cumulative = cumulativeDistances(points);
   let best = { meters: 0, distance: Number.POSITIVE_INFINITY };
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
@@ -274,10 +308,11 @@ export function routeOffset(points: Coordinate[], target: Coordinate): { meters:
     const lengthSq = dx * dx + dy * dy;
     const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSq));
     const distance = Math.hypot(ax + dx * t, ay + dy * t);
-    const segment = distanceMeters(a, b);
-    if (distance < best.distance) best = { meters: traveled + segment * t, distance };
-    traveled += segment;
+    const segment = cumulative[i] - cumulative[i - 1];
+    if (distance < best.distance) best = { meters: cumulative[i - 1] + segment * t, distance };
   }
+  if (!byTarget) { byTarget = new Map(); offsetCache.set(points, byTarget); }
+  byTarget.set(targetKey, best);
   return best;
 }
 
