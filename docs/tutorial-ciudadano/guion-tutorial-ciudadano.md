@@ -3,7 +3,7 @@
 Formatos disponibles:
 
 - **Video:** EcoPillco-Tutorial-Ciudadano.mp4 · 1080×2340 (vertical) · 30 fps · 5:21 min.
-- **PDF:** EcoPillco-Tutorial-Ciudadano.pdf · 8 páginas A4 listas para imprimir o compartir.
+- **PDF:** EcoPillco-Tutorial-Ciudadano.pdf · 8 páginas A4, con capturas reales de cada pantalla y explicación paso a paso.
 
 > Al inicio se explica qué se ve en la pantalla de inicio de sesión. Luego se explica que los pop-ups son avisos importantes de campañas, comunicados, eventos y novedades, y se recorre cada sección entrando desde el menú desplegable (☰). Se usó una cuenta temporal que fue eliminada al finalizar.
 
@@ -90,6 +90,11 @@ Formatos disponibles:
 | 05:16 | 05:20 | ¡Gracias por usar EcoPillco! |
 
 ## Contenido del PDF
+
+El PDF conserva la estructura original (portada + 7 secciones) y añade una
+captura real de cada pantalla en un marco de celular, con la explicación
+numerada correspondiente. Las capturas provienen de `capturas/` (carpeta propia
+del tutorial).
 
 1. Portada: tutorial para ciudadanos, formatos video/PDF y qué aprenderás.
 2. Inicio de sesión: qué se ve en pantalla y cómo entrar como Ciudadano.

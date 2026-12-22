@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoPillco · Tutorial para ciudadanos</title>
+<style>
+  :root {
+    --ink: #10213A;
+    --slate: #3A4A5F;
+    --muted: #6B7787;
+    --blue: #0F62D6;
+    --line: #E3E8EF;
+  }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--slate);
+    font-size: 10pt;
+    line-height: 1.45;
+    background: #fff;
+  }
+
+  .page {
+    position: relative;
+    width: 210mm; height: 297mm; overflow: hidden;
+    page-break-after: always; background: #fff;
+    padding: 15mm 18mm;
+  }
+  .page:last-child { page-break-after: auto; }
+
+  /* ---------- Portada ---------- */
+  .cover { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .cover-logo {
+    width: 24mm; height: 24mm; margin: 0 auto 9mm;
+    border-radius: 6mm; padding: 3mm;
+    background: #fff; border: 1px solid var(--line);
+  }
+  .cover-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .cover h1 { font-size: 28pt; font-weight: 900; letter-spacing: -.5pt; margin: 0 0 4mm; color: var(--ink); }
+  .cover h1 span { color: var(--blue); }
+  .cover .sub { font-size: 13pt; font-weight: 700; color: var(--ink); margin: 0 0 3mm; }
+  .cover .desc { font-size: 10.5pt; color: var(--muted); max-width: 112mm; margin: 0 auto; line-height: 1.55; }
+  .cover .rule { width: 24mm; height: 0.7mm; background: var(--blue); margin: 11mm auto 0; }
+
+  /* ---------- Título de sección ---------- */
+  .sec-head {
+    display: flex; align-items: baseline; gap: 3mm;
+    margin: 0 0 7mm; padding-bottom: 2.6mm;
+    border-bottom: 1px solid var(--line);
+  }
+  .sec-head .n { font-size: 12pt; font-weight: 800; color: var(--blue); }
+  .sec-head h2 { margin: 0; font-size: 14pt; font-weight: 800; color: var(--ink); letter-spacing: -.2pt; }
+  .sec-head .cont { margin-left: auto; font-size: 8.5pt; color: var(--muted); font-weight: 600; }
+
+  /* ---------- Bloque de pantalla ---------- */
+  .block { display: flex; gap: 8mm; align-items: flex-start; margin-bottom: 9mm; }
+  .block:last-child { margin-bottom: 0; }
+  .block .phone {
+    flex: 0 0 auto; width: 46mm;
+    border: 1px solid #D5DCE5; background: #fff;
+  }
+  .block .phone img { width: 100%; display: block; }
+  .block .info { flex: 1; min-width: 0; }
+  .block h3 { margin: 0 0 1.8mm; font-size: 14.5pt; font-weight: 800; color: var(--ink); letter-spacing: -.2pt; }
+  .block .what { margin: 0 0 3.2mm; font-size: 10.2pt; line-height: 1.5; color: var(--slate); }
+  .block .steps { margin: 0; }
+  .block .step { display: flex; gap: 2.6mm; margin: 0 0 1.9mm; }
+  .block .step:last-child { margin-bottom: 0; }
+  .block .step .n {
+    flex: 0 0 auto; width: 5.6mm; height: 5.6mm; border-radius: 50%;
+    border: 1px solid var(--blue); color: var(--blue);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8.5pt; font-weight: 700; margin-top: .2mm;
+  }
+  .block .step .tx { flex: 1; min-width: 0; font-size: 10pt; line-height: 1.45; }
+  .block .step b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- ============================ PORTADA ============================ -->
+<section class="page cover">
+  <div class="cover-logo"><img src="../../assets/images/icon.png" alt="EcoPillco" /></div>
+  <h1>Eco<span>Pillco</span></h1>
+  <div class="sub">Tutorial para ciudadanos</div>
+  <div class="desc">Aprende a usar cada pantalla de la aplicación, paso a paso y en el orden en que las vas a necesitar.</div>
+  <div class="rule"></div>
+</section>
+
+<!-- ============================ 1 · PARA EMPEZAR (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">1</span><h2>Para empezar</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/01-login.png" alt="Entrar a la app" /></div>
+    <div class="info">
+      <h3>Entrar a la app</h3>
+      <p class="what">Es la primera pantalla que ves al abrir EcoPillco. Desde aquí entras con tu cuenta o creas una nueva.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca <b>«Iniciar Sesión»</b> si ya tienes cuenta.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Escribe tu <b>correo</b> y tu <b>contraseña</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca el botón <b>«Iniciar sesión como Ciudadano»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/12-registro.png" alt="Crear cuenta" /></div>
+    <div class="info">
+      <h3>Crear cuenta</h3>
+      <p class="what">Si es tu primera vez, aquí registras tus datos para tener tu cuenta de ciudadano.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca la pestaña <b>«Crear Cuenta»</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Escribe tu <b>nombre, DNI, fecha de nacimiento y celular</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Elige tu <b>ubicación</b>, crea una contraseña y confirma tu correo.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 1 · PARA EMPEZAR (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">1</span><h2>Para empezar</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/13-guia.png" alt="Guía de bienvenida" /></div>
+    <div class="info">
+      <h3>Guía de bienvenida</h3>
+      <p class="what">Es un recorrido de 10 pasos que te explica cada sección de la app. Aparece la primera vez que entras.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Avanza tocando <b>«Siguiente»</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Si quieres ir directo al inicio, toca <b>«Omitir»</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Puedes repetirla desde el menú: <b>«Cómo funciona la app»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/14-popups.png" alt="Avisos importantes" /></div>
+    <div class="info">
+      <h3>Avisos importantes</h3>
+      <p class="what">Son ventanas que muestran campañas, comunicados y novedades de la municipalidad.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Léelas con calma: traen información útil del servicio.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Ciérralas tocando la <b>X</b> de arriba a la derecha.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Si aparecen varias, ciérralas <b>una por una</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 2 · TU INICIO ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">2</span><h2>Tu inicio</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/02-inicio.png" alt="Inicio" /></div>
+    <div class="info">
+      <h3>Inicio</h3>
+      <p class="what">Es tu resumen diario. Aquí ves el camión de tu zona, el mapa de tu ruta y los accesos principales.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa el <b>camión</b> y el tiempo estimado de llegada.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Mira en el <b>mapa</b> el recorrido de tu ruta.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca el botón <b>☰</b> (arriba a la derecha) para abrir el menú.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/03-menu.png" alt="Menú" /></div>
+    <div class="info">
+      <h3>Menú</h3>
+      <p class="what">El menú reúne todas las secciones de la app en un solo lugar. Se abre tocando el botón ☰.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca el botón <b>☰</b> (arriba a la derecha).</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Elige la <b>sección</b> que necesites.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Para volver, toca la <b>flecha ←</b> (arriba a la izquierda).</div></div>
+        <div class="step"><span class="n">4</span><div class="tx">Al final del menú está <b>«Cerrar sesión»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 3 · EL SERVICIO (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">3</span><h2>El servicio de recolección</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/04-domicilio.png" alt="Mi domicilio" /></div>
+    <div class="info">
+      <h3>Mi domicilio</h3>
+      <p class="what">Aquí registras la dirección de tu casa. Con eso la app sabe qué camión te toca y a qué hora pasa.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Escribe tu <b>dirección</b> o una referencia.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca <b>«Usar mi ubicación actual»</b> o marca el punto en el mapa.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Pulsa <b>«Guardar mi ubicación»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/05-mapa.png" alt="Mapa en vivo" /></div>
+    <div class="info">
+      <h3>Mapa en vivo</h3>
+      <p class="what">Muestra al camión de tu ruta en tiempo real sobre el mapa.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Cambia entre <b>Mapa</b> y <b>Satélite</b> arriba.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca <b>«Cambiar ruta»</b> para ver otra ruta del distrito.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca la <b>flecha ←</b> para volver.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 3 · EL SERVICIO (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">3</span><h2>El servicio de recolección</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/06-cronograma.png" alt="Cronograma distrital" /></div>
+    <div class="info">
+      <h3>Cronograma distrital</h3>
+      <p class="what">Consulta los días, turnos y horarios en que pasa el camión por cada zona.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx"><b>Filtra</b> por tipo de servicio, día o zona.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx"><b>Desliza</b> para ver el horario y el recorrido.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Saca tu basura <b>solo el día que te toca</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/08-avisos.png" alt="Avisos del servicio" /></div>
+    <div class="info">
+      <h3>Avisos del servicio</h3>
+      <p class="what">Aquí la municipalidad publica cambios de horario, alertas y campañas del servicio.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa la <b>lista de avisos</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca uno para <b>leerlo completo</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca la <b>flecha ←</b> para regresar.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 4 · PARTICIPA Y GANA (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">4</span><h2>Participa y gana</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/07-alerta.png" alt="Alerta Ciudadana" /></div>
+    <div class="info">
+      <h3>Alerta Ciudadana</h3>
+      <p class="what">Sirve para reportar basura acumulada o puntos críticos de tu calle.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">La app toma tu <b>ubicación automáticamente</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Elige el <b>tipo de residuo</b> y describe lo que ves.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Adjunta una <b>foto</b> si puedes y pulsa <b>«Enviar»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/15-saldo.png" alt="Mi saldo ecológico" /></div>
+    <div class="info">
+      <h3>Mi saldo ecológico</h3>
+      <p class="what">Muestra los kilos y eco-puntos que acumulaste por separar tus residuos.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Mira tus <b>kilos acumulados</b> y tus <b>eco-puntos</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Revisa el <b>detalle por material</b>: cartón, vidrio, plástico, papel y chatarra.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca la <b>flecha ←</b> para volver.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 4 · PARTICIPA Y GANA (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">4</span><h2>Participa y gana</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/09-beneficios.png" alt="Beneficios" /></div>
+    <div class="info">
+      <h3>Beneficios</h3>
+      <p class="what">Reúne promociones y descuentos de comercios que puedes obtener con tus eco-puntos.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa las <b>promociones disponibles</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca <b>«Ver»</b> en una promoción para conocer sus detalles.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca la <b>flecha ←</b> para regresar.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/16-calificar.png" alt="Calificar el servicio" /></div>
+    <div class="info">
+      <h3>Calificar el servicio</h3>
+      <p class="what">Ayuda a mejorar la recolección dándole tu opinión al servicio.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Elige la cantidad de <b>estrellas</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Escribe un <b>comentario</b> si quieres.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx"><b>Envía</b> tu calificación.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 5 · MANTENTE INFORMADO (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">5</span><h2>Mantente informado</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/10-novedades.png" alt="Novedades" /></div>
+    <div class="info">
+      <h3>Novedades</h3>
+      <p class="what">Noticias, campañas y actividades que publica la municipalidad.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa las <b>tarjetas informativas</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx"><b>Filtra</b> por categoría si buscas algo en particular.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca una novedad para <b>leerla completa</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/17-obras.png" alt="Obras" /></div>
+    <div class="info">
+      <h3>Obras</h3>
+      <p class="what">Informa sobre los proyectos y trabajos que avanzan en tu zona.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa la <b>lista de obras</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca una para ver su <b>detalle y avance</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 5 · MANTENTE INFORMADO (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">5</span><h2>Mantente informado</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/18-servicios.png" alt="Servicios" /></div>
+    <div class="info">
+      <h3>Servicios</h3>
+      <p class="what">Reúne en una sola cuadrícula los accesos a las secciones principales de la app.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca el <b>servicio</b> que necesites.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">La app te lleva directo a esa <b>sección</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/19-tutoriales.png" alt="Tutoriales" /></div>
+    <div class="info">
+      <h3>Tutoriales</h3>
+      <p class="what">Guías cortas de reciclaje y convivencia para cuidar tu barrio.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Elige un <b>tutorial</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Léelo y márcalo como <b>aprendido</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">También puedes ver el tutorial en <b>video o PDF</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 6 · TU CUENTA (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">6</span><h2>Tu cuenta</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/20-perfil.png" alt="Mi perfil" /></div>
+    <div class="info">
+      <h3>Mi perfil</h3>
+      <p class="what">Aquí ves tus datos personales, tu saldo y las opciones de seguridad de tu cuenta.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa tus <b>datos personales</b> y tu actividad.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Consulta las opciones de <b>seguridad y privacidad</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca la <b>flecha ←</b> para volver.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/21-ayuda.png" alt="Centro de ayuda" /></div>
+    <div class="info">
+      <h3>Centro de ayuda</h3>
+      <p class="what">Sirve para enviar consultas o reclamos al equipo de limpieza.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Elige el <b>tipo de consulta</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Escribe tu <b>mensaje</b> con detalle.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Envía y revisa la <b>respuesta</b> en la misma pantalla.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 6 · TU CUENTA (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">6</span><h2>Tu cuenta</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/11-politica.png" alt="Política de privacidad" /></div>
+    <div class="info">
+      <h3>Política de privacidad</h3>
+      <p class="what">Explica cómo se usan y protegen tus datos personales.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Lee el <b>resumen</b> de la política.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Conoce tus <b>derechos</b> sobre tus datos.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">También puedes consultarla desde tu <b>perfil</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

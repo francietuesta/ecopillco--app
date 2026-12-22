@@ -23,6 +23,7 @@ import { fetchFieldRecords, formatKg, pendingFieldRecords, summarizeFieldRecords
 import { syncDriverPendingData } from '@/lib/driver-sync';
 import { daysLabel, loadAssignments, resolveDriverAssignment, type RouteAssignment } from '@/lib/route-assignments';
 import { useNotifications } from '@/lib/notifications';
+import { openConductorPdfTutorial } from '@/lib/tutorial-media';
 
 export default function CollectorRouteScreen() {
   const { profile } = useSession();
@@ -34,6 +35,7 @@ export default function CollectorRouteScreen() {
   const { data: fieldRecords, loading: fieldLoading, error: fieldError, refresh: refreshFieldRecords } = useRemoteData(loadFieldRecords, []);
   const [pending, setPending] = useState<FieldRecord[]>([]);
   const [showFieldModal, setShowFieldModal] = useState(false);
+  const [tutorialError, setTutorialError] = useState('');
   const [assignment, setAssignment] = useState<RouteAssignment | null>(null);
   const route = DEMO_ROUTES.find((r) => r.id === assignedRouteId)!;
   const routeDays = assignment ? daysLabel(assignment.days) : route.days;
@@ -73,6 +75,15 @@ export default function CollectorRouteScreen() {
     setPending(await pendingFieldRecords());
     refreshFieldRecords();
   }, [refreshFieldRecords]);
+
+  const openTutorial = async () => {
+    setTutorialError('');
+    try {
+      await openConductorPdfTutorial();
+    } catch {
+      setTutorialError('No pudimos abrir el tutorial en PDF. Revisa tu conexión e inténtalo de nuevo.');
+    }
+  };
 
   const mergedFieldRecords = [...pending, ...fieldRecords.filter((record) => !pending.some((queued) => queued.id === record.id))];
   const fieldSummary = summarizeFieldRecords(mergedFieldRecords);
@@ -154,6 +165,18 @@ export default function CollectorRouteScreen() {
         <AppButton icon="🔔" title="Avisos" onPress={() => router.push('/notifications')} />
         <AppButton variant="secondary" icon="⚠️" title="Incidentes" onPress={() => router.push('/help-tutorials')} />
       </View>
+    </Card>
+
+    <Card>
+      <View style={styles.moduleHead}>
+        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>📖</Text></View>
+        <Text type="subtitle" style={{ flex: 1 }}>Tutorial del conductor</Text>
+      </View>
+      <Text type="small" themeColor="textSecondary">
+        Guía paso a paso de todas las pantallas de tu app: recorrido, tipificación, registro y control del mes.
+      </Text>
+      {tutorialError ? <Notice error>{tutorialError}</Notice> : null}
+      <AppButton variant="secondary" icon="📄" title="Ver tutorial en PDF" onPress={() => void openTutorial()} />
     </Card>
 
     <SectionTitle action={<Badge tone="amber" dot>{reports.filter((r) => r.estado === 'pendiente').length}</Badge>}>Reportes pendientes</SectionTitle>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoPillco · Tutorial para conductores</title>
+<style>
+  :root {
+    --ink: #10213A;
+    --slate: #3A4A5F;
+    --muted: #6B7787;
+    --blue: #0F62D6;
+    --line: #E3E8EF;
+  }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--slate);
+    font-size: 10pt;
+    line-height: 1.45;
+    background: #fff;
+  }
+
+  .page {
+    position: relative;
+    width: 210mm; height: 297mm; overflow: hidden;
+    page-break-after: always; background: #fff;
+    padding: 15mm 18mm;
+  }
+  .page:last-child { page-break-after: auto; }
+
+  /* ---------- Portada ---------- */
+  .cover { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .cover-logo {
+    width: 24mm; height: 24mm; margin: 0 auto 9mm;
+    border-radius: 6mm; padding: 3mm;
+    background: #fff; border: 1px solid var(--line);
+  }
+  .cover-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .cover h1 { font-size: 28pt; font-weight: 900; letter-spacing: -.5pt; margin: 0 0 4mm; color: var(--ink); }
+  .cover h1 span { color: var(--blue); }
+  .cover .sub { font-size: 13pt; font-weight: 700; color: var(--ink); margin: 0 0 3mm; }
+  .cover .desc { font-size: 10.5pt; color: var(--muted); max-width: 112mm; margin: 0 auto; line-height: 1.55; }
+  .cover .rule { width: 24mm; height: 0.7mm; background: var(--blue); margin: 11mm auto 0; }
+
+  /* ---------- Título de sección ---------- */
+  .sec-head {
+    display: flex; align-items: baseline; gap: 3mm;
+    margin: 0 0 7mm; padding-bottom: 2.6mm;
+    border-bottom: 1px solid var(--line);
+  }
+  .sec-head .n { font-size: 12pt; font-weight: 800; color: var(--blue); }
+  .sec-head h2 { margin: 0; font-size: 14pt; font-weight: 800; color: var(--ink); letter-spacing: -.2pt; }
+  .sec-head .cont { margin-left: auto; font-size: 8.5pt; color: var(--muted); font-weight: 600; }
+
+  /* ---------- Bloque de pantalla ---------- */
+  .block { display: flex; gap: 8mm; align-items: flex-start; margin-bottom: 9mm; }
+  .block:last-child { margin-bottom: 0; }
+  .block .phone {
+    flex: 0 0 auto; width: 46mm;
+    border: 1px solid #D5DCE5; background: #fff;
+  }
+  .block .phone img { width: 100%; display: block; }
+  .block .info { flex: 1; min-width: 0; }
+  .block h3 { margin: 0 0 1.8mm; font-size: 14.5pt; font-weight: 800; color: var(--ink); letter-spacing: -.2pt; }
+  .block .what { margin: 0 0 3.2mm; font-size: 10.2pt; line-height: 1.5; color: var(--slate); }
+  .block .steps { margin: 0; }
+  .block .step { display: flex; gap: 2.6mm; margin: 0 0 1.9mm; }
+  .block .step:last-child { margin-bottom: 0; }
+  .block .step .n {
+    flex: 0 0 auto; width: 5.6mm; height: 5.6mm; border-radius: 50%;
+    border: 1px solid var(--blue); color: var(--blue);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8.5pt; font-weight: 700; margin-top: .2mm;
+  }
+  .block .step .tx { flex: 1; min-width: 0; font-size: 10pt; line-height: 1.45; }
+  .block .step b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- ============================ PORTADA ============================ -->
+<section class="page cover">
+  <div class="cover-logo"><img src="../../assets/images/icon.png" alt="EcoPillco" /></div>
+  <h1>Eco<span>Pillco</span></h1>
+  <div class="sub">Tutorial para conductores</div>
+  <div class="desc">Aprende a usar cada pantalla de la app del conductor, paso a paso y en el orden de tu jornada.</div>
+  <div class="rule"></div>
+</section>
+
+<!-- ============================ 1 · PARA EMPEZAR ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">1</span><h2>Para empezar</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/01-login.png" alt="Entrar como conductor" /></div>
+    <div class="info">
+      <h3>Entrar como conductor</h3>
+      <p class="what">Es la pantalla de acceso. Desde aquí entras con tu cuenta de conductor.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Escribe tu <b>correo</b> y tu <b>contraseña</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca el botón <b>«Iniciar sesión como Conductor»</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">La app te lleva directo a tu <b>recorrido</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/03-menu.png" alt="Menú del conductor" /></div>
+    <div class="info">
+      <h3>Menú del conductor</h3>
+      <p class="what">El menú reúne las secciones de tu jornada. Se abre tocando el botón ☰.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca el botón <b>☰</b> (arriba a la derecha).</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Elige <b>Tipificación, Control del mes, Avisos, Reportes de incidentes</b> o <b>Política de privacidad</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Al final está <b>«Cerrar sesión»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 2 · TU RECORRIDO ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">2</span><h2>Tu recorrido</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/04-mi-recorrido.png" alt="Mi recorrido" /></div>
+    <div class="info">
+      <h3>Mi recorrido</h3>
+      <p class="what">Es tu pantalla principal. Resume el mes, el avance del recorrido y los módulos de tu jornada.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa <b>«Control del mes»</b> y <b>«Avance del recorrido»</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca <b>«Iniciar recorrido»</b> o <b>«Finalizar recorrido»</b> según corresponda.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Abre <b>Tipificación</b>, <b>Registro en campo</b>, <b>Control de pesaje</b> o <b>GPS en vivo</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/07-registro-operativo.png" alt="Registro operativo en campo" /></div>
+    <div class="info">
+      <h3>Registro en campo</h3>
+      <p class="what">Registra la recolección por vecino desde «Abrir registro»: ciudadano, material aprovechable y peso.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">En <b>«1. Ciudadano atendido»</b>, escanea el QR del DNI o escribe los 8 dígitos y valida.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Elige el <b>material aprovechable</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Escribe el <b>sector</b>, el <b>peso en kilogramos</b> y toca <b>«Guardar registro operativo»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 3 · TIPIFICACIÓN (A) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">3</span><h2>Tipificación de residuos</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/08-tipificacion-dni.png" alt="Validar al vecino" /></div>
+    <div class="info">
+      <h3>Validar al vecino</h3>
+      <p class="what">La tipificación empieza validando al vecino. Hasta confirmar su DNI no se puede registrar la entrega.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca <b>«Escanear QR»</b> o escribe los <b>8 dígitos</b> del DNI.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca <b>«Validar»</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Verifica que el vecino figure <b>activo en el padrón</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/09-tipificacion-vecino.png" alt="Vecino validado" /></div>
+    <div class="info">
+      <h3>Vecino validado</h3>
+      <p class="what">Cuando el DNI coincide con el padrón, la app muestra al vecino y habilita el registro.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Confirma el <b>nombre, sector y DNI</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Revisa el <b>«Sector o parada»</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Si cambias de vecino, toca <b>«Escanear otro DNI»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 3 · TIPIFICACIÓN (B) ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">3</span><h2>Tipificación de residuos</h2><span class="cont">continuación</span></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/10-tipificacion-lista.png" alt="Elegir material" /></div>
+    <div class="info">
+      <h3>Elegir material</h3>
+      <p class="what">Elige los residuos segregados que entrega el vecino.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Toca <b>«Tipo de residuo»</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Selecciona el material de la lista (Cartón A, Plástico PET, Botella vidrio…).</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Usa <b>«Agregar otro residuo»</b> si hay más de un material.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/11-tipificacion-registro.png" alt="Residuos y peso" /></div>
+    <div class="info">
+      <h3>Residuos y peso</h3>
+      <p class="what">Anota los kilogramos de cada material y guarda la tipificación.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Escribe la <b>«Cantidad (kg)»</b> de cada residuo.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Revisa el <b>Total</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Toca <b>«Guardar tipificación»</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 4 · CONTROL Y AVISOS ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">4</span><h2>Control y avisos</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/12-control-mes.png" alt="Control del mes" /></div>
+    <div class="info">
+      <h3>Control del mes</h3>
+      <p class="what">Resume tus kilos, registros e incidencias del mes y de dónde sale cada cifra.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa los <b>totales del mes</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx"><b>Cambia de mes</b> con las flechas.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Consulta el detalle de <b>campo, tipificación y pesaje</b>.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/13-avisos.png" alt="Avisos" /></div>
+    <div class="info">
+      <h3>Avisos</h3>
+      <p class="what">Son los mensajes que envía el equipo municipal.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Revisa la <b>lista de avisos</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Toca uno para <b>leerlo completo</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Actualiza la lista si hay mensajes nuevos.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 5 · COMUNICACIÓN Y CUENTA ============================ -->
+<section class="page">
+  <div class="sec-head"><span class="n">5</span><h2>Comunicación y cuenta</h2></div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/14-reportes.png" alt="Reportes de incidentes" /></div>
+    <div class="info">
+      <h3>Reportes de incidentes</h3>
+      <p class="what">Sirve para avisar obstáculos, rechazos de material o problemas durante tu ruta.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Elige el <b>tipo de incidente</b>.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Describe lo ocurrido y, si puedes, agrega una <b>foto</b>.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">Indica la <b>ubicación</b> y envía el reporte.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="phone"><img src="capturas/16-politica.png" alt="Política de privacidad" /></div>
+    <div class="info">
+      <h3>Política de privacidad</h3>
+      <p class="what">Explica cómo se usan y protegen tus datos personales.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div class="tx">Lee el <b>resumen</b> de la política.</div></div>
+        <div class="step"><span class="n">2</span><div class="tx">Conoce tus <b>derechos</b> sobre tus datos.</div></div>
+        <div class="step"><span class="n">3</span><div class="tx">También puedes abrirla desde el <b>menú ☰</b>.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

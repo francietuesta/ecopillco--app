@@ -10,6 +10,10 @@ import { previewCampaignPdf } from '@/lib/campaign-pdf';
 const VIDEO_FILE = 'como-funciona-la-app.mp4';
 const PDF_FILE = 'como-funciona-la-app.pdf';
 const PDF_NAME = 'EcoPillco-Tutorial-Ciudadano.pdf';
+const CONDUCTOR_PDF_FILE = 'como-funciona-la-app-conductor.pdf';
+const CONDUCTOR_PDF_NAME = 'EcoPillco-Tutorial-Conductor.pdf';
+/** Versión del PDF: cambia la URL para evitar que el navegador muestre una copia vieja. */
+const PDF_VERSION = '20261222';
 const FALLBACK_SITE_URL = 'https://ecopillco.com';
 
 function siteBaseUrl(): string {
@@ -34,5 +38,11 @@ export async function openVideoTutorial(): Promise<void> {
 }
 
 export async function openPdfTutorial(): Promise<void> {
-  await previewCampaignPdf(tutorialMediaUrl(PDF_FILE), PDF_NAME);
+  const url = `${tutorialMediaUrl(PDF_FILE)}?v=${PDF_VERSION}`;
+  await previewCampaignPdf(url, PDF_NAME);
+}
+
+export async function openConductorPdfTutorial(): Promise<void> {
+  const url = `${tutorialMediaUrl(CONDUCTOR_PDF_FILE)}?v=${PDF_VERSION}`;
+  await previewCampaignPdf(url, CONDUCTOR_PDF_NAME);
 }
