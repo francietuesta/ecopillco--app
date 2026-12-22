@@ -42,13 +42,12 @@ export function CampaignPopup({ userId, role = 'ciudadano' }: {
   const queueRef = useRef<Campaign[]>([]);
   useEffect(() => { queueRef.current = queue; }, [queue]);
 
-  // Precalienta el motor de audio nativo antes de que aparezca el primer pop-up:
-  // la primera reproducción inicializa el reproductor y, si ocurre justo al
-  // tocar el primer botón, hace que el pop-up se sienta lento en la primera
-  // entrada. Se lanza un instante después del montaje para no competir con él.
+  // Precalienta el motor de audio nativo AL MONTAR, antes de que aparezca el
+  // primer pop-up. La primera llamada a createAudioPlayer inicializa el motor de
+  // sonido (y en el build de Play Store carga el .wav desde el APK); si eso
+  // ocurre justo al mostrarse el primer aviso, el botón tarda en reaccionar.
   useEffect(() => {
-    const timer = setTimeout(() => prewarmNotificationSound(), 400);
-    return () => clearTimeout(timer);
+    prewarmNotificationSound();
   }, []);
 
   // Secuencia de carga: evita que una carga lenta (por ejemplo al volver a la
