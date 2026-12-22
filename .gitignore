@@ -45,3 +45,5 @@ example
 
 # builds locales (AAB/APK)
 builds/
+*.aab
+*.apk
