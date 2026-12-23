@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ecopillco.app",
-      "versionCode": 22,
+      "versionCode": 23,
       "allowBackup": false,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
