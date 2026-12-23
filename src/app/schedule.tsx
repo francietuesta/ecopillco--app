@@ -115,7 +115,7 @@ export default function ScheduleScreen() {
             {mapDistance ? <Text type="small" themeColor="textSecondary">{formatDistance(mapDistance)}</Text> : null}
           </View>
           <View style={styles.traceMap}>
-            <CollectionMap routes={[mapRoute]} height={210} viewportKey={`cronograma-${item.id}`} />
+            <CollectionMap routes={[mapRoute]} height={210} showSegregationLegend={false} viewportKey={`cronograma-${item.id}`} />
           </View>
           <AppButton compact variant="secondary" icon="🗺️" title="Ver mapa en pantalla completa"
             onPress={() => setFullMapId(item.id)} />
