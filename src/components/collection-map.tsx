@@ -111,6 +111,7 @@ export function CollectionMap(props: CollectionMapProps) {
     </View>;
   }
   return <MapFrame height={props.height} ready={ready} error={error} retry={retry}
+    showSegregation={props.showSegregationLegend ?? true}
     recenter={() => web.current?.injectJavaScript('window.ecopillcoRecenter && window.ecopillcoRecenter(); true;')}>
     {map}
   </MapFrame>;

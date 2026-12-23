@@ -157,7 +157,7 @@ export default function CitizenLiveMapScreen() {
   return <View style={styles.screen}>
     <StatusBar style="dark" />
     <LiveFleetMap routeId={route.id} reports={reports} home={home ? homeCoordinate(home) : null}
-      mapType={mapType} showRoutes={showRoutes} viewportKey={`vivo:${route.id}`}
+      mapType={mapType} showRoutes={showRoutes} showSegregationHouses={false} viewportKey={`vivo:${route.id}`}
       chromeBottomInset={cardHeight + Math.max(insets.bottom, 12) + 14}
       recenterSignal={recenterSignal} focusSignal={focusSignal} focusCoordinate={focusCoordinate} />
 
@@ -320,7 +320,7 @@ export default function CitizenLiveMapScreen() {
             </View>
 
             <View style={styles.legend}>
-              {['🚛 Camión', '🔴 Punto crítico / alerta', '🏠 Casa de segregación', '♻️ Punto de acopio', '📍 Mi punto', '┄ Geocerca'].map((item) => (
+              {['🚛 Camión', '🔴 Punto crítico / alerta', '♻️ Punto de acopio', '📍 Mi punto', '┄ Geocerca'].map((item) => (
                 <View key={item} style={styles.legendItem}><Text style={styles.legendText}>{item}</Text></View>
               ))}
             </View>

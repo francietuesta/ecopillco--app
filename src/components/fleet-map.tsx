@@ -140,6 +140,7 @@ export const FleetMap = memo(function FleetMap({ routeId, reports, selected, onS
       {houseCount ? <Badge tone="green" dot>🏠 {houseCount} casa(s) del padrón</Badge> : null}
     </View>
     <CollectionMap routes={routes} vehicles={vehicles} markers={markers} selected={selected} onSelect={onSelect}
+      showSegregationLegend={showSegregationHouses}
       viewportKey={`${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} />
   </View>;
 });
@@ -155,5 +156,6 @@ export const LiveFleetMap = memo(function LiveFleetMap({ routeId, reports, home,
   const { routes, vehicles, markers, outside } = useFleetScene({ routeId, reports, home, extraMarkers, service, showSegregationHouses });
   return <CollectionMap chrome="full" mapType={mapType} chromeBottomInset={chromeBottomInset}
     routes={showRoutes ? routes : []} vehicles={vehicles}
+    showSegregationLegend={showSegregationHouses}
     markers={markers} viewportKey={viewportKey || `${service}:${routeId || 'todas'}:${outside.map((v) => v.id).join(',')}`} {...rest} />;
 });

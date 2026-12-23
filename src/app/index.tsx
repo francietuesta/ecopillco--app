@@ -157,7 +157,7 @@ function HomeScreen() {
       </Card>
       <FleetMap service="general" showSegregationHouses={false} />
     </> : <>
-      <FleetMap routeId={routeId} />
+      <FleetMap routeId={routeId} showSegregationHouses={false} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>
         {serviceRoutes.map((item) => {
           const selected = item.id === routeId;

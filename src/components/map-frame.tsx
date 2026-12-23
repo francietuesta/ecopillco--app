@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText as Text } from '@/components/themed-text';
 import { cardShadow, UI } from '@/constants/theme';
 
-export function MapFrame({ children, height = 340, error, ready, retry, recenter }: PropsWithChildren<{
+export function MapFrame({ children, height = 340, error, ready, retry, recenter, showSegregation = true }: PropsWithChildren<{
   height?: number; error: string; ready: boolean; retry: () => void; recenter: () => void;
+  showSegregation?: boolean;
 }>) {
   return <View style={styles.card}>
     <View style={{ height, overflow: 'hidden', borderRadius: 20 }}>
@@ -17,7 +18,7 @@ export function MapFrame({ children, height = 340, error, ready, retry, recenter
     <View style={styles.legend}>
       <View style={styles.legendItem}><Text style={styles.legendText}>🚛 Camión</Text></View>
       <View style={styles.legendItem}><Text style={styles.legendText}>🔴 Punto crítico</Text></View>
-      <View style={styles.legendItem}><Text style={styles.legendText}>🏠 Casa de segregación</Text></View>
+      {showSegregation ? <View style={styles.legendItem}><Text style={styles.legendText}>🏠 Casa de segregación</Text></View> : null}
     </View>
   </View>;
 }

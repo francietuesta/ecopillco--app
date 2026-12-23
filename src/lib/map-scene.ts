@@ -37,6 +37,8 @@ export type CollectionMapProps = {
   focusCoordinate?: Coordinate | null;
   /** Draw the dashed geofence around routes (only needed by the admin editor). */
   showGeofence?: boolean;
+  /** Show the "Casa de segregación" item in the map legend (hidden in the citizen app). */
+  showSegregationLegend?: boolean;
 };
 export type MapScene = {
   routes: DemoRoute[]; vehicles: MapVehicle[]; markers: MapPoint[];
