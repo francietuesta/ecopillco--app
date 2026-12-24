@@ -7,6 +7,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton } from '@/components/ui/app-ui';
 import { LiveFleetMap } from '@/components/fleet-map';
 import { DEMO_ROUTES } from '@/lib/georeferencing';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
@@ -29,6 +30,7 @@ export default function AdminLiveMapScreen() {
   const { fleet } = useSimulation();
   const { positions } = useLiveFleet();
   const gps = useGpsDevices();
+  const { routes: appRoutes } = useAppRoutes();
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [recenterSignal, setRecenterSignal] = useState(0);
@@ -36,7 +38,7 @@ export default function AdminLiveMapScreen() {
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
   const [bottomInset, setBottomInset] = useState(0);
 
-  const serviceRoutes = DEMO_ROUTES.filter((route) => route.service === service);
+  const serviceRoutes = appRoutes.filter((route) => route.service === service);
   const activeRoute = serviceRoutes.find((route) => route.id === routeId) ?? serviceRoutes[0] ?? null;
   const activeVehicle = activeRoute ? fleet.find((vehicle) => vehicle.routeId === activeRoute.id) : null;
   const activeLive = activeRoute ? positions[activeRoute.id] : undefined;
@@ -51,7 +53,7 @@ export default function AdminLiveMapScreen() {
   const changeService = (next: MapService) => {
     if (next === service) return;
     setService(next);
-    const routes = DEMO_ROUTES.filter((route) => route.service === next);
+    const routes = appRoutes.filter((route) => route.service === next);
     if (!routes.some((route) => route.id === routeId)) setRouteId(routes[0]?.id ?? '');
   };
 

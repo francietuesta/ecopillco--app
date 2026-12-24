@@ -30,6 +30,7 @@ import { hasPermission, type Permission } from '@/lib/permissions';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { devicePlateForRoute } from '@/lib/gps-devices';
 import { useGpsDevices } from '@/hooks/use-gps-devices';
 import { useSimulation } from '@/lib/simulation';
@@ -234,6 +235,7 @@ async function loadWasteTyping(): Promise<LoadResult<WasteTypingRow>> {
 function FleetMonitor({ reports }: { reports: Report[] }) {
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const liveFleet = useLiveFleet();
+  const { routes: appRoutes } = useAppRoutes();
   const gps = useGpsDevices();
   const livePositions = Object.values(liveFleet.positions);
   const hasLivePositions = livePositions.length > 0;
@@ -259,15 +261,15 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
       <Stat value={liveFleet.alerts.length} label="Alertas abiertas" icon="⚠️" />
     </View>
     <SectionTitle>Estado de la flota</SectionTitle>
-    {DEMO_ROUTES.map((route) => {
+    {appRoutes.map((route) => {
       const live = liveFleet.positions[route.id];
       const liveFresh = !!live && isLivePositionFresh(live);
-      const vehicle = fleet.find((v) => v.routeId === route.id)!;
-      const statusLabel = hasLivePositions ? (liveFresh ? 'En vivo' : 'Sin señal') : routeStatus(vehicle.status);
-      const tone = hasLivePositions ? (liveFresh ? 'green' : 'gray') : vehicle.status === 'en_curso' ? 'green' : 'gray';
+      const vehicle = fleet.find((v) => v.routeId === route.id);
+      const statusLabel = hasLivePositions ? (liveFresh ? 'En vivo' : 'Sin señal') : routeStatus(vehicle?.status ?? 'pendiente');
+      const tone = hasLivePositions ? (liveFresh ? 'green' : 'gray') : vehicle?.status === 'en_curso' ? 'green' : 'gray';
       const positionText = hasLivePositions
         ? (live ? `${live.latitude.toFixed(5)}, ${live.longitude.toFixed(5)}` : 'Sin señal')
-        : `${vehiclePosition(vehicle).latitude.toFixed(5)}, ${vehiclePosition(vehicle).longitude.toFixed(5)}`;
+        : vehicle ? `${vehiclePosition(vehicle).latitude.toFixed(5)}, ${vehiclePosition(vehicle).longitude.toFixed(5)}` : 'Sin señal';
       const plate = devicePlateForRoute(gps.devices, route.id) || live?.vehicle?.trim() || '';
       return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
         <View style={styles.vehicleHead}>

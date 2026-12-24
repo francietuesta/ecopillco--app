@@ -119,7 +119,26 @@ export const SEED_ASSIGNMENTS: RouteAssignment[] = SEED_ROWS.map((item) => ({
 
 export function routeMeta(routeId: string) {
   const normalized = normalizeRouteId(routeId);
-  return DEMO_ROUTES.find((route) => route.id === normalized) ?? DEMO_ROUTES[0];
+  const found = DEMO_ROUTES.find((route) => route.id === normalized);
+  if (found) return found;
+  // Ruta nueva creada desde el panel: color estable derivado de su id.
+  const colors = ['#0F62D6', '#F28A1E', '#0E7490', '#7C3AED', '#16A34A', '#DC2626', '#DB2777', '#0891B2', '#65A30D', '#EA580C'];
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  return {
+    id: normalized,
+    name: normalized,
+    sector: '',
+    color: colors[hash % colors.length],
+    truck: '',
+    service: 'segregacion' as const,
+    streets: '',
+    schedule: '',
+    days: '',
+    points: [],
+    geofence: [],
+    referenceStop: DEMO_ROUTES[0].referenceStop,
+  };
 }
 
 export function dayLabel(id: DayId): string {
@@ -541,6 +560,56 @@ export async function deleteAssignment(id: string): Promise<{ synced: boolean }>
   await writeLocal(local.filter((item) => item.id !== id));
   const { error } = await supabase.from(REMOTE_TABLE).delete().eq('id', id);
   return { synced: !error };
+}
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+
+/** Siguiente identificador libre `ruta-N` (catálogo + programación existente). */
+export function nextRouteId(assignments: Pick<RouteAssignment, 'routeId'>[] = []): string {
+  let max = 0;
+  for (const id of [...REAL_ROUTES.map((route) => route.id), ...assignments.map((item) => item.routeId)]) {
+    const match = /^ruta-(\d+)$/i.exec(id || '');
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return `ruta-${max + 1}`;
+}
+
+/** Nombre sugerido para una ruta nueva a partir de su id (`ruta-7` -> RUTA VII). */
+export function nextRouteName(routeId: string): string {
+  const number = Number(/^ruta-(\d+)$/i.exec(routeId)?.[1] ?? 0);
+  if (!number) return 'NUEVA RUTA';
+  return `RUTA ${ROMAN[number - 1] ?? number}`;
+}
+
+/** Borrador para crear una ruta nueva con su propio id. */
+export function emptyRouteDraft(assignments: Pick<RouteAssignment, 'routeId'>[] = []): AssignmentDraft {
+  const routeId = nextRouteId(assignments);
+  return {
+    ...emptyDraft(),
+    routeId,
+    routeName: nextRouteName(routeId),
+    sector: '',
+  };
+}
+
+/**
+ * Elimina una ruta completa: todas sus cuadrillas, su geocerca, libera los GPS
+ * asignados y quita su última posición publicada.
+ */
+export async function deleteRoute(routeId: string): Promise<{ synced: boolean }> {
+  const local = (await readLocal()) ?? [];
+  await writeLocal(local.filter((item) => item.routeId !== routeId));
+  let synced = true;
+  try {
+    const { error } = await supabase.from(REMOTE_TABLE).delete().eq('ruta_id', routeId);
+    if (error) synced = false;
+  } catch {
+    synced = false;
+  }
+  try { await supabase.from('geocercas_rutas').delete().eq('ruta_id', routeId); } catch { /* sin migración */ }
+  try { await supabase.from('dispositivos_gps').update({ ruta_id: null }).eq('ruta_id', routeId); } catch { /* sin permisos */ }
+  try { await supabase.from('posiciones_flota').delete().eq('ruta_id', routeId); } catch { /* sin permisos */ }
+  return { synced };
 }
 
 /** Drivers of the demo programming, used as suggestions in the admin form. */

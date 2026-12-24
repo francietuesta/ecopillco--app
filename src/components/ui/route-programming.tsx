@@ -12,9 +12,9 @@ import { formatDistance, instantSummary, routeFromPoints, simplifyRoute, summari
 import { REAL_ROUTES } from '@/lib/route-catalog';
 import {
   DAYS, MAX_HELPERS, SERVICE_TYPES, SHIFTS, ZONES,
-  activeAssignments, assignmentRoute, cleanHelpers, dayLabel, deleteAssignment, draftFrom, emptyDraft, helpersLabel,
-  knownDrivers, loadAssignments, locationLabel, routeMeta, saveAssignment, serviceIcon, serviceShort,
-  shiftLabel, sortAssignments, timeRange, todayDay, validateDraft,
+  activeAssignments, assignmentRoute, cleanHelpers, dayLabel, deleteAssignment, deleteRoute, draftFrom,
+  emptyDraft, emptyRouteDraft, helpersLabel, knownDrivers, loadAssignments, locationLabel, routeMeta,
+  saveAssignment, serviceIcon, serviceShort, shiftLabel, sortAssignments, timeRange, todayDay, validateDraft,
   type AssignmentDraft, type AssignmentSource, type DayId, type RouteAssignment,
 } from '@/lib/route-assignments';
 
@@ -59,6 +59,7 @@ export function RouteProgramming() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [confirmRouteId, setConfirmRouteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -102,6 +103,17 @@ export function RouteProgramming() {
 
   const openCreate = () => {
     setDraft(emptyDraft());
+    setError('');
+    setDrawing(false);
+    setAnalyzing(false);
+    setAnalysisProgress(null);
+    setSummaryError('');
+    setShowGeoJSON(false);
+    setEditing(true);
+  };
+
+  const openNewRoute = () => {
+    setDraft(emptyRouteDraft(assignments));
     setError('');
     setDrawing(false);
     setAnalyzing(false);
@@ -200,6 +212,23 @@ export function RouteProgramming() {
     }
   };
 
+  const removeRoute = async (routeId: string) => {
+    setDeleting(`route:${routeId}`); setError(''); setNotice('');
+    try {
+      const result = await deleteRoute(routeId);
+      setAssignments((list) => list.filter((item) => item.routeId !== routeId));
+      setConfirmRouteId(null);
+      setSource(result.synced ? 'supabase' : 'local');
+      setNotice(result.synced
+        ? 'Ruta eliminada: cuadrillas, geocerca y GPS liberados.'
+        : 'Ruta eliminada de este dispositivo. Se sincronizará cuando haya sesión administrativa.');
+    } catch {
+      setError('No se pudo eliminar la ruta. Inténtalo otra vez.');
+    } finally {
+      setDeleting(null);
+    }
+  };
+
   const today = todayDay();
   const activeList = activeAssignments(assignments);
   const mapRoutes = activeList
@@ -242,7 +271,10 @@ export function RouteProgramming() {
           Organiza al personal por día, turno y zona. Esta agenda alimenta la app del conductor y el cronograma que ven los vecinos.
         </Text>
       </View>
-      <AppButton compact icon="＋" title="Nueva cuadrilla" onPress={openCreate} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+        <AppButton compact variant="secondary" icon="＋" title="Nueva ruta" onPress={openNewRoute} />
+        <AppButton compact icon="＋" title="Nueva cuadrilla" onPress={openCreate} />
+      </View>
     </View>
 
     {notice ? <Notice success>{notice}</Notice> : null}
@@ -261,7 +293,7 @@ export function RouteProgramming() {
           viewportKey={`programacion-${mapRoutes.map((item) => item.id).join(':')}`} />
       : <Notice>Las rutas todavía no tienen trazo. Edita una cuadrilla y usa «Dibujar ruta en el mapa».</Notice>}
 
-    <GpsDeviceRoutes assignments={assignments} />
+    <GpsDeviceRoutes key={`gps-${assignments.map((item) => item.routeId).join(',')}`} assignments={assignments} />
 
     <View style={styles.segment}>
       {VIEWS.map((item) => {
@@ -466,6 +498,7 @@ export function RouteProgramming() {
             <View style={styles.actionButtons}>
               <AppButton compact variant="secondary" title="Editar" disabled={!!deleting} onPress={() => openEdit(item)} />
               <AppButton compact variant="danger" title="Eliminar" loading={deleting === item.id} disabled={!!deleting} onPress={() => setConfirmId(item.id)} />
+              <AppButton compact variant="outline" title="Eliminar ruta" disabled={!!deleting} onPress={() => setConfirmRouteId(item.routeId)} />
             </View>
           </View>
 
@@ -473,6 +506,14 @@ export function RouteProgramming() {
             <Text type="small" style={{ flex: 1 }}>¿Eliminar esta cuadrilla del cronograma?</Text>
             <AppButton compact variant="danger" title="Sí, eliminar" loading={deleting === item.id} onPress={() => void remove(item.id)} />
             <AppButton compact variant="secondary" title="Cancelar" disabled={!!deleting} onPress={() => setConfirmId(null)} />
+          </View> : null}
+
+          {confirmRouteId === item.routeId ? <View style={styles.confirmBox}>
+            <Text type="small" style={{ flex: 1 }}>
+              ¿Eliminar la ruta {item.routeName || item.routeId} y todas sus cuadrillas? Se quitará su geocerca y se liberarán sus GPS.
+            </Text>
+            <AppButton compact variant="danger" title="Sí, eliminar ruta" loading={deleting === `route:${item.routeId}`} onPress={() => void removeRoute(item.routeId)} />
+            <AppButton compact variant="secondary" title="Cancelar" disabled={!!deleting} onPress={() => setConfirmRouteId(null)} />
           </View> : null}
         </Card>;
       }) : <EmptyState icon="🗓️" title="Sin cuadrillas para esta zona"
@@ -491,6 +532,9 @@ export function RouteProgramming() {
           <View style={styles.modalHead}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <Badge tone="green" dot>Programación · uso interno</Badge>
+              {draft.id ? null : <Badge tone={REAL_ROUTES.some((route) => route.id === draft.routeId) ? 'blue' : 'green'} dot>
+                {REAL_ROUTES.some((route) => route.id === draft.routeId) ? `Cuadrilla · ${draft.routeId}` : `Ruta nueva · ${draft.routeId}`}
+              </Badge>}
               <Text type="title">{draft.id ? 'Editar cuadrilla' : 'Nueva cuadrilla'}</Text>
               <Text type="small" themeColor="textSecondary">
                 Define la ruta, el responsable y el horario que verán el conductor y los vecinos.

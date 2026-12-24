@@ -2,9 +2,10 @@ import { memo, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { CollectionMap } from '@/components/collection-map';
 import { Badge } from '@/components/ui/app-ui';
-import { DEMO_POINTS, DEMO_ROUTES, isCoordinate, vehicleOutside, vehiclePosition, type Coordinate, type MapPoint } from '@/lib/georeferencing';
+import { DEMO_POINTS, isCoordinate, vehicleOutside, vehiclePosition, type Coordinate, type MapPoint } from '@/lib/georeferencing';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useRemoteData } from '@/hooks/use-remote-data';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { DEMO_RECYCLING_POINTS, loadRecyclingPoints, recyclingPointCoordinate } from '@/lib/recycling-points';
 import {
   LOCAL_SEGREGATION_HOUSES, loadSegregationHouses, segregationCodeCoordinate,
@@ -52,6 +53,7 @@ const STATIC_MARKERS = DEMO_POINTS.filter((point) => point.kind !== 'recycling' 
 function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = EMPTY_MARKERS, service = 'all', showSegregationHouses = true }: FleetMapProps) {
   const { fleet } = useSimulation();
   const { positions, alerts, connected } = useLiveFleet();
+  const { routes: appRoutes } = useAppRoutes();
   const { data: recyclingPoints } = useRemoteData(loadRecyclingPoints, DEMO_RECYCLING_POINTS);
   const { data: segregationHouses } = useRemoteData(loadSegregationHouses, LOCAL_SEGREGATION_HOUSES);
   const { data: driverIncidents, refresh: refreshDriverIncidents } = useRemoteData(fetchDriverIncidents, EMPTY_DRIVER_INCIDENTS);
@@ -60,33 +62,33 @@ function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = 
     const timer = setInterval(() => refreshDriverIncidents(), 20000);
     return () => clearInterval(timer);
   }, [refreshDriverIncidents]);
-  const routes = useMemo(() => DEMO_ROUTES.filter((r) =>
-    (!routeId || r.id === routeId) && (service === 'all' || r.service === service)), [routeId, service]);
+  const routes = useMemo(() => appRoutes.filter((r) =>
+    (!routeId || r.id === routeId) && (service === 'all' || r.service === service)), [appRoutes, routeId, service]);
   const routeIds = useMemo(() => new Set(routes.map((route) => route.id)), [routes]);
-  const vehicles = useMemo(() => fleet
-    .filter((v) => routeIds.has(v.routeId) && (!routeId || v.routeId === routeId))
+  const hasRealFleet = Object.keys(positions).length > 0;
+  const vehicles = useMemo(() => routes.map((route) => {
+    const live = positions[route.id];
+    const fresh = !!live && isLivePositionFresh(live);
+    const stale = !!live && !fresh;
+    const sim = fleet.find((v) => v.routeId === route.id);
     // Con datos reales en la base, no mostrar camiones simulados en rutas sin GPS.
-    .filter((v) => Object.keys(positions).length === 0 || !!positions[v.routeId])
-    .map((v) => {
-      const route = DEMO_ROUTES.find((r) => r.id === v.routeId)!;
-      const live = positions[v.routeId];
-      const fresh = !!live && isLivePositionFresh(live);
-      const stale = !!live && !fresh;
-      const coordinate = live ? { latitude: live.latitude, longitude: live.longitude } : vehiclePosition(v);
-      const status = live ? live.status : v.status;
-      const vehicle = live && live.vehicle ? live.vehicle : route.truck;
-      return {
-        id: vehicle,
-        routeId: route.id,
-        title: `${vehicle} · ${route.name}${fresh ? ' · en vivo' : stale ? ' · sin señal' : ''}`,
-        coordinate,
-        outside: live ? live.outside : vehicleOutside(v),
-        color: route.color,
-        status,
-        live: fresh,
-        stale,
-      };
-    }), [fleet, positions, routeId, routeIds]);
+    if (!live && hasRealFleet) return null;
+    if (!live && !sim) return null;
+    const coordinate = live ? { latitude: live.latitude, longitude: live.longitude } : vehiclePosition(sim!);
+    const status = live ? live.status : sim!.status;
+    const vehicle = live && live.vehicle ? live.vehicle : route.truck || route.id;
+    return {
+      id: `${route.id}:${vehicle}`,
+      routeId: route.id,
+      title: `${vehicle} · ${route.name}${fresh ? ' · en vivo' : stale ? ' · sin señal' : ''}`,
+      coordinate,
+      outside: live ? live.outside : vehicleOutside(sim!),
+      color: route.color,
+      status,
+      live: fresh,
+      stale,
+    };
+  }).filter((item): item is NonNullable<typeof item> => item !== null), [routes, fleet, positions, hasRealFleet]);
   const markers = useMemo<MapPoint[]>(() => {
     const driverAlerts: MapPoint[] = driverIncidents.flatMap((incident) => {
       if (incident.estado === 'atendida') return [];

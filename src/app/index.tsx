@@ -12,6 +12,7 @@ import { useSession, type Profile } from '@/lib/session';
 import { routeStatus } from '@/lib/models';
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, arrivalTo, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { homeCoordinate, homeRoute, loadHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { useSimulation } from '@/lib/simulation';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
@@ -28,6 +29,10 @@ function useRealRouteState(routeId: string) {
   const liveFresh = !!live && isLivePositionFresh(live);
   const noSignal = hasRealFleet && !liveFresh;
   return { hasRealFleet, live, liveFresh, noSignal };
+}
+
+function fallbackVehicle(routeId: string) {
+  return { routeId, meters: 0, status: 'pendiente' as const, deviating: false };
 }
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
@@ -124,11 +129,12 @@ function HomeScreen() {
     action();
   };
   const { notifications, unreadCount } = useNotifications('ciudadano');
+  const { routes: appRoutes } = useAppRoutes();
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
   const [routeService, setRouteService] = useState<'segregacion' | 'general'>('segregacion');
   const [home, setHome] = useState<HomeAddress | null>(null);
   const showingGeneral = routeService === 'general';
-  const serviceRoutes = DEMO_ROUTES.filter((item) => item.service === routeService);
+  const serviceRoutes = appRoutes.filter((item) => item.service === routeService);
 
   // La dirección puede cambiar en "Mi domicilio"; se relee al volver.
   const appliedHomeRoute = useRef(false);
@@ -171,8 +177,8 @@ function HomeScreen() {
         onChange={(value) => requireAccount(() => {
           const next = value === 'Camión recolector' ? 'general' : 'segregacion';
           setRouteService(next);
-          if (next === 'segregacion' && !DEMO_ROUTES.some((item) => item.id === routeId && item.service === 'segregacion')) {
-            setRouteId(DEMO_ROUTES.find((item) => item.service === 'segregacion')?.id ?? DEMO_ROUTES[0].id);
+          if (next === 'segregacion' && !appRoutes.some((item) => item.id === routeId && item.service === 'segregacion')) {
+            setRouteId(appRoutes.find((item) => item.service === 'segregacion')?.id ?? appRoutes[0].id);
           }
         })}
       />
@@ -274,10 +280,11 @@ function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
   home: HomeAddress | null;
 }) {
   const { fleet } = useSimulation();
+  const { routes: appRoutes } = useAppRoutes();
   const [summaryOpen, setSummaryOpen] = useState(false);
   const isGuest = !profile;
-  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
-  const truck = fleet.find((v) => v.routeId === routeId)!;
+  const route = appRoutes.find((r) => r.id === routeId) ?? appRoutes[0];
+  const truck = fleet.find((v) => v.routeId === routeId) ?? fallbackVehicle(routeId);
   const { hasRealFleet, liveFresh, noSignal } = useRealRouteState(routeId);
   const homeInfo = home ? homeRoute(home) : null;
   const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
@@ -405,8 +412,9 @@ function HomeTruckStateCard({ routeId, home, isGuest }: {
   isGuest: boolean;
 }) {
   const { fleet, resetDemo } = useSimulation();
-  const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
-  const truck = fleet.find((v) => v.routeId === routeId)!;
+  const { routes: appRoutes } = useAppRoutes();
+  const route = appRoutes.find((r) => r.id === routeId) ?? appRoutes[0];
+  const truck = fleet.find((v) => v.routeId === routeId) ?? fallbackVehicle(routeId);
   const { hasRealFleet, live, liveFresh, noSignal } = useRealRouteState(routeId);
   const homeInfo = home ? homeRoute(home) : null;
   const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);

@@ -15,9 +15,10 @@ import { useSession } from '@/lib/session';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
 import {
-  DEMO_ROUTES, TRUCK_SPEED_MPS, arrivalTo, isCoordinate, type Coordinate,
+  TRUCK_SPEED_MPS, arrivalTo, isCoordinate, type Coordinate,
   vehicleOutside, vehiclePosition,
 } from '@/lib/georeferencing';
 import { cardShadow, softShadow, UI } from '@/constants/theme';
@@ -38,13 +39,14 @@ export default function CitizenLiveMapScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const { fleet, assignedRouteId } = useSimulation();
+  const { routes: appRoutes } = useAppRoutes();
   const { data: reports, refresh: refreshReports } = useRemoteData(fetchReports, []);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const activeRouteId = selectedRouteId
-    ?? DEMO_ROUTES.find((r) => r.id === params.routeId)?.id
-    ?? DEMO_ROUTES.find((r) => r.id === assignedRouteId)?.id
-    ?? DEMO_ROUTES[0].id;
-  const route = DEMO_ROUTES.find((r) => r.id === activeRouteId) ?? DEMO_ROUTES[0];
+    ?? appRoutes.find((r) => r.id === params.routeId)?.id
+    ?? appRoutes.find((r) => r.id === assignedRouteId)?.id
+    ?? appRoutes[0].id;
+  const route = appRoutes.find((r) => r.id === activeRouteId) ?? appRoutes[0];
   const truck = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
   const { positions } = useLiveFleet();
   const hasRealFleet = Object.keys(positions).length > 0;
@@ -401,7 +403,7 @@ export default function CitizenLiveMapScreen() {
             <Text type="small" themeColor="textSecondary">
               Toca una ruta para ver su recorrido, su camión y su horario en el mapa.
             </Text>
-            {DEMO_ROUTES.map((item) => {
+            {appRoutes.map((item) => {
               const active = item.id === route.id;
               const itemVehicle = fleet.find((v) => v.routeId === item.id);
               const itemLive = positions[item.id];
