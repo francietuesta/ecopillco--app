@@ -5,6 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { CollectionMap } from '@/components/collection-map';
 import { RouteDrawPanel } from '@/components/route-draw-panel';
 import { AppButton, Badge, Card, Chips, EmptyState, Field, Notice, SectionTitle, Stat } from '@/components/ui/app-ui';
+import { GpsDeviceRoutes } from '@/components/ui/gps-device-routes';
 import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, routeLength, type Coordinate } from '@/lib/georeferencing';
 import { formatDistance, instantSummary, routeFromPoints, simplifyRoute, summarizeRoute, toGeoJSON } from '@/lib/route-geometry';
@@ -259,6 +260,8 @@ export function RouteProgramming() {
       ? <CollectionMap routes={mapRoutes} height={360}
           viewportKey={`programacion-${mapRoutes.map((item) => item.id).join(':')}`} />
       : <Notice>Las rutas todavía no tienen trazo. Edita una cuadrilla y usa «Dibujar ruta en el mapa».</Notice>}
+
+    <GpsDeviceRoutes assignments={assignments} />
 
     <View style={styles.segment}>
       {VIEWS.map((item) => {

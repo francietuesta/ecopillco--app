@@ -17,18 +17,21 @@ import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
+import { GpsDeviceRoutesView } from '@/components/ui/gps-device-routes';
 import { ReportDispatchButton, urgencyMeta } from '@/components/ui/report-dispatch';
 import { FleetMap } from '@/components/fleet-map';
 import { SessionAction } from '@/components/session-action';
 import { routeStatus } from '@/lib/models';
 import type { Report } from '@/lib/reports';
 import { supabase } from '@/lib/supabase';
-import { useLiveFleet } from '@/lib/fleet-live';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { formatTons } from '@/lib/analytics';
 import { hasPermission, type Permission } from '@/lib/permissions';
 import { cardShadow, UI } from '@/constants/theme';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { DEMO_ROUTES, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
+import { devicePlateForRoute } from '@/lib/gps-devices';
+import { useGpsDevices } from '@/hooks/use-gps-devices';
 import { useSimulation } from '@/lib/simulation';
 import { fetchReports, reportWasteLabel } from '@/lib/reports';
 import { useSession } from '@/lib/session';
@@ -231,6 +234,7 @@ async function loadWasteTyping(): Promise<LoadResult<WasteTypingRow>> {
 function FleetMonitor({ reports }: { reports: Report[] }) {
   const { fleet, resetDemo, toggleDeviation } = useSimulation();
   const liveFleet = useLiveFleet();
+  const gps = useGpsDevices();
   const livePositions = Object.values(liveFleet.positions);
   const hasLivePositions = livePositions.length > 0;
   const activeTrucks = hasLivePositions
@@ -247,6 +251,7 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
         onPress={() => router.push('/admin-live-map')} />
     </View>
     <FleetMap reports={reports} />
+    <GpsDeviceRoutesView gps={gps} />
     <GeofenceAlerts />
     <View style={styles.grid}>
       <Stat value={activeTrucks} label={hasLivePositions ? 'Camiones activos · en vivo' : 'Camiones activos · demo'} icon="🚛" />
@@ -254,9 +259,16 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
       <Stat value={liveFleet.alerts.length} label="Alertas abiertas" icon="⚠️" />
     </View>
     <SectionTitle>Estado de la flota</SectionTitle>
-    {fleet.map((vehicle) => {
-      const route = DEMO_ROUTES.find((r) => r.id === vehicle.routeId)!;
-      const position = vehiclePosition(vehicle);
+    {DEMO_ROUTES.map((route) => {
+      const live = liveFleet.positions[route.id];
+      const liveFresh = !!live && isLivePositionFresh(live);
+      const vehicle = fleet.find((v) => v.routeId === route.id)!;
+      const statusLabel = hasLivePositions ? (liveFresh ? 'En vivo' : 'Sin señal') : routeStatus(vehicle.status);
+      const tone = hasLivePositions ? (liveFresh ? 'green' : 'gray') : vehicle.status === 'en_curso' ? 'green' : 'gray';
+      const positionText = hasLivePositions
+        ? (live ? `${live.latitude.toFixed(5)}, ${live.longitude.toFixed(5)}` : 'Sin señal')
+        : `${vehiclePosition(vehicle).latitude.toFixed(5)}, ${vehiclePosition(vehicle).longitude.toFixed(5)}`;
+      const plate = devicePlateForRoute(gps.devices, route.id) || live?.vehicle?.trim() || '';
       return <Card key={route.id} style={{ borderLeftWidth: 4, borderLeftColor: route.color }}>
         <View style={styles.vehicleHead}>
           <View style={[styles.vehicleIcon, { backgroundColor: `${route.color}14` }]}><Text style={styles.vehicleEmoji}>🚛</Text></View>
@@ -264,13 +276,14 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
             <Text type="subtitle" style={{ fontSize: 16, lineHeight: 22 }}>{route.name}</Text>
             <Text type="small" themeColor="textSecondary">{route.sector}</Text>
           </View>
-          <Badge tone={vehicle.status === 'en_curso' ? 'green' : 'gray'} dot>{routeStatus(vehicle.status)}</Badge>
+          <Badge tone={tone} dot>{statusLabel}</Badge>
         </View>
-        <Text type="small" themeColor="textSecondary">📡 {position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+        <Text type="small" themeColor="textSecondary">🚚 Placa: {plate || 'Sin placa asignada'}</Text>
+        <Text type="small" themeColor="textSecondary">📡 {positionText}</Text>
       </Card>;
     })}
-    <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />
-    <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.name}` : `Probar desvío de ${firstRoute.name}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />
+    {!hasLivePositions && <AppButton secondary title="Reiniciar flota de prueba" onPress={resetDemo} />}
+    {!hasLivePositions && <AppButton secondary title={fleet[0].deviating ? `Restaurar geocerca de ${firstRoute.name}` : `Probar desvío de ${firstRoute.name}`} disabled={fleet[0].status !== 'en_curso'} onPress={toggleDeviation} />}
     <Notice>Las seis rutas (RUTA I–VI) y sus horarios son aproximados y pueden variar. Cada sesión muestra su propio recorrido.</Notice>
     <AppButton secondary title="Abrir registro de campo  →" onPress={() => router.push('/field-registro')} />
   </>;

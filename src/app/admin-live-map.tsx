@@ -10,8 +10,10 @@ import { DEMO_ROUTES } from '@/lib/georeferencing';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
+import { devicePlateForRoute } from '@/lib/gps-devices';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
+import { useGpsDevices } from '@/hooks/use-gps-devices';
 import { cardShadow, UI } from '@/constants/theme';
 
 type MapService = 'segregacion' | 'general';
@@ -26,6 +28,7 @@ export default function AdminLiveMapScreen() {
   const { data: reports, refresh } = useRemoteData(fetchReports, []);
   const { fleet } = useSimulation();
   const { positions } = useLiveFleet();
+  const gps = useGpsDevices();
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [recenterSignal, setRecenterSignal] = useState(0);
@@ -38,6 +41,7 @@ export default function AdminLiveMapScreen() {
   const activeVehicle = activeRoute ? fleet.find((vehicle) => vehicle.routeId === activeRoute.id) : null;
   const activeLive = activeRoute ? positions[activeRoute.id] : undefined;
   const activeStatus = activeLive && isLivePositionFresh(activeLive) ? activeLive.status : activeVehicle?.status;
+  const activePlate = devicePlateForRoute(gps.devices, activeRoute?.id) || activeLive?.vehicle?.trim() || '';
 
   useEffect(() => {
     const timer = setInterval(() => refresh(), 20000);
@@ -112,6 +116,9 @@ export default function AdminLiveMapScreen() {
         </ScrollView> : <Text style={styles.emptyRoutes}>
           La municipalidad aún no ha registrado rutas de camión recolector.
         </Text>}
+        {activeRoute ? <Text style={styles.activeSummary} numberOfLines={1}>
+          Ruta activa: {activeRoute.name} · Placa {activePlate || 'sin asignar'}
+        </Text> : null}
       </View>
     </View>
 
@@ -121,7 +128,7 @@ export default function AdminLiveMapScreen() {
           <Text style={styles.bottomTitle}>Mapa en vivo · Pillcomarca</Text>
           <Text style={styles.bottomMeta} numberOfLines={1}>
             {activeRoute
-              ? `${activeRoute.name} · ${activeRoute.truck}${activeStatus ? ` · ${routeStatus(activeStatus)}` : ''} · ${reports.length} reporte(s)`
+              ? `${activeRoute.name} · ${activePlate || 'Sin placa'}${activeStatus ? ` · ${routeStatus(activeStatus)}` : ''} · ${reports.length} reporte(s)`
               : service === 'general'
                 ? `Camión recolector · Sin rutas registradas · ${reports.length} reporte(s)`
                 : `${reports.length} reporte(s) · Rutas y camiones del distrito`}
@@ -166,6 +173,7 @@ const styles = StyleSheet.create({
   routeChipText: { color: UI.ink, fontSize: 12, lineHeight: 17, fontWeight: '800' },
   routeChipTextActive: { color: '#FFFFFF' },
   emptyRoutes: { color: UI.muted, fontSize: 12, lineHeight: 17, fontWeight: '600', paddingHorizontal: 4, paddingVertical: 4 },
+  activeSummary: { color: UI.muted, fontSize: 11.5, lineHeight: 16, fontWeight: '700', paddingHorizontal: 4 },
 
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   bottomBar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1, borderColor: UI.border, ...cardShadow },
