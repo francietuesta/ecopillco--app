@@ -16,7 +16,6 @@ import { UserManager } from '@/components/ui/user-manager';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { ExportsCenter } from '@/components/ui/exports-center';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
-import { GeofenceAlerts } from '@/components/ui/geofence-alerts';
 import { GpsDeviceRoutesView } from '@/components/ui/gps-device-routes';
 import { ReportDispatchButton, urgencyMeta } from '@/components/ui/report-dispatch';
 import { FleetMap } from '@/components/fleet-map';
@@ -254,7 +253,6 @@ function FleetMonitor({ reports }: { reports: Report[] }) {
     </View>
     <FleetMap reports={reports} />
     <GpsDeviceRoutesView gps={gps} />
-    <GeofenceAlerts />
     <View style={styles.grid}>
       <Stat value={activeTrucks} label={hasLivePositions ? 'Camiones activos · en vivo' : 'Camiones activos · demo'} icon="🚛" />
       <Stat value={outsideTrucks} label={hasLivePositions ? 'Fuera de geocerca · en vivo' : 'Fuera de geocerca · demo'} icon="📍" />
