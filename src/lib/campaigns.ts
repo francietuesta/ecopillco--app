@@ -555,34 +555,14 @@ function seedCampaigns(): Campaign[] {
   ];
 }
 
-/**
- * Tope de espera para la consulta remota de campañas. En el arranque en frío la
- * red (o Supabase) puede tardar en responder; sin este tope el pop-up esperaría
- * a una consulta lenta en lugar de caer a la copia local o de demostración.
- */
-const REMOTE_FETCH_TIMEOUT_MS = 4000;
-
-function raceWithTimeout<T>(promise: PromiseLike<T>, ms: number, fallback: T): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<T>((resolve) => {
-    timer = setTimeout(() => resolve(fallback), ms);
-  });
-  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
-}
-
 export async function fetchRemoteCampaigns(): Promise<Campaign[] | null> {
   try {
-    const data = await raceWithTimeout(
-      supabase
-        .from(TABLE)
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(100)
-        .then(({ data, error }) => (error ? null : data)),
-      REMOTE_FETCH_TIMEOUT_MS,
-      null,
-    );
-    if (!data) return null;
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(100);
+    if (error || !data) return null;
     return data.map((row) => normalizeCampaign(row as Record<string, unknown>));
   } catch {
     return null;
