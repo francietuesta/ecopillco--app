@@ -9,6 +9,7 @@ import {
 import { UI } from '@/constants/theme';
 import { ReportsCenter } from '@/components/ui/reports-center';
 import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 import {
   SUPPORT_CATEGORIES, createSupportRequest,
   formatRequestDate, loadMySupportRequests, supportCategory, supportStatus,
@@ -228,6 +229,7 @@ function CitizenHelpScreen({ role }: { role: 'ciudadano' | 'conductor' }) {
   const send = async () => {
     setFeedback('');
     setError('');
+    if (!profile) { goToLogin('register'); return; }
     if (mensaje.trim().length < 10) {
       setError('Cuéntanos un poco más: escribe al menos 10 caracteres sobre lo que necesitas.');
       return;

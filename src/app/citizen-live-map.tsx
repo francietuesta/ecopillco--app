@@ -12,6 +12,7 @@ import { LocationPicker } from '@/components/location-picker';
 import { routeStatus } from '@/lib/models';
 import { fetchReports } from '@/lib/reports';
 import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useSimulation } from '@/lib/simulation';
 import { useRemoteData } from '@/hooks/use-remote-data';
@@ -142,7 +143,7 @@ export default function CitizenLiveMapScreen() {
   };
 
   const saveDestination = async () => {
-    if (!profile?.id) { setDestError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!profile?.id) { setDestOpen(false); goToLogin('register'); return; }
     if (!destPoint || !isCoordinate(destPoint)) { setDestError('Primero marca tu ubicación con el GPS o elige el punto en el mapa.'); return; }
     setDestBusy(true); setDestError('');
     try {

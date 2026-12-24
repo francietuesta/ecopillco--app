@@ -4,8 +4,6 @@ import { router } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
 import { fetchBannerNotice, type AppNotification, type NoticeBannerLocation } from '@/lib/notifications';
-import { useSession } from '@/lib/session';
-import { goToLogin } from '@/lib/auth-gate';
 
 /**
  * Franja discreta para los avisos masivos marcados como "banner" desde el panel.
@@ -14,7 +12,6 @@ import { goToLogin } from '@/lib/auth-gate';
  * hay banner para esa ubicación (o falta la migración), no renderiza nada.
  */
 export function NoticeBanner({ location }: { location: NoticeBannerLocation }) {
-  const { profile } = useSession();
   const [notice, setNotice] = useState<AppNotification | null>(null);
 
   useEffect(() => {
@@ -28,10 +25,7 @@ export function NoticeBanner({ location }: { location: NoticeBannerLocation }) {
   if (!notice) return null;
 
   return <Pressable accessibilityRole="button" accessibilityLabel={`Aviso destacado: ${notice.titulo}`}
-    onPress={() => {
-      if (!profile) { goToLogin('register'); return; }
-      router.push('/notifications');
-    }}
+    onPress={() => router.push('/notifications')}
     style={({ pressed }) => [styles.banner, pressed && { opacity: 0.9 }]}>
     <View style={styles.iconWrap}><Text style={styles.icon}>📌</Text></View>
     {notice.imagen_url

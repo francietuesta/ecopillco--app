@@ -8,6 +8,7 @@ import { UI } from '@/constants/theme';
 import { isCoordinate, type Coordinate } from '@/lib/georeferencing';
 import { createReport, REPORT_WASTE_TYPES, uploadReportPhoto } from '@/lib/reports';
 import { describeLastUploadFailure } from '@/lib/storage-upload';
+import { goToLogin } from '@/lib/auth-gate';
 import { useSession } from '@/lib/session';
 
 /**
@@ -88,7 +89,7 @@ export function AlertComposer({ onCreated }: { onCreated?: () => void }) {
   const submit = async () => {
     if (submitting || picking) return;
     setError(''); setSuccess('');
-    if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!profile) { goToLogin('register'); return; }
     if (!coordinate || !isCoordinate(coordinate)) {
       setError('Necesitamos tu ubicación actual para registrar el punto de la alerta.');
       return;

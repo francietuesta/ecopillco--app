@@ -54,6 +54,7 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
   const close = () => { if (!busy) setOpen(false); };
   const go = (href: Href) => {
     setOpen(false);
+    if (!profile && href === '/account') { goToLogin('register'); return; }
     router.replace(href);
   };
   const handleSignOut = async () => {
@@ -74,11 +75,8 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
 
   return <>
     <Pressable accessibilityRole="button"
-      accessibilityLabel={profile ? 'Abrir menú' : 'Crear cuenta o iniciar sesión'} hitSlop={8}
-      onPress={() => {
-        if (!profile) { goToLogin('register'); return; }
-        setError(''); setOpen(true);
-      }}
+      accessibilityLabel="Abrir menú" hitSlop={8}
+      onPress={() => { setError(''); setOpen(true); }}
       style={({ pressed }) => [styles.trigger, variant === 'overlay' && styles.triggerOverlay, pressed && styles.pressed]}>
       <Text style={[styles.triggerIcon, variant === 'overlay' && styles.triggerIconOverlay]}>☰</Text>
     </Pressable>
@@ -90,14 +88,20 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
 
         <View style={[styles.panel, { marginTop: insets.top + 58, maxHeight: Math.max(320, height - insets.top - 90) }]}>
           <View style={styles.profileRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Ver mi perfil"
-              onPress={() => { setOpen(false); router.push('/account'); }}
+            <Pressable accessibilityRole="button" accessibilityLabel={profile ? 'Ver mi perfil' : 'Iniciar sesión o crear cuenta'}
+              onPress={() => {
+                setOpen(false);
+                if (!profile) { goToLogin('register'); return; }
+                router.push('/account');
+              }}
               style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}>
               <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
                 <Text style={styles.profileRole} numberOfLines={1}>
-                  {profile?.displayRole ?? ROLE_LABEL[profile?.role ?? 'ciudadano']} · Ver mi perfil ›
+                  {profile
+                    ? `${profile.displayRole ?? ROLE_LABEL[profile.role] ?? 'Ciudadano'} · Ver mi perfil ›`
+                    : 'Inicia sesión o crea tu cuenta ›'}
                 </Text>
               </View>
             </Pressable>
@@ -121,13 +125,22 @@ export function CitizenMenu({ active, variant = 'default' }: { active?: string; 
             })}
           </ScrollView>
 
-          <Pressable accessibilityRole="button" accessibilityLabel={busy ? 'Cerrando sesión' : 'Cerrar sesión'}
-            disabled={busy} onPress={handleSignOut}
-            style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
-            {busy
-              ? <ActivityIndicator color={UI.danger} />
-              : <><Text style={styles.signOutIcon}>🚪</Text><Text style={styles.signOutLabel}>Cerrar sesión</Text></>}
-          </Pressable>
+          {profile ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={busy ? 'Cerrando sesión' : 'Cerrar sesión'}
+              disabled={busy} onPress={handleSignOut}
+              style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+              {busy
+                ? <ActivityIndicator color={UI.danger} />
+                : <><Text style={styles.signOutIcon}>🚪</Text><Text style={styles.signOutLabel}>Cerrar sesión</Text></>}
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Iniciar sesión o crear cuenta"
+              onPress={() => { setOpen(false); goToLogin('register'); }}
+              style={({ pressed }) => [styles.signIn, pressed && styles.pressed]}>
+              <Text style={styles.signInIcon}>👤</Text>
+              <Text style={styles.signInLabel}>Iniciar sesión o crear cuenta</Text>
+            </Pressable>
+          )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Text style={styles.footnote}>EcoPillco · Pillco Marca</Text>
         </View>
@@ -167,6 +180,9 @@ const styles = StyleSheet.create({
   optionLabelSelected: { color: UI.primaryDark, fontWeight: '800' },
   optionChevron: { fontSize: 18, lineHeight: 24, color: UI.muted, fontWeight: '800' },
 
+  signIn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: UI.primary, backgroundColor: UI.tint, paddingVertical: 11, minHeight: 44 },
+  signInIcon: { fontSize: 16, lineHeight: 22 },
+  signInLabel: { color: UI.primaryDark, fontSize: 14, lineHeight: 19, fontWeight: '800' },
   signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(220,38,38,0.35)', backgroundColor: 'rgba(220,38,38,0.08)', paddingVertical: 11, minHeight: 44 },
   signOutIcon: { fontSize: 16, lineHeight: 22 },
   signOutLabel: { color: UI.danger, fontSize: 14, lineHeight: 19, fontWeight: '800' },

@@ -6,6 +6,7 @@ import { REPORT_WASTE_TYPES, reportWasteLabel, uploadReportPhoto } from '@/lib/r
 import { describeLastUploadFailure } from '@/lib/storage-upload';
 import { useRemoteData } from '@/hooks/use-remote-data';
 import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 import { ThemedText as Text } from '@/components/themed-text';
 import { UI } from '@/constants/theme';
 import { AlertComposer } from '@/components/ui/alert-composer';
@@ -74,7 +75,7 @@ export default function AlertResiduosScreen() {
   };
 
   const submit = async () => {
-    if (!profile) { setError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!profile) { goToLogin('register'); return; }
     if (!selected) { setError('Selecciona uno de tus reportes para completar el punto crítico.'); return; }
     if (!wasteType) { setError('Selecciona el tipo de desecho acumulado.'); return; }
 

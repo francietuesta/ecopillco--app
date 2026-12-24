@@ -5,6 +5,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { CitizenBalanceCard } from '@/components/citizen-balance-card';
 import { AppButton, AppScreen, CitizenNav, Notice, SectionTitle } from '@/components/ui/app-ui';
 import { UI } from '@/constants/theme';
+import { goToLogin } from '@/lib/auth-gate';
 import { useSession } from '@/lib/session';
 
 /**
@@ -15,7 +16,10 @@ import { useSession } from '@/lib/session';
 export default function BalanceScreen() {
   const { profile } = useSession();
   const goToPromotions = useCallback(() => router.push('/promotions'), []);
-  const goToAccount = useCallback(() => router.push('/account'), []);
+  const goToAccount = useCallback(() => {
+    if (!profile?.id) { goToLogin('register'); return; }
+    router.push('/account');
+  }, [profile?.id]);
 
   return <AppScreen title="Mi saldo ecológico" subtitle="Pillcomarca · Segregación en origen"
     footer={<CitizenNav active="Inicio" />}>

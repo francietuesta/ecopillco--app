@@ -75,7 +75,7 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
     <Stack.Screen name="eliminar-cuenta" />
     <Stack.Screen name="reset-password" />
     <Stack.Protected guard={!profile}><Stack.Screen name="login" /></Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'ciudadano'}>
+    <Stack.Protected guard={!profile || profile?.role === 'ciudadano'}>
       <Stack.Screen name="news" /><Stack.Screen name="works" />
       <Stack.Screen name="schedule" /><Stack.Screen name="rating" /><Stack.Screen name="promotions" />
       <Stack.Screen name="citizen-map" /><Stack.Screen name="citizen-live-map" /><Stack.Screen name="explore" />
@@ -85,9 +85,11 @@ function Navigator({ isDesktop }: { isDesktop: boolean }) {
       <Stack.Screen name="alert-residuos" />
       <Stack.Screen name="balance" />
     </Stack.Protected>
-    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
+    <Stack.Protected guard={!profile || profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
       <Stack.Screen name="help-tutorials" />
       <Stack.Screen name="notifications" />
+    </Stack.Protected>
+    <Stack.Protected guard={profile?.role === 'ciudadano' || profile?.role === 'conductor' || profile?.role === 'administrativo' || profile?.role === 'supervisor'}>
       <Stack.Screen name="account" />
     </Stack.Protected>
     <Stack.Protected guard={profile?.role === 'conductor'}>

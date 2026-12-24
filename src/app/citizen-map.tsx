@@ -9,6 +9,7 @@ import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
 import { clearHomeAddress, homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { sendTestTruckAlert } from '@/lib/local-truck-alerts';
 import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 import { useAppRoutes } from '@/hooks/use-app-routes';
 import { UI } from '@/constants/theme';
 
@@ -42,7 +43,7 @@ export default function CitizenMapScreen() {
     return () => { active = false; };
   }, [profile?.id]);
   const saveHome = async () => {
-    if (!profile?.id) { setHomeError('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+    if (!profile?.id) { goToLogin('register'); return; }
     if (!selected || !isCoordinate(selected)) { setHomeError('Marca tu punto en el mapa o usa tu ubicación actual.'); return; }
     setHomeBusy(true); setHomeError(''); setHomeSuccess('');
     try {
@@ -84,6 +85,7 @@ export default function CitizenMapScreen() {
     else setHomeError('No pudimos mostrar el aviso. Revisa que las notificaciones estén permitidas para EcoPillco en los ajustes del teléfono.');
   };
   return <AppScreen title="Mi domicilio" subtitle="Tu punto de recolección de residuos">
+    {!profile ? <Notice>Estás explorando como invitado. Puedes marcar tu punto en el mapa; para guardarlo te pediremos iniciar sesión.</Notice> : null}
     <SectionTitle action={home ? <Badge tone="green" dot>Definido</Badge> : <Badge tone="gray">Sin definir</Badge>}>Mi punto de recolección</SectionTitle>
     <Card>
       {home && homeRouteInfo && !editingHome ? <>

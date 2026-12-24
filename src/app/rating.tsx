@@ -4,6 +4,7 @@ import { ThemedText as Text } from '@/components/themed-text';
 import { AppButton, AppScreen, Badge, Card, Field, Notice } from '@/components/ui/app-ui';
 import { submitServiceRating } from '@/lib/service-ratings';
 import { useSession } from '@/lib/session';
+import { goToLogin } from '@/lib/auth-gate';
 import { UI } from '@/constants/theme';
 
 const ratingLabels = ['Selecciona tu valoración', 'Necesita mejorar', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'];
@@ -16,6 +17,7 @@ export default function RatingScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const submit = async () => {
+    if (!profile) { goToLogin('register'); return; }
     if (!rating) { setError('Selecciona de 1 a 5 estrellas para continuar.'); return; }
     setBusy(true); setError('');
     try {

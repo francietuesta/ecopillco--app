@@ -124,10 +124,6 @@ function CitizenHome() {
 function HomeScreen() {
   const { profile } = useSession();
   const isGuest = !profile;
-  const requireAccount = (action: () => void, mode: 'login' | 'register' = 'register') => {
-    if (isGuest) { goToLogin(mode); return; }
-    action();
-  };
   const { notifications, unreadCount } = useNotifications('ciudadano');
   const { routes: appRoutes } = useAppRoutes();
   const [routeId, setRouteId] = useState(DEMO_ROUTES[0].id);
@@ -164,7 +160,7 @@ function HomeScreen() {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text type="smallBold">Estás explorando como invitado</Text>
         <Text type="small" themeColor="textSecondary">
-          Toca aquí o en cualquier opción para crear tu cuenta o iniciar sesión.
+          Puedes ver el app con libertad. Para guardar tu ubicación, reportar o calificar te pediremos iniciar sesión.
         </Text>
       </View>
       <Text style={styles.guestBannerArrow}>›</Text>
@@ -174,13 +170,13 @@ function HomeScreen() {
       <Chips
         values={['Segregación', 'Camión recolector']}
         value={showingGeneral ? 'Camión recolector' : 'Segregación'}
-        onChange={(value) => requireAccount(() => {
+        onChange={(value) => {
           const next = value === 'Camión recolector' ? 'general' : 'segregacion';
           setRouteService(next);
           if (next === 'segregacion' && !appRoutes.some((item) => item.id === routeId && item.service === 'segregacion')) {
             setRouteId(appRoutes.find((item) => item.service === 'segregacion')?.id ?? appRoutes[0].id);
           }
-        })}
+        }}
       />
     </View>
 
@@ -200,14 +196,14 @@ function HomeScreen() {
         {serviceRoutes.map((item) => {
           const selected = item.id === routeId;
           return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
-            onPress={() => requireAccount(() => setRouteId(item.id))}
+            onPress={() => setRouteId(item.id)}
             style={({ pressed }) => [styles.routeChip, selected && styles.routeChipActive, pressed && styles.pressed]}>
             <Text type="smallBold" style={{ color: selected ? '#FFFFFF' : UI.muted, fontSize: 12.5 }}>{item.name}</Text>
           </Pressable>;
         })}
       </ScrollView>
       <AppButton icon="🗺️" title="Ver mapa en pantalla completa"
-        onPress={() => requireAccount(() => router.push({ pathname: '/citizen-live-map', params: { routeId } }))} />
+        onPress={() => router.push({ pathname: '/citizen-live-map', params: { routeId } })} />
     </>}
 
     <NoticeBanner location="inicio" />
@@ -222,7 +218,7 @@ function HomeScreen() {
     <HomeTruckStateCard routeId={routeId} home={home} isGuest={isGuest} />
 
     <Pressable accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
-      onPress={() => requireAccount(() => router.push('/notifications'))}
+      onPress={() => router.push('/notifications')}
       style={({ pressed }) => [styles.noticesCard, pressed && { opacity: 0.9 }]}>
       <View style={styles.noticesIcon}><Text style={styles.noticesEmoji}>🔔</Text></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -235,7 +231,7 @@ function HomeScreen() {
     </Pressable>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Abrir tutoriales de convivencia"
-      onPress={() => requireAccount(() => router.push('/tutorials'))}
+      onPress={() => router.push('/tutorials')}
       style={({ pressed }) => [styles.tutorialsCard, pressed && { opacity: 0.9 }]}>
       <View style={styles.tutorialsIcon}><Text style={styles.tutorialsEmoji}>📚</Text></View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -250,7 +246,7 @@ function HomeScreen() {
     <SectionTitle>¿Qué necesitas hoy?</SectionTitle>
     <View style={styles.grid}>
       {shortcuts.map((item) => <ActionTile key={item.title} icon={item.icon} title={item.title}
-        detail={item.detail} onPress={() => requireAccount(() => router.push(item.href))} />)}
+        detail={item.detail} onPress={() => router.push(item.href)} />)}
     </View>
 
     <HeroCard>
@@ -263,7 +259,7 @@ function HomeScreen() {
         <Text style={styles.benefitEmoji}>🎁</Text>
       </View>
       <AppButton variant="outline" title="Explorar beneficios  →"
-        onPress={() => requireAccount(() => router.push('/promotions'))} />
+        onPress={() => router.push('/promotions')} />
     </HeroCard>
     {profile ? <CampaignPopup userId={profile.id} /> : null}
   </AppScreen>;
@@ -292,10 +288,7 @@ function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
   const online = noSignal ? false : liveFresh ? true : truck.status === 'en_curso' && !outside;
   const statusText = noSignal ? 'Sin señal' : liveFresh ? 'En vivo' : online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status);
   const etaText = hasRealFleet ? '' : arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`;
-  const toggleSummary = () => {
-    if (isGuest) { goToLogin('register'); return; }
-    setSummaryOpen((current) => !current);
-  };
+  const toggleSummary = () => setSummaryOpen((current) => !current);
   return <View style={styles.compactHeader}>
     <View style={styles.headerTopRow}>
       <Text style={styles.greeting} numberOfLines={1}>
@@ -461,7 +454,7 @@ function HomeTruckStateCard({ routeId, home, isGuest }: {
       </View>
     </View>
     <AppButton icon="📍" title="Reportar un punto crítico"
-      onPress={() => requireAccount(() => router.push('/alert-residuos'))} />
+      onPress={() => router.push('/alert-residuos')} />
     {!hasRealFleet && truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary"
       onPress={() => requireAccount(resetDemo)} />}
   </Card>;
