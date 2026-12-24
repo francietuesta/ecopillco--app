@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DEMO_ROUTES, PILLCO, type DemoRoute } from '@/lib/georeferencing';
 import { activeAssignments, daysLabel, loadAssignments, type RouteAssignment } from '@/lib/route-assignments';
+import { setRouteCatalog } from '@/lib/home-address';
 
 /**
  * Lista de rutas de la app: las seis del catálogo más las rutas nuevas que el
@@ -20,7 +21,9 @@ function routeColor(routeId: string, fallback?: string): string {
 function routeFromAssignment(assignment: RouteAssignment): DemoRoute {
   const base = DEMO_ROUTES.find((route) => route.id === assignment.routeId);
   const geometry = assignment.geometry.filter((point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-  const points = geometry.length > 1 ? geometry : [{ ...PILLCO }, { latitude: PILLCO.latitude + 0.0001, longitude: PILLCO.longitude + 0.0001 }];
+  // Sin trazo dibujado todavía: puntos repetidos (longitud 0) para no inventar
+  // un recorrido falso; los avisos omiten rutas sin trazo real.
+  const points = geometry.length > 1 ? geometry : [{ ...PILLCO }, { ...PILLCO }];
   return {
     id: assignment.routeId,
     name: assignment.routeName.trim() || base?.name || assignment.routeId,
@@ -59,6 +62,10 @@ export function useAppRoutes(override?: RouteAssignment[]) {
     }
     return list;
   }, [assignments]);
+
+  useEffect(() => {
+    setRouteCatalog(routes);
+  }, [routes]);
 
   return { routes, assignments };
 }

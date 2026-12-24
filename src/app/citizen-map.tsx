@@ -9,10 +9,13 @@ import { type Coordinate, isCoordinate } from '@/lib/georeferencing';
 import { clearHomeAddress, homeCoordinate, homeRoute, loadHomeAddress, saveHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { sendTestTruckAlert } from '@/lib/local-truck-alerts';
 import { useSession } from '@/lib/session';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import { UI } from '@/constants/theme';
 
 export default function CitizenMapScreen() {
   const { profile } = useSession();
+  // Sincroniza el catálogo dinámico de rutas para asignar el domicilio correcto.
+  useAppRoutes();
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [locating, setLocating] = useState(false);

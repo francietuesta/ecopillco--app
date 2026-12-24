@@ -83,16 +83,25 @@ export function homeCoordinate(home: HomeAddress): Coordinate {
   return { latitude: home.latitude, longitude: home.longitude };
 }
 
+/** Catálogo activo de rutas (las 6 del catálogo + rutas nuevas creadas en el panel). */
+let routeCatalog: DemoRoute[] = DEMO_ROUTES;
+
+/** Mantiene sincronizada la lista dinámica de rutas para asignar domicilios y avisos. */
+export function setRouteCatalog(routes: DemoRoute[]): void {
+  if (routes.length) routeCatalog = routes;
+}
+
 /** Ruta que cubre el punto; si ninguna geocerca lo contiene, la parada más cercana. */
 export function routeForCoordinate(coordinate: Coordinate): DemoRoute {
-  const inside = DEMO_ROUTES.find((route) => isInsideGeofence(coordinate, route.geofence));
+  const inside = routeCatalog.find((route) => route.geofence.length >= 3 && isInsideGeofence(coordinate, route.geofence));
   if (inside) return inside;
-  return [...DEMO_ROUTES].sort((a, b) => distanceMeters(coordinate, a.referenceStop) - distanceMeters(coordinate, b.referenceStop))[0];
+  return [...routeCatalog].sort((a, b) => distanceMeters(coordinate, a.referenceStop) - distanceMeters(coordinate, b.referenceStop))[0]
+    ?? DEMO_ROUTES[0];
 }
 
 export function homeRoute(home: HomeAddress): DemoRoute {
   const routeId = normalizeRouteId(home.routeId);
-  return DEMO_ROUTES.find((route) => route.id === routeId) ?? routeForCoordinate(homeCoordinate(home));
+  return routeCatalog.find((route) => route.id === routeId) ?? routeForCoordinate(homeCoordinate(home));
 }
 
 export async function loadHomeAddress(userId: string): Promise<HomeAddress | null> {

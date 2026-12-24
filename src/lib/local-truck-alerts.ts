@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '@/lib/session';
-import { useSimulationFleet } from '@/lib/simulation';
+import { useLiveFleet, isLivePositionFresh } from '@/lib/fleet-live';
+import { useAppRoutes } from '@/hooks/use-app-routes';
 import {
-  distanceMeters, SIMULATION_TIME_SCALE, TRUCK_SPEED_MPS, type Coordinate,
+  distanceMeters, routeLength, type Coordinate,
 } from '@/lib/georeferencing';
 import {
   homeCoordinate, homeRoute, loadHomeAddress, subscribeHomeAddress, type HomeAddress,
@@ -18,14 +19,15 @@ import { TRUCK_ALERT_MODE } from '@/lib/alert-mode';
  * Avisos locales del camión: 15, 10 y 5 minutos, llegada y recordatorios de
  * calificación 1 y 5 minutos después de que el camión se fue del domicilio.
  *
- * Mientras la app está abierta se programan las notificaciones locales en el
- * teléfono. El sistema operativo las muestra con sonido aunque la app quede
- * bloqueada o cerrada. No necesita servidor, FCM ni APNs.
+ * Usa la última posición real del rastreador GPS (`posiciones_flota`, vía
+ * `useLiveFleet`) y el trazo de la ruta asignada al domicilio. Mientras la app
+ * está abierta se programan las notificaciones locales en el teléfono; el
+ * sistema operativo las muestra con sonido aunque la app quede bloqueada o
+ * cerrada. No necesita servidor de push, FCM ni APNs.
  *
- * El cálculo usa la misma velocidad de referencia que la simulación (20 km/h) y
- * su escala de tiempo ×5, así que cada aviso se adelanta en la misma proporción
- * en que se mueve el camión de prueba. Los recordatorios de calificación sí
- * cuentan minutos reales después de la salida del camión.
+ * La ETA se estima con una velocidad promedio de 20 km/h sobre el trazo de la
+ * ruta; los recordatorios de calificación cuentan minutos reales después de la
+ * llegada.
  */
 
 const TICK_MS = 15_000;
@@ -33,6 +35,8 @@ const COOLDOWN_MS = 30 * 60 * 1000;
 /** No programa avisos para dentro de más de 30 min reales; se recalcula luego. */
 const MAX_WAIT_SECONDS = 30 * 60;
 const LOCAL_NOTIFICATION_TYPE = 'camion_cerca_local';
+/** Velocidad promedio de referencia para estimar la ETA (20 km/h). */
+const AVERAGE_SPEED_MPS = 20 / 3.6;
 
 export type TruckAlertStageId =
   | '15min' | '10min' | '5min' | 'llegada' | 'calificar_1min' | 'calificar_5min';
@@ -266,12 +270,15 @@ export async function sendTestTruckAlert(home: HomeAddress, userId?: string | nu
 
 export function useLocalTruckAlert(): void {
   const { profile } = useSession();
-  const fleet = useSimulationFleet();
-  const fleetRef = useRef(fleet);
+  const { positions } = useLiveFleet();
+  const { routes: appRoutes } = useAppRoutes();
+  const positionsRef = useRef(positions);
+  const routesRef = useRef(appRoutes);
   const [home, setHome] = useState<HomeAddress | null>(null);
   const [homeLoaded, setHomeLoaded] = useState(false);
 
-  useEffect(() => { fleetRef.current = fleet; }, [fleet]);
+  useEffect(() => { positionsRef.current = positions; }, [positions]);
+  useEffect(() => { routesRef.current = appRoutes; }, [appRoutes]);
 
   // Carga el domicilio y se mantiene al día si el vecino lo cambia en la app.
   useEffect(() => {
@@ -311,7 +318,7 @@ export function useLocalTruckAlert(): void {
     if (!N) return;
 
     const userId = profile.id;
-    const routeId = home.routeId;
+    const routeId = homeRoute(home).id;
     let active = true;
     let permission: boolean | null = null;
     let permissionCheckedAt = 0;
@@ -356,17 +363,21 @@ export function useLocalTruckAlert(): void {
     const evaluate = async () => {
       if (!active) return;
       const key = routeKey(userId, routeId);
-      const vehicle = fleetRef.current.find((item) => item.routeId === routeId && item.status === 'en_curso');
-      if (!vehicle) {
+      const route = routesRef.current.find((item) => item.id === routeId) ?? homeRoute(home);
+      const live = positionsRef.current[routeId];
+      // Sin posición real vigente del rastreador no hay aviso de proximidad.
+      if (!live || !isLivePositionFresh(live) || route.points.length < 2 || routeLength(route.points) <= 0) {
         approachingRoutes.delete(key);
         // Se conservan los recordatorios de calificación que ya iban a sonar.
         await cancelScheduledForRoute(N, userId, routeId, true);
         return;
       }
 
-      const route = homeRoute(home);
       const targetMeters = metersToClosestPoint(route.points, homeCoordinate(home));
-      const remainingMeters = targetMeters - vehicle.meters;
+      const vehicleMeters = metersToClosestPoint(route.points, {
+        latitude: live.latitude, longitude: live.longitude,
+      });
+      const remainingMeters = targetMeters - vehicleMeters;
       const scheduled = await adoptPending(N, userId, routeId);
       const now = Date.now();
       let state = await readAlertState(userId, routeId);
@@ -415,7 +426,7 @@ export function useLocalTruckAlert(): void {
       }
 
       approachingRoutes.add(key);
-      const etaSeconds = remainingMeters / TRUCK_SPEED_MPS;
+      const etaSeconds = remainingMeters / AVERAGE_SPEED_MPS;
       // Etapa más cercana que ya se cumple (para no avisar etapas atrasadas).
       const currentStageId: TruckAlertStageId | null = etaSeconds <= 5 * 60
         ? '5min'
@@ -437,12 +448,12 @@ export function useLocalTruckAlert(): void {
       for (const stage of TRUCK_ALERT_STAGES) {
         if (isStageRecent(state[stage.id], now)) continue;
 
-        const stageMeters = stage.etaSeconds * TRUCK_SPEED_MPS;
+        const stageMeters = stage.etaSeconds * AVERAGE_SPEED_MPS;
         const remainingToStage = remainingMeters - stageMeters;
-        const timeToPickup = remainingMeters / TRUCK_SPEED_MPS / SIMULATION_TIME_SCALE;
+        const timeToPickup = remainingMeters / AVERAGE_SPEED_MPS;
         const waitSeconds = stage.kind === 'rating'
           ? timeToPickup + (stage.afterArrivalSeconds ?? 60)
-          : remainingToStage / TRUCK_SPEED_MPS / SIMULATION_TIME_SCALE;
+          : remainingToStage / AVERAGE_SPEED_MPS;
         if (waitSeconds > MAX_WAIT_SECONDS) continue;
 
         if (waitSeconds <= 0) {
@@ -490,5 +501,5 @@ export function useLocalTruckAlert(): void {
     void evaluate();
     const interval = setInterval(() => { void evaluate(); }, TICK_MS);
     return () => { active = false; clearInterval(interval); };
-  }, [profile, home, homeLoaded]);
+  }, [appRoutes, profile, home, homeLoaded]);
 }
