@@ -13,7 +13,8 @@ values
   ('865190075106560', 'EAE-077', true),
   ('865190075156409', 'EAD-961', true),
   ('865190077765694', 'EAB-668', true),
-  ('865190077764762', 'EAF-022', true)
+  ('865190077764762', 'EAF-022', true),
+  ('865190077766742', 'ARP-764', true)
 on conflict (imei) do update
   set vehiculo = excluded.vehiculo,
       activo = true;
