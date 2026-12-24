@@ -14,10 +14,21 @@ import { UI } from '@/constants/theme';
 import { DEMO_ROUTES, arrivalTo, stopArrival, vehicleOutside, vehiclePosition } from '@/lib/georeferencing';
 import { homeCoordinate, homeRoute, loadHomeAddress, type HomeAddress } from '@/lib/home-address';
 import { useSimulation } from '@/lib/simulation';
+import { isLivePositionFresh, useLiveFleet } from '@/lib/fleet-live';
 import { useNotifications } from '@/lib/notifications';
 import { cachedCitizenTourSeen, hasSeenCitizenTour } from '@/lib/citizen-tour';
 import { cachedDataPolicyAccepted, hasAcceptedDataPolicy } from '@/lib/data-policy';
 import { goToLogin } from '@/lib/auth-gate';
+
+/** Estado real de la flota para una ruta, cuando ya hay GPS real. */
+function useRealRouteState(routeId: string) {
+  const { positions } = useLiveFleet();
+  const hasRealFleet = Object.keys(positions).length > 0;
+  const live = positions[routeId];
+  const liveFresh = !!live && isLivePositionFresh(live);
+  const noSignal = hasRealFleet && !liveFresh;
+  return { hasRealFleet, live, liveFresh, noSignal };
+}
 
 const shortcuts: { title: string; detail: string; icon: string; href: Href }[] = [
   { title: 'Cronograma', detail: 'Días y horas por zona', icon: '🗓️', href: '/schedule' },
@@ -246,10 +257,13 @@ function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
   const isGuest = !profile;
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const truck = fleet.find((v) => v.routeId === routeId)!;
+  const { hasRealFleet, liveFresh, noSignal } = useRealRouteState(routeId);
   const homeInfo = home ? homeRoute(home) : null;
   const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
   const outside = vehicleOutside(truck);
-  const online = truck.status === 'en_curso' && !outside;
+  const online = noSignal ? false : liveFresh ? true : truck.status === 'en_curso' && !outside;
+  const statusText = noSignal ? 'Sin señal' : liveFresh ? 'En vivo' : online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status);
+  const etaText = hasRealFleet ? '' : arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`;
   const toggleSummary = () => {
     if (isGuest) { goToLogin('register'); return; }
     setSummaryOpen((current) => !current);
@@ -278,10 +292,10 @@ function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
       onPress={toggleSummary}
       style={({ pressed }) => [styles.summaryPill, pressed && styles.pressed]}>
       <View style={[styles.summaryDot, {
-        backgroundColor: online ? '#7EE3A6' : outside ? '#FFC46B' : 'rgba(255,255,255,0.55)',
+        backgroundColor: noSignal ? 'rgba(255,255,255,0.55)' : liveFresh || online ? '#7EE3A6' : outside ? '#FFC46B' : 'rgba(255,255,255,0.55)',
       }]} />
       <Text style={styles.summaryText} numberOfLines={1}>
-        {route.name} · {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)} · {arrival.passed ? 'Ya pasó' : `≈ ${arrival.minutes} min`}
+        {route.name} · {statusText}{etaText ? ` · ${etaText}` : ''}
       </Text>
       <Text style={styles.summaryChevron}>{summaryOpen ? '⌃' : '⌄'}</Text>
     </Pressable>}
@@ -293,8 +307,8 @@ function HomeHeaderExtra({ profile, routeId, showingGeneral, home }: {
           <Text type="smallBold" numberOfLines={1}>{route.name}</Text>
           <Text style={styles.liveMeta} numberOfLines={1}>{route.truck} · {route.schedule}</Text>
         </View>
-        <Badge dot tone={online ? 'green' : outside ? 'amber' : 'gray'}>
-          {online ? 'En línea' : outside ? 'Fuera de ruta' : routeStatus(truck.status)}
+        <Badge dot tone={noSignal ? 'gray' : liveFresh || online ? 'green' : outside ? 'amber' : 'gray'}>
+          {statusText}
         </Badge>
       </View>
       <View style={styles.liveStats}>
@@ -318,6 +332,7 @@ function HomePickupCard({ home, isGuest }: { home: HomeAddress | null; isGuest: 
   const homeInfo = home ? homeRoute(home) : null;
   const homeTruck = homeInfo ? fleet.find((v) => v.routeId === homeInfo.id) : null;
   const homeArrival = home && homeTruck ? arrivalTo(homeTruck, homeCoordinate(home)) : null;
+  const { liveFresh, noSignal } = useRealRouteState(homeInfo?.id ?? '');
   const requireAccount = (action: () => void) => {
     if (isGuest) { goToLogin('register'); return; }
     action();
@@ -338,12 +353,12 @@ function HomePickupCard({ home, isGuest }: { home: HomeAddress | null; isGuest: 
       </View>
       <View style={styles.etaRow}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.etaValue}>{homeArrival.passed ? 'Ya pasó' : `≈ ${homeArrival.minutes} min`}</Text>
+          <Text style={styles.etaValue}>{noSignal ? 'Sin señal' : liveFresh ? 'En vivo' : homeArrival.passed ? 'Ya pasó' : `≈ ${homeArrival.minutes} min`}</Text>
           <Text style={styles.etaLabel}>
-            {homeArrival.passed ? 'La próxima visita depende del cronograma' : `${homeArrival.meters} m para llegar a tu punto`}
+            {noSignal ? 'Aún no hay posición GPS para esta ruta' : liveFresh ? 'El camión reporta su ubicación en tiempo real' : homeArrival.passed ? 'La próxima visita depende del cronograma' : `${homeArrival.meters} m para llegar a tu punto`}
           </Text>
         </View>
-        <Badge tone={homeArrival.passed ? 'gray' : 'green'} dot>{homeArrival.passed ? 'Pasó' : 'En camino'}</Badge>
+        <Badge tone={noSignal ? 'gray' : liveFresh || !homeArrival.passed ? 'green' : 'gray'} dot>{noSignal ? 'Sin señal' : liveFresh ? 'En vivo' : homeArrival.passed ? 'Pasó' : 'En camino'}</Badge>
       </View>
       <AppButton icon="✏️" title="Cambiar mi ubicación" variant="secondary"
         onPress={() => requireAccount(() => router.push('/citizen-map'))} />
@@ -371,26 +386,31 @@ function HomeTruckStateCard({ routeId, home, isGuest }: {
   const { fleet, resetDemo } = useSimulation();
   const route = DEMO_ROUTES.find((r) => r.id === routeId)!;
   const truck = fleet.find((v) => v.routeId === routeId)!;
+  const { hasRealFleet, live, liveFresh, noSignal } = useRealRouteState(routeId);
   const homeInfo = home ? homeRoute(home) : null;
   const arrival = home && homeInfo?.id === routeId ? arrivalTo(truck, homeCoordinate(home)) : stopArrival(truck);
-  const position = vehiclePosition(truck);
-  const outside = vehicleOutside(truck);
-  const online = truck.status === 'en_curso' && !outside;
+  const position = live ? { latitude: live.latitude, longitude: live.longitude } : vehiclePosition(truck);
+  const outside = live ? live.outside : vehicleOutside(truck);
+  const online = noSignal ? false : liveFresh ? true : truck.status === 'en_curso' && !outside;
   const arrivalTarget = home && homeInfo?.id === routeId ? 'tu punto' : 'la parada';
-  const { title: stateTitle, detail: stateDetail } = truck.status === 'completada'
-    ? { title: 'Recorrido de prueba finalizado', detail: 'Puedes reiniciar la simulación para volver a seguir el camión.' }
-    : arrival.passed
-      ? { title: `El camión ya pasó por ${arrivalTarget}`, detail: 'La próxima visita depende del cronograma de tu zona.' }
-      : outside
-        ? { title: 'Camión fuera del sector', detail: 'La unidad se alejó de la geocerca asignada en esta simulación.' }
-        : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de ${arrivalTarget === 'tu punto' ? 'tu punto de recolección' : 'la parada de referencia de la ruta'}.` };
+  const { title: stateTitle, detail: stateDetail } = noSignal
+    ? { title: 'Sin señal del camión', detail: 'Aún no hay posición GPS para esta ruta. Se activará cuando el camión envíe su ubicación.' }
+    : liveFresh
+      ? { title: 'Camión en vivo', detail: 'Ubicación actualizada por GPS en tiempo real.' }
+      : truck.status === 'completada'
+        ? { title: 'Recorrido de prueba finalizado', detail: 'Puedes reiniciar la simulación para volver a seguir el camión.' }
+        : arrival.passed
+          ? { title: `El camión ya pasó por ${arrivalTarget}`, detail: 'La próxima visita depende del cronograma de tu zona.' }
+          : outside
+            ? { title: 'Camión fuera del sector', detail: 'La unidad se alejó de la geocerca asignada en esta simulación.' }
+            : { title: `Camión acercándose · ${arrival.minutes} min aprox.`, detail: `Ya está a ${arrival.meters} m de ${arrivalTarget === 'tu punto' ? 'tu punto de recolección' : 'la parada de referencia de la ruta'}.` };
   const requireAccount = (action: () => void) => {
     if (isGuest) { goToLogin('register'); return; }
     action();
   };
   return <Card>
     <View style={styles.stateRow}>
-      <Badge tone={online ? 'green' : outside ? 'amber' : 'gray'} dot>{routeStatus(truck.status)}</Badge>
+      <Badge tone={noSignal ? 'gray' : liveFresh || online ? 'green' : outside ? 'amber' : 'gray'} dot>{noSignal ? 'Sin señal' : liveFresh ? 'En vivo' : routeStatus(truck.status)}</Badge>
       <Text type="small" style={styles.stateMeta}>{route.truck}</Text>
     </View>
     <Text type="subtitle">{stateTitle}</Text>
@@ -407,13 +427,13 @@ function HomeTruckStateCard({ routeId, home, isGuest }: {
         <Text style={styles.detailIcon}>📡</Text>
         <View style={{ flex: 1 }}>
           <Text type="smallBold">Ubicación del camión</Text>
-          <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+          <Text type="small" themeColor="textSecondary">{noSignal ? 'Sin señal' : `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`}</Text>
         </View>
       </View>
     </View>
     <AppButton icon="📍" title="Reportar un punto crítico"
       onPress={() => requireAccount(() => router.push('/alert-residuos'))} />
-    {truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary"
+    {!hasRealFleet && truck.status === 'completada' && <AppButton title="Reiniciar simulación" variant="secondary"
       onPress={() => requireAccount(resetDemo)} />}
   </Card>;
 }

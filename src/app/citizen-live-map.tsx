@@ -47,14 +47,16 @@ export default function CitizenLiveMapScreen() {
   const route = DEMO_ROUTES.find((r) => r.id === activeRouteId) ?? DEMO_ROUTES[0];
   const truck = fleet.find((v) => v.routeId === route.id) ?? fleet[0];
   const { positions } = useLiveFleet();
+  const hasRealFleet = Object.keys(positions).length > 0;
   const liveCandidate = positions[route.id];
   const livePosition = liveCandidate && isLivePositionFresh(liveCandidate) ? liveCandidate : null;
+  const noSignal = hasRealFleet && !livePosition;
   const position = livePosition
     ? { latitude: livePosition.latitude, longitude: livePosition.longitude }
-    : vehiclePosition(truck);
+    : noSignal ? null : vehiclePosition(truck);
   const outside = livePosition ? livePosition.outside : vehicleOutside(truck);
-  const moving = livePosition ? livePosition.status === 'en_curso' : truck.status === 'en_curso';
-  const finished = livePosition ? livePosition.status === 'completada' : truck.status === 'completada';
+  const moving = noSignal ? false : livePosition ? livePosition.status === 'en_curso' : truck.status === 'en_curso';
+  const finished = noSignal ? false : livePosition ? livePosition.status === 'completada' : truck.status === 'completada';
   const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [showRoutes, setShowRoutes] = useState(true);
   const [home, setHome] = useState<HomeAddress | null>(null);
@@ -152,7 +154,7 @@ export default function CitizenLiveMapScreen() {
     } finally { setDestBusy(false); }
   };
 
-  const connection = moving ? (livePosition ? 'En vivo' : 'En línea') : finished ? 'Finalizado' : 'Desconectado';
+  const connection = noSignal ? 'Sin señal' : moving ? (livePosition ? 'En vivo' : 'En línea') : finished ? 'Finalizado' : 'Desconectado';
 
   return <View style={styles.screen}>
     <StatusBar style="dark" />
@@ -205,7 +207,7 @@ export default function CitizenLiveMapScreen() {
             style={({ pressed }) => [styles.collapsedCard, pressed && styles.pressed]}>
             <View style={styles.collapsedIcon}><Text style={styles.cardEmoji}>🚛</Text></View>
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-              <Text style={styles.collapsedTitle} numberOfLines={1}>{truck ? route.truck : 'Sin camión'}</Text>
+              <Text style={styles.collapsedTitle} numberOfLines={1}>{noSignal ? 'Sin señal' : truck ? route.truck : 'Sin camión'}</Text>
               <Text style={styles.collapsedMeta} numberOfLines={1}>{connection} · {route.name}</Text>
             </View>
             <View style={styles.collapsedExpand}>
@@ -223,7 +225,7 @@ export default function CitizenLiveMapScreen() {
               <Text style={styles.collapseIcon}>⌄</Text>
             </Pressable>
             <View style={styles.cardTitleRow}>
-              <Text style={styles.cardTitle} numberOfLines={1}>{truck ? route.truck : 'Sin camión'}</Text>
+              <Text style={styles.cardTitle} numberOfLines={1}>{noSignal ? 'Sin señal' : truck ? route.truck : 'Sin camión'}</Text>
               <View style={styles.connection}>
                 <View style={[styles.connectionDot, { backgroundColor: moving ? UI.primary : UI.muted }]} />
                 <Text style={styles.connectionText}>{connection}</Text>
@@ -312,7 +314,7 @@ export default function CitizenLiveMapScreen() {
             </View>
             <View style={styles.infoRow}>
               <Text type="smallBold">Posición</Text>
-              <Text type="small" themeColor="textSecondary">{position.latitude.toFixed(5)}, {position.longitude.toFixed(5)}</Text>
+              <Text type="small" themeColor="textSecondary">{position ? `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}` : 'Sin señal'}</Text>
             </View>
             <View style={styles.infoRow}>
               <Text type="smallBold">Reportes</Text>

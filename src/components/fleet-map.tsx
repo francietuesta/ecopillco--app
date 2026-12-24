@@ -65,6 +65,8 @@ function useFleetScene({ routeId, reports = EMPTY_REPORTS, home, extraMarkers = 
   const routeIds = useMemo(() => new Set(routes.map((route) => route.id)), [routes]);
   const vehicles = useMemo(() => fleet
     .filter((v) => routeIds.has(v.routeId) && (!routeId || v.routeId === routeId))
+    // Con datos reales en la base, no mostrar camiones simulados en rutas sin GPS.
+    .filter((v) => Object.keys(positions).length === 0 || !!positions[v.routeId])
     .map((v) => {
       const route = DEMO_ROUTES.find((r) => r.id === v.routeId)!;
       const live = positions[v.routeId];
