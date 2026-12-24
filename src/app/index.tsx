@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { ThemedText as Text } from '@/components/themed-text';
@@ -38,6 +38,27 @@ const shortcuts: { title: string; detail: string; icon: string; href: Href }[] =
   { title: 'Obras', detail: 'Tu distrito avanza', icon: '🏗️', href: '/works' },
   { title: 'Calificar', detail: 'Tu opinión cuenta', icon: '⭐', href: '/rating' },
 ];
+
+/**
+ * Mapa de la flota que se monta un instante después del arranque. El WebView del
+ * mapa (Leaflet/Chromium) es la carga más pesada de la pantalla de inicio: si se
+ * monta de inmediato compite con el primer toque y hace que los botones se
+ * sientan lentos al abrir la app. Mostramos un recuadro "Cargando mapa…" y lo
+ * reemplazamos por el mapa en cuanto la pantalla ya está lista.
+ */
+function DeferredFleetMap(props: ComponentProps<typeof FleetMap>) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 1400);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!ready) {
+    return <View style={styles.mapPlaceholder}>
+      <Text type="small">🗺️  Cargando mapa…</Text>
+    </View>;
+  }
+  return <FleetMap {...props} />;
+}
 
 export default function EntryScreen() {
   const { profile } = useSession();
@@ -166,9 +187,9 @@ function HomeScreen() {
           aparecerán en este espacio con sus horarios y su recorrido.
         </Text>
       </Card>
-      <FleetMap service="general" showSegregationHouses={false} />
+      <DeferredFleetMap service="general" showSegregationHouses={false} />
     </> : <>
-      <FleetMap routeId={routeId} showSegregationHouses={false} />
+      <DeferredFleetMap routeId={routeId} showSegregationHouses={false} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routeChips}>
         {serviceRoutes.map((item) => {
           const selected = item.id === routeId;
@@ -467,6 +488,10 @@ const styles = StyleSheet.create({
   guestBannerArrow: { fontSize: 22, lineHeight: 26, color: UI.primary, fontWeight: '800' },
 
   serviceTabs: { marginBottom: 4 },
+  mapPlaceholder: {
+    height: 340, borderRadius: 20, backgroundColor: UI.input,
+    borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center',
+  },
   emptyService: { gap: 8, alignItems: 'flex-start' },
   emptyServiceIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: UI.input, alignItems: 'center', justifyContent: 'center' },
   emptyServiceEmoji: { fontSize: 24, lineHeight: 30 },
